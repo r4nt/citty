@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Citty — Kitty in the City</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ff9f43'/%3E%3Cpolygon points='14,24 20,8 28,20' fill='%23ff9f43' stroke='%235a2d0c' stroke-width='3'/%3E%3Cpolygon points='50,24 44,8 36,20' fill='%23ff9f43' stroke='%235a2d0c' stroke-width='3'/%3E%3Ccircle cx='24' cy='32' r='4' fill='%23222'/%3E%3Ccircle cx='40' cy='32' r='4' fill='%23222'/%3E%3Cpolygon points='29,39 35,39 32,43' fill='%23ff6b81'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <div id="loading-overlay" class="overlay">
+        <div class="card loading-card">
+          <h1>CITTY</h1>
+          <p id="loading-status">Loading Kenney city models...</p>
+          <div class="progress-track">
+            <div id="loading-bar" class="progress-bar"></div>
+          </div>
+        </div>
+      </div>
+
+      <header id="hud" class="hud hidden">
+        <div class="hud-left">
+          <div class="brand-pill">
+            <span class="brand-title">CITTY</span>
+            <span class="brand-sub">Kitty in the City</span>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="stat-pill" aria-label="Coins collected">
+            <span class="stat-icon">★</span>
+            <span id="coin-count">0 / 0</span>
+          </div>
+          <div class="stat-pill" aria-label="Elapsed time">
+            <span id="timer-display">0:00</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <button id="btn-meow" class="icon-btn" type="button" title="Meow (M)">
+            Meow
+          </button>
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound">
+            Sound: On
+          </button>
+          <button id="btn-reset" class="icon-btn" type="button" title="Reset Run (R)">
+            Reset
+          </button>
+        </div>
+      </header>
+
+      <footer id="controls-bar" class="controls-bar hidden">
+        <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+        <span><kbd>Space</kbd> Pounce</span>
+        <span><kbd>Shift</kbd> Sprint</span>
+        <span><kbd>M</kbd> Meow</span>
+        <span>Drag / Scroll: Camera</span>
+      </footer>
+
+      <div id="win-overlay" class="overlay hidden">
+        <div class="card win-card">
+          <h2>Purr-fect Run!</h2>
+          <p id="win-summary">You collected every coin in Citty!</p>
+          <button id="btn-play-again" class="primary-btn" type="button">
+            Play Again
+          </button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

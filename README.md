@@ -1,0 +1,54 @@
+# Citty
+
+A 3D kitty-in-the-city browser game built with **TypeScript**, **Vite**, **Three.js**, **Kenney** free 3D models, and free **SIL OFL** fonts.
+
+**Live demo (GitHub Pages):** https://r4nt.github.io/citty/
+
+## Controls
+
+- `WASD` / `Arrow Keys` — Walk around Citty
+- `Space` — Pounce / Jump
+- `Shift` — Sprint
+- `M` — Meow
+- `R` — Reset run
+- **Mouse Drag / Scroll** — Orbit and zoom camera
+
+## Local Development
+
+```bash
+npm install
+npm run dev
+```
+
+Build for production:
+
+```bash
+npm run build
+npm run preview
+```
+
+## Jujutsu (`jj`) Auto-Push & Deploy Workflow
+
+This repository is configured so committing automatically pushes `main` to GitHub and triggers the GitHub Pages deployment workflow (`.github/workflows/deploy.yml`):
+
+```bash
+jj ci -m "Your commit message"
+# or
+jj ship -m "Your commit message"
+```
+
+> Note: Jujutsu does not allow aliasing the built-in `commit` command name itself, so `jj ci` (the standard shorthand) and `jj ship` run `scripts/jj-commit-push.sh` (`jj commit` → `jj bookmark set main -r @-` → `jj git push --bookmark main`), while `jj commit` remains available if you ever want a local-only commit.
+
+On a fresh clone, enable the repo-local `jj` aliases with:
+
+```bash
+npm run setup:jj
+```
+
+## Licenses & Credits
+
+- **Game Code:** MIT License ([LICENSE](./LICENSE))
+- **3D Models:** Kenney (`KenneyNL/Starter-Kit-City-Builder` & `KenneyNL/Starter-Kit-3D-Platformer`) — see [public/assets/kenney/LICENSE.md](./public/assets/kenney/LICENSE.md)
+- **Fonts:**
+  - *Lilita One* (SIL Open Font License 1.1) — see [src/assets/fonts/license.txt](./src/assets/fonts/license.txt)
+  - *Nunito* via `@fontsource/nunito` (SIL Open Font License 1.1)

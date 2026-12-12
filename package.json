@@ -1,0 +1,24 @@
+{
+  "name": "citty",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Citty — a 3D kitty-in-the-city browser game built with Three.js, TypeScript, Vite, and Kenney models",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "setup:jj": "bash scripts/setup-jj.sh"
+  },
+  "dependencies": {
+    "@fontsource/nunito": "^5.2.5",
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.175.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.2.0"
+  }
+}
