@@ -33,7 +33,10 @@ function toCorrectUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
     case 'equation':
       return { solvedEquationX: expected.equationSpec?.targetX };
     case 'written-div':
-      return { solvedWrittenResult: expected.writtenDivSpec?.quotient };
+      return {
+        solvedWrittenResult: expected.writtenDivSpec?.quotient,
+        solvedWrittenRemainder: expected.writtenDivSpec?.remainder ?? 0,
+      };
     case 'written-mult':
       return { solvedWrittenResult: expected.writtenMultSpec?.product };
   }
@@ -65,13 +68,13 @@ function toWrongUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
 }
 
 describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
-  it('contains 58 unique spells organized cleanly across Grades 1–7 and all 5 branches', () => {
-    expect(CURRICULUM_SPELLS.length).toBe(58);
+  it('contains 59 unique spells organized cleanly across Grades 1–7 and all 5 branches', () => {
+    expect(CURRICULUM_SPELLS.length).toBe(59);
     expect(GRADE1_SPELLS.length).toBe(6);
     expect(GRADE2_SPELLS.length).toBe(7);
     expect(GRADE3_SPELLS.length).toBe(7);
     expect(GRADE4_SPELLS.length).toBe(7);
-    expect(GRADE5_SPELLS.length).toBe(9);
+    expect(GRADE5_SPELLS.length).toBe(10);
     expect(GRADE6_SPELLS.length).toBe(11);
     expect(GRADE7_SPELLS.length).toBe(11);
 

@@ -53,6 +53,8 @@ export interface WrittenDivSpec {
   dividend: number;
   divisor: number;
   quotient: number;
+  /** Non-zero remainder when dividing with remainder (default 0). */
+  remainder?: number;
 }
 
 export interface WrittenMultSpec {

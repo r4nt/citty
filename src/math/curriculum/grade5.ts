@@ -612,6 +612,121 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     },
   },
   {
+    id: 'g5-written-div-multi',
+    grade: 5,
+    branch: 'arithmetic',
+    lehrplanRef: 'M5 LB 3.1',
+    requires: ['g4-big-div', 'g4-written-mult'],
+    trains: ['g4-big-div', 'g4-written-mult', 'g3-written-sub'],
+    name: { de: 'Meister-Divisions-Treppe', en: 'Multi-Digit Long Division' },
+    topic: {
+      de: 'Kl. 5 · Schriftliches Dividieren (2- & 3-stellige Teiler, auch mit Rest)',
+      en: 'Gr. 5 · Long Division (2- & 3-Digit Divisors & Remainders)',
+    },
+    teacherName: TEACHERS.vander.name,
+    teacherShop: TEACHERS.vander.shop,
+    basePower: 33,
+    accentColor: '#38bdf8',
+    explanationCards: [
+      {
+        text: {
+          de: 'In der 5. Klasse (Gymnasium, M5 LB 3) teilst du auch durch 2- und 3-stellige Teiler (z.B. 756 : 21 oder 1345 : 251)! Der Trick ist Überschlagen: Wie oft passt ~250 in ~1300? Ungefähr 5-mal!',
+          en: 'In Grade 5 (LehrplanPLUS M5 LB 3), you divide by 2- and 3-digit divisors too (like 756 ÷ 21 or 1345 ÷ 251)! Estimate first: how many ~250s fit in ~1300? About 5!',
+        },
+      },
+      {
+        text: {
+          de: 'Danach genau wie bei einstelligen Teilern: Rückrechnen (5 · 251 = 1255), abziehen (1345 − 1255 = 90) — bleibt am Ende eine Zahl kleiner als der Teiler übrig, ist das dein Rest (5 Rest 90)!',
+          en: 'Then use the exact same staircase: multiply back (5 × 251 = 1255), subtract (1345 − 1255 = 90) — whatever is left smaller than the divisor is your remainder (5 R 90)!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia staunt: „Mit schlauem Überschlagen knackst du sogar dreistellige Teiler auf der Divisionstreppe!“',
+      en: 'Lumia marvels: “With smart estimation, you can conquer even 3-digit divisors on the division staircase!”',
+    },
+    generate(intensity: IntensityLevel) {
+      // Strict monotonic Grade 5 M5 LB 3 ladder:
+      // -1: Friendly 2-digit divisors (12, 15, 20, 25), exact 2-digit quotient
+      //  0: General 2-digit divisors (13..34), exact 2-digit quotient
+      // +1: General 2-digit divisors (14..45) WITH remainder
+      // +2: 3-digit divisors (112..295) WITH remainder (e.g. 1345 : 251 = 5 R 90!)
+      if (intensity === -1) {
+        const d = pickOne([12, 15, 20, 25]);
+        const q = randInt(12, 34);
+        const dividend = d * q;
+        return {
+          prompt: { de: 'Dividiere schriftlich durch einen zweistelligen Teiler!', en: 'Solve step-by-step with a 2-digit divisor!' },
+          expression: `${dividend} : ${d} = ?`,
+          expected: {
+            kind: 'written-div',
+            writtenDivSpec: { dividend, divisor: d, quotient: q, remainder: 0 },
+          },
+          hint: {
+            de: `Schätze ab, wie oft ${d} hineinpasst, rechne zurück und ziehe ab!`,
+            en: `Estimate how many ${d}s fit, multiply back, and subtract!`,
+          },
+          expectedSeconds: 38,
+        };
+      }
+      if (intensity === 0) {
+        const d = randInt(13, 34);
+        const q = randInt(14, 48);
+        const dividend = d * q;
+        return {
+          prompt: { de: 'Schriftliche Division mit zweistelligem Teiler!', en: 'Written long division with a 2-digit divisor!' },
+          expression: `${dividend} : ${d} = ?`,
+          expected: {
+            kind: 'written-div',
+            writtenDivSpec: { dividend, divisor: d, quotient: q, remainder: 0 },
+          },
+          hint: {
+            de: `Runde ${d} im Kopf zum Schätzen, rechne dann exakt mit · ${d} zurück!`,
+            en: `Round ${d} mentally to estimate, then multiply back exactly by ${d}!`,
+          },
+          expectedSeconds: 45,
+        };
+      }
+      if (intensity === 1) {
+        const d = randInt(14, 45);
+        const q = randInt(12, 38);
+        const rem = randInt(2, d - 1);
+        const dividend = d * q + rem;
+        return {
+          prompt: { de: 'Schriftliche Division mit zweistelligem Teiler & Rest!', en: 'Written long division with 2-digit divisor & remainder!' },
+          expression: `${dividend} : ${d} = ?`,
+          expected: {
+            kind: 'written-div',
+            writtenDivSpec: { dividend, divisor: d, quotient: q, remainder: rem },
+          },
+          hint: {
+            de: `Arbeite Schritt für Schritt — am Ende bleibt ein Rest kleiner als ${d} übrig!`,
+            en: `Work step by step — the final remainder will be smaller than ${d}!`,
+          },
+          expectedSeconds: 52,
+        };
+      }
+      // +2 Overcharged: 3-digit divisor with remainder! (e.g. 1345 : 251 or 3842 : 148)
+      const d = randInt(112, 295);
+      const q = randInt(4, 24);
+      const rem = randInt(11, d - 1);
+      const dividend = d * q + rem;
+      return {
+        prompt: { de: 'Meister-Division: Dreistelliger Teiler mit Rest!', en: 'Master Division: 3-digit divisor with remainder!' },
+        expression: `${dividend} : ${d} = ?`,
+        expected: {
+          kind: 'written-div',
+          writtenDivSpec: { dividend, divisor: d, quotient: q, remainder: rem },
+        },
+        hint: {
+          de: `Überschlage mit Hunderten (≈ ${Math.round(d / 100) * 100}), rechne exakt mit · ${d} zurück!`,
+          en: `Estimate using hundreds (≈ ${Math.round(d / 100) * 100}), then multiply back exactly by ${d}!`,
+        },
+        expectedSeconds: 60,
+      };
+    },
+  },
+  {
     id: 'g5-angles-circles',
     grade: 5,
     branch: 'geometry',

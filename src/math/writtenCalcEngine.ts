@@ -25,6 +25,7 @@ export interface WrittenDivState {
   dividend: number;
   divisor: number;
   quotient: number;
+  expectedRemainder: number;
   digits: readonly number[];
   /** Number of starting digits grouped for the first step (1 or 2) */
   initialGroupLen: number;
@@ -53,6 +54,7 @@ export function createWrittenDivState(dividend: number, divisor: number): Writte
     dividend,
     divisor,
     quotient: Math.floor(dividend / divisor),
+    expectedRemainder: dividend % divisor,
     digits,
     initialGroupLen,
     nextDigitIdx: initialGroupLen,
@@ -92,6 +94,12 @@ export function getWrittenDivPrompt(state: WrittenDivState): BiText {
     return {
       de: `Tippe auf die nächste Ziffer (${nextD}) oben, um sie herunterzuholen!`,
       en: `Tap the next digit (${nextD}) above to bring it down!`,
+    };
+  }
+  if (state.expectedRemainder > 0) {
+    return {
+      de: `✨ Fertig! ${state.dividend} : ${state.divisor} = ${state.quotient} Rest ${state.expectedRemainder} — prüfe kurz & tippe auf Bestätigen!`,
+      en: `✨ Done! ${state.dividend} ÷ ${state.divisor} = ${state.quotient} R ${state.expectedRemainder} — double-check & tap Confirm!`,
     };
   }
   return {
@@ -203,10 +211,16 @@ export function submitWrittenDivInput(state: WrittenDivState, value: number): Wr
     state.phase = 'done';
     return {
       ok: true,
-      message: {
-        de: `✨ Rest 0 — Division vollständig gelöst!`,
-        en: `✨ Remainder 0 — division complete!`,
-      },
+      message:
+        value > 0
+          ? {
+              de: `✨ Rest ${value} (kleiner als ${state.divisor}) — Division vollständig gelöst!`,
+              en: `✨ Remainder ${value} (less than ${state.divisor}) — division complete!`,
+            }
+          : {
+              de: `✨ Rest 0 — Division vollständig gelöst!`,
+              en: `✨ Remainder 0 — division complete!`,
+            },
     };
   }
 

@@ -85,6 +85,68 @@ describe('Interactive Written Division Engine (Schriftliches Dividieren)', () =>
     expect(isWrittenDivComplete(st2)).toBe(true);
     expect(Number(st2.quotientDigits.join(''))).toBe(204);
   });
+
+  it('handles 3-digit divisors and non-zero remainders (1345 : 251 = 5 R 90 and 4825 : 142 = 33 R 139)', () => {
+    // 1345 : 251 = 5 Rest 90
+    const st1 = createWrittenDivState(1345, 251);
+    expect(st1.initialGroupLen).toBe(4);
+    expect(st1.expectedRemainder).toBe(90);
+    expect(submitWrittenDivInput(st1, 6).ok).toBe(false); // 6*251 = 1506 > 1345
+    expect(submitWrittenDivInput(st1, 5).ok).toBe(true);
+    expect(submitWrittenDivInput(st1, 1255).ok).toBe(true);
+    expect(submitWrittenDivInput(st1, 90).ok).toBe(true);
+    expect(isWrittenDivComplete(st1)).toBe(true);
+    expect(Number(st1.quotientDigits.join(''))).toBe(5);
+    expect(st1.rows[st1.rows.length - 1].remainder).toBe(90);
+    expect(getWrittenDivPrompt(st1).de).toContain('Rest 90');
+
+    // 4825 : 142 = 33 Rest 139 (multi-step 3-digit divisor!)
+    const st2 = createWrittenDivState(4825, 142);
+    expect(st2.initialGroupLen).toBe(3); // 482 >= 142
+    expect(submitWrittenDivInput(st2, 3).ok).toBe(true);
+    expect(submitWrittenDivInput(st2, 426).ok).toBe(true);
+    expect(submitWrittenDivInput(st2, 56).ok).toBe(true);
+    expect(triggerBringDown(st2).ok).toBe(true);
+    expect(st2.rows[1].workingValue).toBe(565);
+    expect(submitWrittenDivInput(st2, 3).ok).toBe(true);
+    expect(submitWrittenDivInput(st2, 426).ok).toBe(true);
+    expect(submitWrittenDivInput(st2, 139).ok).toBe(true);
+    expect(isWrittenDivComplete(st2)).toBe(true);
+    expect(Number(st2.quotientDigits.join(''))).toBe(33);
+    expect(st2.rows[1].remainder).toBe(139);
+  });
+
+  it('stress-tests every generated g5-written-div-multi riddle across all 4 intensities (2- & 3-digit divisors + remainders)', () => {
+    const g5Div = CURRICULUM_SPELLS.find((s) => s.id === 'g5-written-div-multi')!;
+    expect(g5Div).toBeDefined();
+    const levels: IntensityLevel[] = [-1, 0, 1, 2];
+
+    for (const lvl of levels) {
+      for (let i = 0; i < 12; i++) {
+        const dr = g5Div.generate(lvl);
+        expect(dr.expected.kind).toBe('written-div');
+        const spec = dr.expected.writtenDivSpec!;
+        if (lvl === 2) expect(spec.divisor).toBeGreaterThanOrEqual(100);
+        const st = createWrittenDivState(spec.dividend, spec.divisor);
+        let guard = 0;
+        while (!isWrittenDivComplete(st) && guard++ < 40) {
+          const row = st.rows[st.rows.length - 1];
+          if (st.phase === 'divide') {
+            expect(submitWrittenDivInput(st, Math.floor(row.workingValue / st.divisor)).ok).toBe(true);
+          } else if (st.phase === 'multiply') {
+            expect(submitWrittenDivInput(st, (row.qDigit ?? 0) * st.divisor).ok).toBe(true);
+          } else if (st.phase === 'subtract') {
+            expect(submitWrittenDivInput(st, row.workingValue - (row.product ?? 0)).ok).toBe(true);
+          } else if (st.phase === 'bringdown') {
+            expect(triggerBringDown(st).ok).toBe(true);
+          }
+        }
+        expect(isWrittenDivComplete(st)).toBe(true);
+        expect(Number(st.quotientDigits.join(''))).toBe(spec.quotient);
+        expect(st.rows[st.rows.length - 1].remainder).toBe(spec.remainder ?? 0);
+      }
+    }
+  });
 });
 
 describe('Interactive Written Multiplication Engine (Schriftliches Multiplizieren)', () => {

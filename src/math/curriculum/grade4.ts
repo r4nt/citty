@@ -210,13 +210,21 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
                 ? randInt(1, 3) * 100 + randInt(2, 9) // e.g. 204, 307 (trains middle zero!)
                 : randInt(112, 248)
               : randInt(234, 648);
-      const dividend = d * q;
+      const rem = intensity === 2 && Math.random() < 0.55 ? randInt(1, d - 1) : 0;
+      const dividend = d * q + rem;
       return {
-        prompt: { de: 'Dividiere schriftlich Schritt für Schritt!', en: 'Solve step-by-step with written long division!' },
+        prompt: {
+          de: rem > 0
+            ? 'Dividiere schriftlich Schritt für Schritt (hier bleibt ein Rest übrig)!'
+            : 'Dividiere schriftlich Schritt für Schritt!',
+          en: rem > 0
+            ? 'Solve step-by-step with written long division (watch for the remainder)!'
+            : 'Solve step-by-step with written long division!',
+        },
         expression: `${dividend} : ${d} = ?`,
         expected: {
           kind: 'written-div',
-          writtenDivSpec: { dividend, divisor: d, quotient: q },
+          writtenDivSpec: { dividend, divisor: d, quotient: q, remainder: rem },
         },
         hint: {
           de: `Starte links: Teilen → Rückrechnen (· ${d}) → Abziehen → nächste Ziffer herunterholen!`,

@@ -17,29 +17,30 @@ import type { StructuredInputWidget } from './mathInput';
 
 /**
  * Helper to place a multi-digit number's characters into an array of column cells,
- * right-aligned at `endCol` (with an optional leading minus sign in the cell before).
+ * right-aligned at `endCol` (with an optional leading minus sign placed into the dedicated sign gutter or cell before).
  */
 function placeRightAligned(
   cols: number,
   endCol: number,
   text: string,
   prefixMinus = false,
-): (string | null)[] {
-  const arr = Array<string | null>(cols).fill(null);
+): { gutter: string; cells: (string | null)[] } {
+  const cells = Array<string | null>(cols).fill(null);
   const chars = text.split('');
   for (let i = 0; i < chars.length; i++) {
     const c = endCol - (chars.length - 1 - i);
-    if (c >= 0 && c < cols) arr[c] = chars[i];
+    if (c >= 0 && c < cols) cells[c] = chars[i];
   }
+  let gutter = '';
   if (prefixMinus) {
     const minusCol = endCol - chars.length;
     if (minusCol >= 0) {
-      arr[minusCol] = '−';
-    } else if (arr[0] !== null) {
-      arr[0] = `−${arr[0]}`;
+      cells[minusCol] = '−';
+    } else {
+      gutter = '−';
     }
   }
-  return arr;
+  return { gutter, cells };
 }
 
 /**
@@ -58,10 +59,20 @@ export function createWrittenDivWidget(
   let feedback: { kind: 'error' | 'info' | 'success'; text: string } | null = null;
   let submitted = false;
 
+  const getMaxInputLen = (): number => {
+    if (state.phase === 'divide') return 1;
+    if (state.phase === 'multiply') return Math.max(2, String(state.divisor * 9).length);
+    const curRow = state.rows[state.rows.length - 1];
+    return Math.max(2, String(curRow.workingValue).length);
+  };
+
   const confirmSolved = () => {
     if (submitted || !isWrittenDivComplete(state)) return;
     submitted = true;
-    onSubmit({ solvedWrittenResult: spec.quotient });
+    onSubmit({
+      solvedWrittenResult: spec.quotient,
+      solvedWrittenRemainder: state.expectedRemainder,
+    });
   };
 
   const handleBringDown = () => {
@@ -131,8 +142,7 @@ export function createWrittenDivWidget(
       } else if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
         e.stopPropagation();
-        const maxLen = state.phase === 'divide' ? 1 : 2;
-        if (inputText.length < maxLen) inputText += e.key;
+        if (inputText.length < getMaxInputLen()) inputText += e.key;
         render();
       }
     }
@@ -164,7 +174,9 @@ export function createWrittenDivWidget(
 
     const divDigitsGrid = document.createElement('div');
     divDigitsGrid.className = 'wc-digit-row';
-    divDigitsGrid.style.gridTemplateColumns = `repeat(${cols}, 34px)`;
+    divDigitsGrid.style.gridTemplateColumns = `18px repeat(${cols}, 34px)`;
+    // Leading empty sign gutter cell so header aligns pixel-perfectly with staircase rows!
+    divDigitsGrid.appendChild(document.createElement('span'));
 
     state.digits.forEach((d, idx) => {
       const isBringDownTarget = state.phase === 'bringdown' && idx === state.nextDigitIdx;
@@ -209,6 +221,13 @@ export function createWrittenDivWidget(
       activeQ.textContent = inputText || '?';
       qWrap.appendChild(activeQ);
     }
+    if (done && state.expectedRemainder > 0) {
+      const remBadge = document.createElement('span');
+      remBadge.className = 'wc-rem-badge';
+      remBadge.textContent =
+        lang === 'de' ? `Rest ${state.expectedRemainder}` : `R ${state.expectedRemainder}`;
+      qWrap.appendChild(remBadge);
+    }
     rhs.appendChild(qWrap);
 
     topRow.append(divDigitsGrid, rhs);
@@ -219,15 +238,19 @@ export function createWrittenDivWidget(
     stairs.className = 'wc-div-stairs';
 
     const renderAlignedRow = (
-      cells: (string | null)[],
+      placed: { gutter: string; cells: (string | null)[] },
       extraClass: string,
       activeCols?: Set<number>,
       highlightLastCol?: number,
     ) => {
       const rEl = document.createElement('div');
       rEl.className = `wc-digit-row ${extraClass}`;
-      rEl.style.gridTemplateColumns = `repeat(${cols}, 34px)`;
-      cells.forEach((txt, cIdx) => {
+      rEl.style.gridTemplateColumns = `18px repeat(${cols}, 34px)`;
+      const gSp = document.createElement('span');
+      gSp.className = 'wc-gutter-sign';
+      gSp.textContent = placed.gutter;
+      rEl.appendChild(gSp);
+      placed.cells.forEach((txt, cIdx) => {
         const sp = document.createElement('span');
         const isAct = activeCols?.has(cIdx);
         const isNew = highlightLastCol === cIdx;
@@ -244,9 +267,9 @@ export function createWrittenDivWidget(
       // For rows after the first, show the formed working chunk (previous remainder + brought-down digit)!
       if (rIdx > 0) {
         const chunkStr = String(row.workingValue);
-        const cells = placeRightAligned(cols, row.endCol, chunkStr, false);
+        const placed = placeRightAligned(cols, row.endCol, chunkStr, false);
         renderAlignedRow(
-          cells,
+          placed,
           isLastRow && state.phase === 'divide' ? 'wc-row-highlight' : '',
           undefined,
           row.endCol,
@@ -255,21 +278,22 @@ export function createWrittenDivWidget(
 
       // Product row (− qDigit * divisor)
       if (row.product !== undefined) {
-        const cells = placeRightAligned(cols, row.endCol, String(row.product), true);
-        renderAlignedRow(cells, 'wc-row-sub');
+        const placed = placeRightAligned(cols, row.endCol, String(row.product), true);
+        renderAlignedRow(placed, 'wc-row-sub');
       } else if (isLastRow && state.phase === 'multiply') {
         const placeholder = inputText || '?';
-        const cells = placeRightAligned(cols, row.endCol, placeholder, true);
+        const placed = placeRightAligned(cols, row.endCol, placeholder, true);
         const activeCols = new Set<number>();
         for (let k = 0; k < placeholder.length; k++) activeCols.add(row.endCol - k);
-        renderAlignedRow(cells, 'wc-row-sub', activeCols);
+        renderAlignedRow(placed, 'wc-row-sub', activeCols);
       }
 
       // Horizontal subtraction bar once product is shown
       if (row.product !== undefined) {
         const barRow = document.createElement('div');
         barRow.className = 'wc-digit-row wc-bar-row';
-        barRow.style.gridTemplateColumns = `repeat(${cols}, 34px)`;
+        barRow.style.gridTemplateColumns = `18px repeat(${cols}, 34px)`;
+        barRow.appendChild(document.createElement('span'));
         const spanLen = Math.max(String(row.workingValue).length, String(row.product).length);
         const startC = Math.max(0, row.endCol - spanLen + 1);
         for (let c = 0; c < cols; c++) {
@@ -283,14 +307,13 @@ export function createWrittenDivWidget(
       // Remainder row (only render if it's the final remainder, OR while subtracting/waiting to bring down!)
       if (isLastRow && state.phase === 'subtract') {
         const placeholder = inputText || '?';
-        const cells = placeRightAligned(cols, row.endCol, placeholder, false);
-        const activeCols = new Set<number>([row.endCol]);
-        renderAlignedRow(cells, 'wc-row-rem', activeCols);
-      } else if (row.remainder !== undefined && (isLastRow || state.phase === 'bringdown')) {
-        if (isLastRow) {
-          const cells = placeRightAligned(cols, row.endCol, String(row.remainder), false);
-          renderAlignedRow(cells, done ? 'wc-row-rem wc-row-rem-done' : 'wc-row-rem');
-        }
+        const placed = placeRightAligned(cols, row.endCol, placeholder, false);
+        const activeCols = new Set<number>();
+        for (let k = 0; k < placeholder.length; k++) activeCols.add(row.endCol - k);
+        renderAlignedRow(placed, 'wc-row-rem', activeCols);
+      } else if (row.remainder !== undefined && isLastRow) {
+        const placed = placeRightAligned(cols, row.endCol, String(row.remainder), false);
+        renderAlignedRow(placed, done ? 'wc-row-rem wc-row-rem-done' : 'wc-row-rem');
       }
     });
 
@@ -314,10 +337,16 @@ export function createWrittenDivWidget(
       const confirmBtn = document.createElement('button');
       confirmBtn.type = 'button';
       confirmBtn.className = 'primary-btn eq-confirm-btn';
+      const remLabel =
+        state.expectedRemainder > 0
+          ? lang === 'de'
+            ? ` Rest ${state.expectedRemainder}`
+            : ` R ${state.expectedRemainder}`
+          : '';
       confirmBtn.textContent =
         lang === 'de'
-          ? `✓ Prüfen & Bestätigen (${spec.quotient})`
-          : `✓ Check & Confirm (${spec.quotient})`;
+          ? `✓ Prüfen & Bestätigen (${spec.quotient}${remLabel})`
+          : `✓ Check & Confirm (${spec.quotient}${remLabel})`;
       confirmBtn.addEventListener('click', confirmSolved);
       confirmRow.appendChild(confirmBtn);
       wrap.appendChild(confirmRow);
@@ -368,10 +397,9 @@ export function createWrittenDivWidget(
       btn.className = `eq-digit-key ${d === '⌫' ? 'action span-2' : ''}`;
       btn.textContent = d;
       btn.addEventListener('click', () => {
-        const maxLen = state.phase === 'divide' ? 1 : 2;
         if (d === '⌫') {
           inputText = inputText.slice(0, -1);
-        } else if (inputText.length < maxLen) {
+        } else if (inputText.length < getMaxInputLen()) {
           inputText += d;
         }
         render();

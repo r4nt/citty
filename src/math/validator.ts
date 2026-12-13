@@ -9,6 +9,7 @@ export interface StructuredUserAnswer {
   compareOp?: '<' | '=' | '>';
   solvedEquationX?: number;
   solvedWrittenResult?: number;
+  solvedWrittenRemainder?: number;
 }
 
 export interface ValidationResult {
@@ -205,12 +206,15 @@ export function validateAnswer(
   if (expected.kind === 'written-div') {
     const spec = expected.writtenDivSpec;
     if (!spec) return { correct: false };
+    const expRem = spec.remainder ?? 0;
     if (typeof user.solvedWrittenResult === 'number') {
-      return { correct: user.solvedWrittenResult === spec.quotient };
+      const remOk =
+        user.solvedWrittenRemainder === undefined || user.solvedWrittenRemainder === expRem;
+      return { correct: user.solvedWrittenResult === spec.quotient && remOk };
     }
     const val = parseLocaleNumber(user.text);
     if (val === null) return { correct: false };
-    return { correct: Math.abs(val - spec.quotient) < 1e-6 };
+    return { correct: Math.abs(val - spec.quotient) < 1e-6 && expRem === 0 };
   }
 
   if (expected.kind === 'written-mult') {
