@@ -104,6 +104,11 @@ const MODEL_PATHS: Record<ModelKey, string> = {
   cloud: 'assets/kenney/platformer/cloud.glb',
 };
 
+export function getResourceDir(url: string): string {
+  const slash = url.lastIndexOf('/');
+  return slash >= 0 ? url.slice(0, slash + 1) : '';
+}
+
 async function fetchWithTimeoutRetry(url: string, attempts = 3, timeoutMs = 8000): Promise<ArrayBuffer> {
   let lastErr: unknown = null;
   for (let i = 0; i < attempts; i++) {
@@ -146,7 +151,8 @@ export class AssetLibrary {
         const url = `${base}${relativePath}`;
         try {
           const buffer = await fetchWithTimeoutRetry(url, 3, 8000);
-          const gltf = await loader.parseAsync(buffer, '');
+          const resourceDir = getResourceDir(url);
+          const gltf = await loader.parseAsync(buffer, resourceDir);
           const isRetro = relativePath.startsWith(RF);
           const isThinWall = key.startsWith('wall-pane') || key === 'wall-flat-gate';
           const thickenedPosAttrs = new WeakSet<
