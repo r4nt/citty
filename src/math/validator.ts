@@ -8,6 +8,7 @@ export interface StructuredUserAnswer {
   remainderText?: string;
   compareOp?: '<' | '=' | '>';
   solvedEquationX?: number;
+  solvedWrittenResult?: number;
 }
 
 export interface ValidationResult {
@@ -199,6 +200,28 @@ export function validateAnswer(
     const val = parseLocaleNumber(user.text);
     if (val === null) return { correct: false };
     return { correct: Math.abs(val - spec.targetX) < 1e-6 };
+  }
+
+  if (expected.kind === 'written-div') {
+    const spec = expected.writtenDivSpec;
+    if (!spec) return { correct: false };
+    if (typeof user.solvedWrittenResult === 'number') {
+      return { correct: user.solvedWrittenResult === spec.quotient };
+    }
+    const val = parseLocaleNumber(user.text);
+    if (val === null) return { correct: false };
+    return { correct: Math.abs(val - spec.quotient) < 1e-6 };
+  }
+
+  if (expected.kind === 'written-mult') {
+    const spec = expected.writtenMultSpec;
+    if (!spec) return { correct: false };
+    if (typeof user.solvedWrittenResult === 'number') {
+      return { correct: user.solvedWrittenResult === spec.product };
+    }
+    const val = parseLocaleNumber(user.text);
+    if (val === null) return { correct: false };
+    return { correct: Math.abs(val - spec.product) < 1e-6 };
   }
 
   return { correct: false };

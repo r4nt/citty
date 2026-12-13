@@ -2,6 +2,7 @@ import { Lang, pick, UI_STRINGS } from '../i18n/strings';
 import type { ExpectedAnswer } from '../math/types';
 import type { StructuredUserAnswer } from '../math/validator';
 import { createEquationSolverWidget } from './equationSolver';
+import { createWrittenDivWidget, createWrittenMultWidget } from './writtenCalcWidget';
 
 export interface StructuredInputWidget {
   element: HTMLElement;
@@ -22,6 +23,12 @@ export function createStructuredMathInput(
 ): StructuredInputWidget {
   if (expected.kind === 'equation' && expected.equationSpec) {
     return createEquationSolverWidget(expected.equationSpec, lang, onSubmit);
+  }
+  if (expected.kind === 'written-div' && expected.writtenDivSpec) {
+    return createWrittenDivWidget(expected.writtenDivSpec, lang, onSubmit);
+  }
+  if (expected.kind === 'written-mult' && expected.writtenMultSpec) {
+    return createWrittenMultWidget(expected.writtenMultSpec, lang, onSubmit);
   }
 
   const root = document.createElement('div');

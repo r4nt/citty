@@ -32,6 +32,10 @@ function toCorrectUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
       return { text: expected.termExpr };
     case 'equation':
       return { solvedEquationX: expected.equationSpec?.targetX };
+    case 'written-div':
+      return { solvedWrittenResult: expected.writtenDivSpec?.quotient };
+    case 'written-mult':
+      return { solvedWrittenResult: expected.writtenMultSpec?.product };
   }
 }
 
@@ -53,6 +57,10 @@ function toWrongUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
       return { text: '99x + 99' };
     case 'equation':
       return { solvedEquationX: (expected.equationSpec?.targetX ?? 0) + 9 };
+    case 'written-div':
+      return { solvedWrittenResult: (expected.writtenDivSpec?.quotient ?? 0) + 5 };
+    case 'written-mult':
+      return { solvedWrittenResult: (expected.writtenMultSpec?.product ?? 0) + 11 };
   }
 }
 

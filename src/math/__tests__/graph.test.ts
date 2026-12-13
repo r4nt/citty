@@ -25,6 +25,10 @@ function toCorrectUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
       return { text: expected.termExpr };
     case 'equation':
       return { solvedEquationX: expected.equationSpec?.targetX };
+    case 'written-div':
+      return { solvedWrittenResult: expected.writtenDivSpec?.quotient };
+    case 'written-mult':
+      return { solvedWrittenResult: expected.writtenMultSpec?.product };
   }
 }
 

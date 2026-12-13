@@ -187,7 +187,11 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
         en: `Field-Trip Word Problem: ${classes} students visit the zoo. Each ticket + bus costs ${ticket} €. How many euros does the teacher collect in total?`,
       },
       expression: `${classes} · ${ticket} € = ? €`,
-      expected: { kind: 'integer', numberValue: classes * ticket, unit: '€' },
+      expected: {
+        kind: 'written-mult',
+        writtenMultSpec: { a: classes, b: ticket, product: classes * ticket },
+        unit: '€',
+      },
       hint: { de: `Spalte ${ticket} = 10 + ${ticket - 10}: ${classes * 10} + ${classes * (ticket - 10)}!`, en: `Split ${ticket} = 10 + ${ticket - 10}: ${classes * 10} + ${classes * (ticket - 10)}!` },
       expectedSeconds: 22,
     };
@@ -203,7 +207,10 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
         en: `A magic theater has ${seats} chairs arranged in equal rows of ${perRow} chairs each. How many rows are there?`,
       },
       expression: `${seats} : ${perRow} = ?`,
-      expected: { kind: 'integer', numberValue: rows },
+      expected: {
+        kind: 'written-div',
+        writtenDivSpec: { dividend: seats, divisor: perRow, quotient: rows },
+      },
       hint: { de: `Teile ${seats} schrittweise durch ${perRow}!`, en: `Divide ${seats} by ${perRow} chunk by chunk!` },
       expectedSeconds: 20,
     };

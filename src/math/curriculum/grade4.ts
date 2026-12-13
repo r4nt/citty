@@ -171,42 +171,58 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Bei 368 : 4 schaust du Stellenwert für Stellenwert: Wie oft passt 4 in 36? Genau 9-mal (→ 90)! Und wie oft in 8? 2-mal! Also 92!',
-          en: 'For 368 ÷ 4, work chunk by chunk: how many 4s fit into 360? Exactly 90! And into 8? 2! Total: 92!',
+          de: 'Schriftliches Dividieren (Treppchen-Trick) bei 744 : 6: Immer 4 Schritte wiederholen — ① Wie oft passt 6 hinein? ② Rückrechnen (mal 6) ③ Rest abziehen ④ Nächste Ziffer herunterholen!',
+          en: 'Written long division (staircase method) for 744 ÷ 6: repeat 4 crisp steps — ① How many 6s fit? ② Multiply back (× 6) ③ Subtract remainder ④ Bring down next digit!',
         },
       },
       {
         text: {
-          de: 'Logik-Check: Jede Division ist eine versteckte Malaufgabe! 92 · 4 = 360 + 8 = 368 — stimmt exakt!',
-          en: 'Logic check: every division is a hidden multiplication! 92 × 4 = 360 + 8 = 368 — exact match!',
+          de: 'Passt der Teiler einmal 0-mal in eine Ziffer (wie bei 816 : 4 → 1 : 4 = 0), schreibst du einfach 0 ins Ergebnis und holst die nächste Ziffer herunter → 16 : 4 = 4 → Ergebnis 204!',
+          en: 'If the divisor fits 0 times (like 816 ÷ 4 → 1 ÷ 4 = 0), write 0 in the quotient and bring down the next digit → 16 ÷ 4 = 4 → answer 204!',
         },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia strahlt: „Große Zahlen einfach in schlaue Vielfache des Teilers zerlegen!“',
-      en: 'Lumia beams: “Split big dividends into friendly multiples of the divisor!”',
+      de: 'Lumia klatscht begeistert: „Teilen, malnehmen, abziehen, Ziffer herunterholen — Schritt für Schritt klappt jede Riesenzahl!“',
+      en: 'Lumia claps excitedly: “Divide, multiply, subtract, bring down — step by step, even giant numbers are easy!”',
     },
     generate(intensity: IntensityLevel) {
-      const d = intensity === -1 ? pickOne([2, 3, 4]) : intensity === 0 ? randInt(3, 6) : randInt(4, 9);
+      // Clean monotonic 4-tier written division ladder:
+      // -1: 2-digit / small 3-digit ÷ {2,3,4} (2 quotient digits)
+      //  0: 3-digit ÷ {3..6} (2–3 quotient digits)
+      // +1: 3-digit / 4-digit ÷ {4..8} (3 quotient digits, occasional 0 in middle!)
+      // +2: 4-digit ÷ {5..9} (3–4 quotient digits!)
+      const d =
+        intensity === -1
+          ? pickOne([2, 3, 4])
+          : intensity === 0
+            ? randInt(3, 6)
+            : intensity === 1
+              ? randInt(4, 8)
+              : randInt(5, 9);
       const q =
         intensity === -1
-          ? randInt(12, 24)
+          ? randInt(13, 28)
           : intensity === 0
-            ? randInt(21, 59)
+            ? randInt(34, 96)
             : intensity === 1
-              ? randInt(45, 125)
-              : randInt(112, 248);
+              ? Math.random() < 0.35
+                ? randInt(1, 3) * 100 + randInt(2, 9) // e.g. 204, 307 (trains middle zero!)
+                : randInt(112, 248)
+              : randInt(234, 648);
       const dividend = d * q;
-      const chunk = Math.floor(q / 10) * 10 * d;
       return {
-        prompt: { de: 'Teile Schritt für Schritt!', en: 'Divide chunk by chunk!' },
+        prompt: { de: 'Dividiere schriftlich Schritt für Schritt!', en: 'Solve step-by-step with written long division!' },
         expression: `${dividend} : ${d} = ?`,
-        expected: { kind: 'integer', numberValue: q },
-        hint: {
-          de: `Zerlege ${dividend} = ${chunk} + ${dividend - chunk}, und teile beide Teile durch ${d}!`,
-          en: `Split ${dividend} = ${chunk} + ${dividend - chunk}, then divide both parts by ${d}!`,
+        expected: {
+          kind: 'written-div',
+          writtenDivSpec: { dividend, divisor: d, quotient: q },
         },
-        expectedSeconds: 20,
+        hint: {
+          de: `Starte links: Teilen → Rückrechnen (· ${d}) → Abziehen → nächste Ziffer herunterholen!`,
+          en: `Start on the left: Divide → Multiply back (× ${d}) → Subtract → Bring down next digit!`,
+        },
+        expectedSeconds: intensity <= 0 ? 30 : 45,
       };
     },
   },
@@ -442,35 +458,55 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Bei 23 · 14 spalten wir die 14 in 10 + 4! Erst 23 · 10 = 230, dann 23 · 4 = 92.',
-          en: 'For 23 × 14, split 14 into 10 + 4! First 23 × 10 = 230, then 23 × 4 = 92.',
+          de: 'Schriftliches Multiplizieren bei 23 · 14: Zuerst multiplizierst du 23 mit der Zehnerziffer 1 (End-Null 0 für die Zehner → 230), dann 23 mit der Einerziffer 4 (→ 92, Überträge merken!).',
+          en: 'Written multiplication for 23 × 14: first multiply 23 by the tens digit 1 (trailing 0 for tens → 230), then 23 by the ones digit 4 (→ 92, carrying tens!).',
         },
       },
       {
         text: {
-          de: 'Jetzt beide Teilprodukte addieren: 230 + 92 = 322! So trainierst du gleichzeitig Malnehmen UND Addieren!',
-          en: 'Now add both partial products: 230 + 92 = 322! This trains multiplication AND addition together!',
+          de: 'Zum Schluss addierst du beide Teilprodukte Spalte für Spalte von rechts nach links: 230 + 92 = 322! So trainierst du Malnehmen UND schriftliches Addieren zusammen!',
+          en: 'Finally, add both partial products column by column from right to left: 230 + 92 = 322! This trains multiplication AND written column addition together!',
         },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia rechnet mit: „Erst mal die Zehner, dann mal die Einer, dann sauber addieren!“',
-      en: 'Lumia works along: “Multiply by the tens first, then by the ones, then add cleanly!”',
+      de: 'Lumia rechnet mit: „Erst mal die Zehner mit End-Null, dann mal die Einer, dann sauber Spalte für Spalte addieren!“',
+      en: 'Lumia works along: “Tens row with trailing 0 first, then ones row, then add column by column!”',
     },
     generate(intensity: IntensityLevel) {
-      const a = intensity === -1 ? randInt(12, 24) : intensity === 0 ? randInt(14, 34) : intensity === 1 ? randInt(23, 56) : randInt(34, 84);
-      const b = intensity === -1 ? randInt(11, 15) : intensity === 0 ? randInt(12, 24) : intensity === 1 ? randInt(13, 35) : randInt(22, 48);
-      const bTens = Math.floor(b / 10) * 10;
-      const bOnes = b % 10;
+      // Clean monotonic 4-tier written multiplication ladder:
+      // -1: 2-digit × 11..15 (gentle carries)
+      //  0: 2-digit × 12..29
+      // +1: 2-digit × 23..58 (rich carries)
+      // +2: 3-digit × 2-digit (full Grade 4 exam level!)
+      const a =
+        intensity === -1
+          ? randInt(12, 24)
+          : intensity === 0
+            ? randInt(16, 39)
+            : intensity === 1
+              ? randInt(34, 86)
+              : randInt(124, 348);
+      const b =
+        intensity === -1
+          ? randInt(11, 15)
+          : intensity === 0
+            ? randInt(12, 29)
+            : intensity === 1
+              ? randInt(23, 58)
+              : randInt(13, 46);
       return {
-        prompt: { de: 'Multipliziere schriftlich oder über Teilprodukte!', en: 'Multiply using partial products or written columns!' },
+        prompt: { de: 'Multipliziere schriftlich Schritt für Schritt!', en: 'Multiply step-by-step in written columns!' },
         expression: `${a} · ${b} = ?`,
-        expected: { kind: 'integer', numberValue: a * b },
-        hint: {
-          de: `${a} · ${bTens} = ${a * bTens} und ${a} · ${bOnes} = ${a * bOnes}. Addiere beide!`,
-          en: `${a} × ${bTens} = ${a * bTens} and ${a} × ${bOnes} = ${a * bOnes}. Add both!`,
+        expected: {
+          kind: 'written-mult',
+          writtenMultSpec: { a, b, product: a * b },
         },
-        expectedSeconds: 22,
+        hint: {
+          de: `Rechne erst ${a} · ${Math.floor(b / 10)} (Zehnerreihe mit 0), dann ${a} · ${b % 10}, und addiere beide Zeilen!`,
+          en: `Compute ${a} × ${Math.floor(b / 10)} (tens row with 0), then ${a} × ${b % 10}, then add both rows!`,
+        },
+        expectedSeconds: intensity <= 0 ? 32 : 48,
       };
     },
   },

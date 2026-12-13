@@ -11,7 +11,9 @@ export type InputKind =
   | 'compare'
   | 'fraction'
   | 'term'
-  | 'equation';
+  | 'equation'
+  | 'written-div'
+  | 'written-mult';
 
 export type VisualDiagram =
   | { kind: 'ten-frame'; filledA: number; filledB: number; highlightBridge?: boolean }
@@ -47,6 +49,18 @@ export interface EquationSpec {
   sampleEquation?: string;
 }
 
+export interface WrittenDivSpec {
+  dividend: number;
+  divisor: number;
+  quotient: number;
+}
+
+export interface WrittenMultSpec {
+  a: number;
+  b: number;
+  product: number;
+}
+
 export interface ExpectedAnswer {
   kind: InputKind;
   /** Used for integer / decimal */
@@ -63,6 +77,10 @@ export interface ExpectedAnswer {
   termExpr?: string;
   /** Used for interactive step-by-step equation solver */
   equationSpec?: EquationSpec;
+  /** Used for interactive step-by-step written division (Schriftliches Dividieren) */
+  writtenDivSpec?: WrittenDivSpec;
+  /** Used for interactive step-by-step written multiplication (Schriftliches Multiplizieren) */
+  writtenMultSpec?: WrittenMultSpec;
   /** Optional unit badge shown beside numeric input */
   unit?: string;
   /** Optional prefix shown before input, e.g. "x =" */
