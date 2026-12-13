@@ -18,6 +18,7 @@ export class CittyGame {
   private readonly keys = new Set<string>();
 
   private moonLight!: THREE.DirectionalLight;
+  private readonly shadowAnchor = new THREE.Vector2(999, 999);
   private kittyGlow!: THREE.PointLight;
   private city!: BuiltCity;
   private rafId = 0;
@@ -91,12 +92,13 @@ export class CittyGame {
     this.moonLight.shadow.mapSize.set(2048, 2048);
     this.moonLight.shadow.camera.near = 4;
     this.moonLight.shadow.camera.far = 110;
-    const d = 34;
+    const d = 42;
     this.moonLight.shadow.camera.left = -d;
     this.moonLight.shadow.camera.right = d;
     this.moonLight.shadow.camera.top = d;
     this.moonLight.shadow.camera.bottom = -d;
-    this.moonLight.shadow.bias = -0.0008;
+    this.moonLight.shadow.bias = -0.0005;
+    this.moonLight.shadow.normalBias = 0.04;
     this.scene.add(this.moonLight);
     this.scene.add(this.moonLight.target);
 
@@ -425,10 +427,19 @@ export class CittyGame {
     const horizontalSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     this.kitty.update(dt, horizontalSpeed, this.isGrounded, this.elapsedTime);
 
-    // Keep kitty's personal night aura and moonlight shadow frustum centered on kitty
+    // Keep kitty's personal night aura centered on kitty
     this.kittyGlow.position.set(pos.x, pos.y + 1.85, pos.z);
-    this.moonLight.position.set(pos.x - 22, 36, pos.z - 30);
-    this.moonLight.target.position.set(pos.x, 0, pos.z);
+
+    // Keep moonlight shadow frustum rock-solid stationary while nearby (eliminates shadow wobble!)
+    if (
+      Math.abs(pos.x - this.shadowAnchor.x) > 12 ||
+      Math.abs(pos.z - this.shadowAnchor.y) > 12
+    ) {
+      this.shadowAnchor.set(Math.round(pos.x), Math.round(pos.z));
+      this.moonLight.position.set(this.shadowAnchor.x - 22, 36, this.shadowAnchor.y - 30);
+      this.moonLight.target.position.set(this.shadowAnchor.x, 0, this.shadowAnchor.y);
+      this.moonLight.target.updateMatrixWorld();
+    }
 
     this.updateDistrict();
   }
@@ -457,17 +468,34 @@ export class CittyGame {
       b.roofGroup.position.y = b.roofBaseY + b.roofLift * 2.6;
       b.roofGroup.visible = b.roofLift < 0.72;
 
+      // Smart camera-side wall cutaway when inside so near walls never clip or block the view
+      if (inside) {
+        const toCamX = this.camera.position.x - b.center.x;
+        const toCamZ = this.camera.position.z - b.center.z;
+        const toCamLen = Math.hypot(toCamX, toCamZ) || 1;
+        const nCamX = toCamX / toCamLen;
+        const nCamZ = toCamZ / toCamLen;
+        for (const w of b.walls) {
+          const dot = w.outwardNormal.x * nCamX + w.outwardNormal.z * nCamZ;
+          w.group.visible = dot < 0.35;
+        }
+      } else {
+        for (const w of b.walls) {
+          w.group.visible = true;
+        }
+      }
+
       const dx = pos.x - b.center.x;
       const dz = pos.z - b.center.z;
       const distSq = dx * dx + dz * dz;
 
-      // Keep only nearby interior point lights active for smooth mobile performance
+      // Keep only nearby interior point lights active with a calm, steady candle glow
       const lightNearby = distSq < 28 * 28;
       b.interiorLight.visible = lightNearby;
       if (lightNearby) {
-        const flicker = Math.sin(t * 6.4 + b.center.x) * 0.08 + Math.sin(t * 11.2 + b.center.z) * 0.05;
+        const gentleGlow = Math.sin(t * 2.1 + b.center.x) * 0.025;
         const boost = inside ? 1.25 : 0.85;
-        b.interiorLight.intensity = b.baseLightIntensity * boost * (1 + flicker);
+        b.interiorLight.intensity = b.baseLightIntensity * boost * (1 + gentleGlow);
       }
 
       if (distSq < 30 * 30) {

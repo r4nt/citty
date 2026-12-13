@@ -138,11 +138,30 @@ export class AssetLibrary {
         const url = `${base}${relativePath}`;
         const gltf = await loader.loadAsync(url);
         const isRetro = relativePath.startsWith(RF);
+        const isThinWall = key.startsWith('wall-pane') || key === 'wall-flat-gate';
 
         gltf.scene.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
             obj.castShadow = true;
             obj.receiveShadow = true;
+
+            // Give zero-thickness two-sided wall panes real thickness so front/back faces never Z-fight
+            if (isThinWall && obj.geometry instanceof THREE.BufferGeometry) {
+              const posAttr = obj.geometry.getAttribute('position');
+              const normAttr = obj.geometry.getAttribute('normal');
+              if (posAttr && normAttr) {
+                for (let i = 0; i < posAttr.count; i++) {
+                  const nz = normAttr.getZ(i);
+                  if (Math.abs(nz) > 0.5) {
+                    posAttr.setZ(i, posAttr.getZ(i) + Math.sign(nz) * 0.028);
+                  }
+                }
+                posAttr.needsUpdate = true;
+                obj.geometry.computeBoundingBox();
+                obj.geometry.computeBoundingSphere();
+              }
+            }
+
             const materials = Array.isArray(obj.material)
               ? obj.material
               : [obj.material];

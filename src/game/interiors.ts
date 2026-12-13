@@ -23,6 +23,12 @@ export interface AnimatedInteriorProp {
   phase: number;
 }
 
+export interface CutawayWall {
+  group: THREE.Group;
+  /** Outward-facing normal in world space (unit XZ vector). */
+  outwardNormal: THREE.Vector3;
+}
+
 export interface EnterableBuilding {
   name: string;
   center: THREE.Vector3;
@@ -35,6 +41,7 @@ export interface EnterableBuilding {
   roofGroup: THREE.Group;
   roofBaseY: number;
   roofLift: number;
+  walls: CutawayWall[];
   interiorLight: THREE.PointLight;
   baseLightIntensity: number;
   signLightColor: number;
@@ -324,34 +331,56 @@ export function buildEnterableBuilding(
     bGroup.add(rug);
   }
 
-  // --- 2. Tall Double-Sided Perimeter Walls + Centered Grand Arched Doorway ---
-  // Back wall (z = -4): 3 panels
-  placeLocal(bGroup, palette.wallWindow, -tileSize, 0, -halfD, Math.PI, tileSize, wallHeight, tileSize);
-  placeLocal(bGroup, palette.wallPlain, 0, 0, -halfD, Math.PI, tileSize, wallHeight, tileSize);
-  placeLocal(bGroup, palette.wallWindow, tileSize, 0, -halfD, Math.PI, tileSize, wallHeight, tileSize);
-  addLocalBox(0, -halfD, halfW, 0.22);
+  // --- 2. Tall Thickened Perimeter Walls (inset slightly so they never Z-fight adjacent buildings) ---
+  const inset = 0.16;
+  const wX = halfW - inset; // 5.84
+  const wZ = halfD - inset; // 3.84
+  const xSpanScale = (wX * 2) / 3;
+  const zSpanScale = (wZ * 2) / 2;
 
-  // Left wall (x = -6): 2 panels
-  placeLocal(bGroup, palette.wallPlain, -halfW, 0, -half, -Math.PI / 2, tileSize, wallHeight, tileSize);
-  placeLocal(bGroup, palette.wallWindow, -halfW, 0, half, -Math.PI / 2, tileSize, wallHeight, tileSize);
-  addLocalBox(-halfW, 0, 0.22, halfD);
+  const backWallGroup = new THREE.Group();
+  const leftWallGroup = new THREE.Group();
+  const rightWallGroup = new THREE.Group();
+  const frontWallGroup = new THREE.Group();
+  bGroup.add(backWallGroup, leftWallGroup, rightWallGroup, frontWallGroup);
 
-  // Right wall (x = +6): 2 panels
-  placeLocal(bGroup, palette.wallWindow, halfW, 0, -half, Math.PI / 2, tileSize, wallHeight, tileSize);
-  placeLocal(bGroup, palette.wallPlain, halfW, 0, half, Math.PI / 2, tileSize, wallHeight, tileSize);
-  addLocalBox(halfW, 0, 0.22, halfD);
+  const toWorldNormal = (lx: number, lz: number): THREE.Vector3 =>
+    new THREE.Vector3(lx * cos + lz * sin, 0, -lx * sin + lz * cos).normalize();
 
-  // Front wall (z = +4): windowed wings + centered OPEN ARCHED DOORWAY (x = 0)
-  placeLocal(bGroup, palette.wallWindow, -tileSize, 0, halfD, 0, tileSize, wallHeight, tileSize);
-  addLocalBox(-tileSize, halfD, half, 0.22);
+  const walls: CutawayWall[] = [
+    { group: backWallGroup, outwardNormal: toWorldNormal(0, -1) },
+    { group: leftWallGroup, outwardNormal: toWorldNormal(-1, 0) },
+    { group: rightWallGroup, outwardNormal: toWorldNormal(1, 0) },
+    { group: frontWallGroup, outwardNormal: toWorldNormal(0, 1) },
+  ];
 
-  placeLocal(bGroup, palette.wallWindow, tileSize, 0, halfD, 0, tileSize, wallHeight, tileSize);
-  addLocalBox(tileSize, halfD, half, 0.22);
+  // Back wall (z = -wZ): 3 panels
+  placeLocal(backWallGroup, palette.wallWindow, -xSpanScale, 0, -wZ, Math.PI, xSpanScale, wallHeight, tileSize);
+  placeLocal(backWallGroup, palette.wallPlain, 0, 0, -wZ, Math.PI, xSpanScale, wallHeight, tileSize);
+  placeLocal(backWallGroup, palette.wallWindow, xSpanScale, 0, -wZ, Math.PI, xSpanScale, wallHeight, tileSize);
+  addLocalBox(0, -wZ, wX, 0.24);
 
-  // Center doorway panel (wall-flat-gate: clear opening in local X [-1.1..+1.1])
-  placeLocal(bGroup, 'wall-flat-gate', 0, 0, halfD, 0, tileSize, wallHeight, tileSize);
-  addLocalBox(-1.55, halfD, 0.45, 0.22);
-  addLocalBox(1.55, halfD, 0.45, 0.22);
+  // Left wall (x = -wX): 2 panels
+  placeLocal(leftWallGroup, palette.wallPlain, -wX, 0, -zSpanScale * 0.5, -Math.PI / 2, zSpanScale, wallHeight, tileSize);
+  placeLocal(leftWallGroup, palette.wallWindow, -wX, 0, zSpanScale * 0.5, -Math.PI / 2, zSpanScale, wallHeight, tileSize);
+  addLocalBox(-wX, 0, 0.24, wZ);
+
+  // Right wall (x = +wX): 2 panels
+  placeLocal(rightWallGroup, palette.wallWindow, wX, 0, -zSpanScale * 0.5, Math.PI / 2, zSpanScale, wallHeight, tileSize);
+  placeLocal(rightWallGroup, palette.wallPlain, wX, 0, zSpanScale * 0.5, Math.PI / 2, zSpanScale, wallHeight, tileSize);
+  addLocalBox(wX, 0, 0.24, wZ);
+
+  // Front wall (z = +wZ): windowed wings + centered OPEN ARCHED DOORWAY (x = 0)
+  placeLocal(frontWallGroup, palette.wallWindow, -xSpanScale, 0, wZ, 0, xSpanScale, wallHeight, tileSize);
+  addLocalBox(-xSpanScale, wZ, xSpanScale * 0.5, 0.24);
+
+  placeLocal(frontWallGroup, palette.wallWindow, xSpanScale, 0, wZ, 0, xSpanScale, wallHeight, tileSize);
+  addLocalBox(xSpanScale, wZ, xSpanScale * 0.5, 0.24);
+
+  // Center doorway panel (wall-flat-gate: clear opening in local X [-1.0..+1.0])
+  placeLocal(frontWallGroup, 'wall-flat-gate', 0, 0, wZ, 0, xSpanScale, wallHeight, tileSize);
+  addLocalBox(-1.48, wZ, 0.44, 0.24);
+  addLocalBox(1.48, wZ, 0.44, 0.24);
 
   // --- 3. Exterior Hanging Shop Sign, Doorway Lantern & Welcome Glow ---
   const ironMat = new THREE.MeshStandardMaterial({
@@ -360,27 +389,27 @@ export function buildEnterableBuilding(
     metalness: 0.4,
   });
   const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.15), ironMat);
-  bracket.position.set(-1.75, 3.85, halfD + 0.55);
-  bGroup.add(bracket);
+  bracket.position.set(-1.75, 3.85, wZ + 0.55);
+  frontWallGroup.add(bracket);
 
   const signBoard = makeBoxMesh(0.14, 0.68, 0.96, 0x4f3524);
-  signBoard.position.set(-1.75, 3.35, halfD + 0.7);
-  bGroup.add(signBoard);
+  signBoard.position.set(-1.75, 3.35, wZ + 0.7);
+  frontWallGroup.add(signBoard);
 
   const signEmblem = new THREE.Mesh(
     new THREE.BoxGeometry(0.18, 0.38, 0.56),
     new THREE.MeshBasicMaterial({ color: palette.signColor }),
   );
-  signEmblem.position.set(-1.75, 3.35, halfD + 0.7);
-  bGroup.add(signEmblem);
+  signEmblem.position.set(-1.75, 3.35, wZ + 0.7);
+  frontWallGroup.add(signEmblem);
 
   // Glowing lantern hanging over the grand centered archway
   const doorLamp = new THREE.Mesh(
     new THREE.BoxGeometry(0.32, 0.4, 0.32),
     new THREE.MeshBasicMaterial({ color: palette.signColor }),
   );
-  doorLamp.position.set(0, 3.85, halfD + 0.36);
-  bGroup.add(doorLamp);
+  doorLamp.position.set(0, 3.85, wZ + 0.36);
+  frontWallGroup.add(doorLamp);
 
   const doorHalo = new THREE.Mesh(
     new THREE.SphereGeometry(0.75, 10, 10),
@@ -392,7 +421,7 @@ export function buildEnterableBuilding(
     }),
   );
   doorHalo.position.copy(doorLamp.position);
-  bGroup.add(doorHalo);
+  frontWallGroup.add(doorHalo);
 
   // Soft glowing light spill on the doorstep threshold
   const doorstepGlow = new THREE.Mesh(
@@ -405,7 +434,7 @@ export function buildEnterableBuilding(
     }),
   );
   doorstepGlow.rotation.x = -Math.PI / 2;
-  doorstepGlow.position.set(0, groundY + 0.03, halfD + 0.5);
+  doorstepGlow.position.set(0, groundY + 0.03, halfD + 0.45);
   bGroup.add(doorstepGlow);
 
   // --- 4. Cutaway 3x2 Seamless Hipped Roof (lifts & hides when kitty steps inside!) ---
@@ -733,6 +762,7 @@ export function buildEnterableBuilding(
     roofGroup,
     roofBaseY: wallHeight,
     roofLift: 0,
+    walls,
     interiorLight,
     baseLightIntensity: palette.lightIntensity,
     signLightColor: palette.signColor,
