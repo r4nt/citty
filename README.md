@@ -6,12 +6,19 @@ A 3D kitty-in-the-city browser game built with **TypeScript**, **Vite**, **Three
 
 ## Controls
 
+### Keyboard & Mouse
 - `WASD` / `Arrow Keys` — Walk around Citty
 - `Space` — Pounce / Jump
 - `Shift` — Sprint
 - `M` — Meow
 - `R` — Reset run
 - **Mouse Drag / Scroll** — Orbit and zoom camera
+
+### Touchscreen
+- **Left Virtual Joystick** — Analog walk / run around Citty
+- **Pounce / Sprint / Meow Buttons** — Jump, toggle sprint, and meow
+- **One-Finger Drag** — Orbit camera (works simultaneously with movement)
+- **Two-Finger Pinch** — Zoom camera in and out
 
 ## Local Development
 

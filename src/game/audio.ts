@@ -11,6 +11,10 @@ export class SoundFX {
     return this.muted;
   }
 
+  unlock(): void {
+    this.ensureContext();
+  }
+
   private ensureContext(): AudioContext | null {
     if (this.muted) return null;
     if (!this.ctx) {

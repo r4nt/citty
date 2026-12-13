@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <title>Citty — Kitty in the City</title>
     <link
       rel="icon"
@@ -62,6 +65,44 @@
         <span><kbd>M</kbd> Meow</span>
         <span>Drag / Scroll: Camera</span>
       </footer>
+
+      <div id="touch-controls" class="touch-controls hidden" aria-label="Touch controls">
+        <div id="joystick-zone" class="joystick-zone" aria-label="Move joystick">
+          <div id="joystick-base" class="joystick-base">
+            <div id="joystick-knob" class="joystick-knob"></div>
+          </div>
+        </div>
+
+        <div class="touch-actions">
+          <div class="touch-actions-secondary">
+            <button
+              id="touch-sprint"
+              class="touch-btn touch-btn-sprint"
+              type="button"
+              aria-label="Toggle Sprint"
+              aria-pressed="false"
+            >
+              Sprint
+            </button>
+            <button
+              id="touch-meow"
+              class="touch-btn touch-btn-meow"
+              type="button"
+              aria-label="Meow"
+            >
+              Meow
+            </button>
+          </div>
+          <button
+            id="touch-jump"
+            class="touch-btn touch-btn-jump"
+            type="button"
+            aria-label="Pounce"
+          >
+            Pounce
+          </button>
+        </div>
+      </div>
 
       <div id="win-overlay" class="overlay hidden">
         <div class="card win-card">

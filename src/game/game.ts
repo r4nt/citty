@@ -41,13 +41,20 @@ export class CittyGame {
   private isGrounded = true;
   private facingYaw = Math.PI;
 
-  // Orbiting follow camera
+  // Touch / external input state
+  private touchMoveX = 0;
+  private touchMoveZ = 0;
+  private touchSprint = false;
+  private touchJumpHeld = false;
+  private jumpBufferTimer = 0;
+
+  // Orbiting follow camera (multi-touch aware)
   private camYaw = 0;
   private camPitch = 0.52;
   private camDistance = 10.5;
-  private isDragging = false;
-  private lastPointerX = 0;
-  private lastPointerY = 0;
+  private readonly canvasPointers = new Map<number, { x: number; y: number }>();
+  private lastPinchDist: number | null = null;
+  private lastPinchMid: { x: number; y: number } | null = null;
   private readonly camTarget = new THREE.Vector3();
 
   constructor(
@@ -104,10 +111,12 @@ export class CittyGame {
     });
 
     window.addEventListener('keydown', (e) => {
+      this.sound.unlock();
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
       }
       if (!this.keys.has(e.code)) {
+        if (e.code === 'Space') this.triggerJump();
         if (e.code === 'KeyM') this.meow();
         if (e.code === 'KeyR') this.resetRun();
       }
@@ -120,28 +129,79 @@ export class CittyGame {
 
     window.addEventListener('blur', () => {
       this.keys.clear();
-      this.isDragging = false;
+      this.canvasPointers.clear();
+      this.lastPinchDist = null;
+      this.lastPinchMid = null;
+      this.touchMoveX = 0;
+      this.touchMoveZ = 0;
+      this.touchJumpHeld = false;
     });
 
+    window.addEventListener(
+      'pointerdown',
+      () => {
+        this.sound.unlock();
+      },
+      { passive: true },
+    );
+
     this.canvas.addEventListener('pointerdown', (e) => {
-      this.isDragging = true;
-      this.lastPointerX = e.clientX;
-      this.lastPointerY = e.clientY;
+      this.canvasPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.canvasPointers.size === 2) {
+        this.syncPinchState();
+      }
     });
 
     window.addEventListener('pointermove', (e) => {
-      if (!this.isDragging) return;
-      const dx = e.clientX - this.lastPointerX;
-      const dy = e.clientY - this.lastPointerY;
-      this.lastPointerX = e.clientX;
-      this.lastPointerY = e.clientY;
-      this.camYaw -= dx * 0.0065;
-      this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.005, 0.22, 1.15);
+      const prev = this.canvasPointers.get(e.pointerId);
+      if (!prev) return;
+
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      prev.x = e.clientX;
+      prev.y = e.clientY;
+
+      if (this.canvasPointers.size === 1) {
+        const yawSens = e.pointerType === 'touch' ? 0.0075 : 0.0065;
+        const pitchSens = e.pointerType === 'touch' ? 0.0055 : 0.005;
+        this.camYaw -= dx * yawSens;
+        this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * pitchSens, 0.22, 1.15);
+      } else if (this.canvasPointers.size >= 2) {
+        const [a, b] = Array.from(this.canvasPointers.values());
+        const dist = Math.hypot(b.x - a.x, b.y - a.y);
+        const midX = (a.x + b.x) * 0.5;
+        const midY = (a.y + b.y) * 0.5;
+
+        if (this.lastPinchDist !== null) {
+          const deltaDist = dist - this.lastPinchDist;
+          this.camDistance = THREE.MathUtils.clamp(
+            this.camDistance - deltaDist * 0.035,
+            5.5,
+            20,
+          );
+        }
+        if (this.lastPinchMid !== null) {
+          const mdx = midX - this.lastPinchMid.x;
+          const mdy = midY - this.lastPinchMid.y;
+          this.camYaw -= mdx * 0.005;
+          this.camPitch = THREE.MathUtils.clamp(this.camPitch + mdy * 0.004, 0.22, 1.15);
+        }
+        this.lastPinchDist = dist;
+        this.lastPinchMid = { x: midX, y: midY };
+      }
     });
 
-    window.addEventListener('pointerup', () => {
-      this.isDragging = false;
-    });
+    const onPointerEnd = (e: PointerEvent): void => {
+      if (!this.canvasPointers.delete(e.pointerId)) return;
+      if (this.canvasPointers.size >= 2) {
+        this.syncPinchState();
+      } else {
+        this.lastPinchDist = null;
+        this.lastPinchMid = null;
+      }
+    };
+    window.addEventListener('pointerup', onPointerEnd);
+    window.addEventListener('pointercancel', onPointerEnd);
 
     this.canvas.addEventListener(
       'wheel',
@@ -168,6 +228,34 @@ export class CittyGame {
     this.resetRun();
     this.lastTime = performance.now();
     this.loop(this.lastTime);
+  }
+
+  private syncPinchState(): void {
+    const [a, b] = Array.from(this.canvasPointers.values());
+    if (!a || !b) {
+      this.lastPinchDist = null;
+      this.lastPinchMid = null;
+      return;
+    }
+    this.lastPinchDist = Math.hypot(b.x - a.x, b.y - a.y);
+    this.lastPinchMid = { x: (a.x + b.x) * 0.5, y: (a.y + b.y) * 0.5 };
+  }
+
+  setTouchMove(x: number, z: number): void {
+    this.touchMoveX = x;
+    this.touchMoveZ = z;
+  }
+
+  setTouchSprint(active: boolean): void {
+    this.touchSprint = active;
+  }
+
+  setTouchJumpHeld(held: boolean): void {
+    this.touchJumpHeld = held;
+  }
+
+  triggerJump(): void {
+    this.jumpBufferTimer = 0.14;
   }
 
   meow(): void {
@@ -238,18 +326,34 @@ export class CittyGame {
   };
 
   private updateKitty(dt: number): void {
-    let inputX = 0;
-    let inputZ = 0;
-    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) inputZ -= 1;
-    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) inputZ += 1;
-    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) inputX -= 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) inputX += 1;
+    let kbX = 0;
+    let kbZ = 0;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) kbZ -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) kbZ += 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) kbX -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) kbX += 1;
 
-    const sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    if (kbX !== 0 || kbZ !== 0) {
+      const kbLen = Math.hypot(kbX, kbZ);
+      kbX /= kbLen;
+      kbZ /= kbLen;
+    }
+
+    let inputX = kbX + this.touchMoveX;
+    let inputZ = kbZ + this.touchMoveZ;
+    let inputMag = Math.hypot(inputX, inputZ);
+    if (inputMag > 1) {
+      inputX /= inputMag;
+      inputZ /= inputMag;
+      inputMag = 1;
+    }
+
+    const sprinting =
+      this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchSprint;
     const maxSpeed = sprinting ? 10.5 : 6.5;
 
     const moveDir = new THREE.Vector3();
-    if (inputX !== 0 || inputZ !== 0) {
+    if (inputMag > 0.001) {
       // Move relative to camera horizontal heading
       const forward = new THREE.Vector3(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
       const right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw));
@@ -262,15 +366,22 @@ export class CittyGame {
       this.facingYaw += diff * Math.min(1, dt * 13);
     }
 
-    const targetVx = moveDir.x * maxSpeed;
-    const targetVz = moveDir.z * maxSpeed;
+    const targetVx = moveDir.x * maxSpeed * inputMag;
+    const targetVz = moveDir.z * maxSpeed * inputMag;
     const accel = this.isGrounded ? 15 : 6;
     this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, targetVx, Math.min(1, dt * accel));
     this.velocity.z = THREE.MathUtils.lerp(this.velocity.z, targetVz, Math.min(1, dt * accel));
 
-    if (this.keys.has('Space') && this.isGrounded) {
+    if (this.jumpBufferTimer > 0) {
+      this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+    }
+
+    const wantsJump =
+      this.jumpBufferTimer > 0 || this.keys.has('Space') || this.touchJumpHeld;
+    if (wantsJump && this.isGrounded) {
       this.velocity.y = 8.4;
       this.isGrounded = false;
+      this.jumpBufferTimer = 0;
       this.sound.playJump();
     }
 
