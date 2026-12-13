@@ -4,19 +4,126 @@ import type { EquationSpec, EquationTermInit } from './types';
 export type EqSide = 'left' | 'right';
 export type BalanceOp = 'add' | 'sub' | 'mul' | 'div';
 
+/** Exact reduced rational number (d > 0, gcd(|n|, d) === 1; 0 is { n: 0, d: 1 }). */
+export interface Rat {
+  readonly n: number;
+  readonly d: number;
+}
+
+function gcdInt(a: number, b: number): number {
+  let x = Math.abs(Math.round(a));
+  let y = Math.abs(Math.round(b));
+  while (y !== 0) {
+    const t = x % y;
+    x = y;
+    y = t;
+  }
+  return x || 1;
+}
+
+export function rat(n: number, d = 1): Rat {
+  if (!Number.isFinite(n) || !Number.isFinite(d) || d === 0) {
+    return { n: 0, d: 1 };
+  }
+  if (n === 0) return { n: 0, d: 1 };
+  const sign = d < 0 ? -1 : 1;
+  const rn = Math.round(n) * sign;
+  const rd = Math.round(Math.abs(d));
+  const g = gcdInt(rn, rd);
+  return { n: rn / g, d: rd / g };
+}
+
+export function toRat(v: number | Rat): Rat {
+  if (typeof v === 'number') {
+    if (Number.isInteger(v)) return rat(v, 1);
+    const scale = 1000;
+    return rat(Math.round(v * scale), scale);
+  }
+  return rat(v.n, v.d);
+}
+
+export function ratAdd(a: Rat, b: Rat): Rat {
+  return rat(a.n * b.d + b.n * a.d, a.d * b.d);
+}
+
+export function ratSub(a: Rat, b: Rat): Rat {
+  return rat(a.n * b.d - b.n * a.d, a.d * b.d);
+}
+
+export function ratMul(a: Rat, b: Rat): Rat {
+  return rat(a.n * b.n, a.d * b.d);
+}
+
+export function ratDiv(a: Rat, b: Rat): Rat {
+  return rat(a.n * b.d, a.d * b.n);
+}
+
+export function ratNeg(a: Rat): Rat {
+  return { n: -a.n, d: a.d };
+}
+
+export function ratEq(a: Rat, b: Rat): boolean {
+  return a.n === b.n && a.d === b.d;
+}
+
+export function ratIsZero(a: Rat): boolean {
+  return a.n === 0;
+}
+
+export function ratIsOne(a: Rat): boolean {
+  return a.n === 1 && a.d === 1;
+}
+
+export function ratIsInt(a: Rat): boolean {
+  return a.d === 1;
+}
+
+export function ratToNum(a: Rat): number {
+  return a.n / a.d;
+}
+
+export function formatRatAbs(r: Rat): string {
+  return r.d === 1 ? `${Math.abs(r.n)}` : `${Math.abs(r.n)}/${r.d}`;
+}
+
+export function formatRat(r: Rat): string {
+  if (r.n < 0) return `−${formatRatAbs(r)}`;
+  return formatRatAbs(r);
+}
+
+/**
+ * Parses a user-entered integer or fraction (e.g. "4", "-3", "1/3", "-14/3", "12/3").
+ * Reports `isSimplified: false` when the user entered an unreduced fraction like "12/3" or "2/6".
+ */
+export function parseRatInput(raw: string): { rat: Rat; isSimplified: boolean } | null {
+  const s = raw.trim().replace(/−/g, '-').replace(/\s+/g, '');
+  if (!s) return null;
+  const parts = s.split('/');
+  if (parts.length > 2) return null;
+  if (parts.length === 1) {
+    if (!/^-?\d+$/.test(parts[0])) return null;
+    const n = Number(parts[0]);
+    if (!Number.isSafeInteger(n)) return null;
+    return { rat: rat(n, 1), isSimplified: true };
+  }
+  if (!/^-?\d+$/.test(parts[0]) || !/^-?\d+$/.test(parts[1])) return null;
+  const rawN = Number(parts[0]);
+  const rawD = Number(parts[1]);
+  if (!Number.isSafeInteger(rawN) || !Number.isSafeInteger(rawD) || rawD === 0) return null;
+  const reduced = rat(rawN, rawD);
+  const isSimplified =
+    rawD > 1 && gcdInt(rawN, rawD) === 1 && reduced.d > 1;
+  return { rat: reduced, isSimplified };
+}
+
 export type EqTile =
-  | { id: string; kind: 'x'; coeff: number }
-  | { id: string; kind: 'const'; value: number }
-  | { id: string; kind: 'bracket'; mult: number; xCoeff: number; constVal: number }
-  | { id: string; kind: 'div'; innerKind: 'x' | 'const'; innerVal: number; divisor: number }
-  | {
-      id: string;
-      kind: 'div-bracket';
-      mult: number;
-      xCoeff: number;
-      constVal: number;
-      divisor: number;
-    };
+  | { id: string; kind: 'x'; coeff: Rat }
+  | { id: string; kind: 'const'; value: Rat }
+  | { id: string; kind: 'bracket'; mult: Rat; xCoeff: Rat; constVal: Rat }
+  | { id: string; kind: 'div'; innerKind: 'x' | 'const'; innerVal: Rat; divisor: Rat }
+  | { id: string; kind: 'div-bracket'; mult: Rat; xCoeff: Rat; constVal: Rat; divisor: Rat }
+  | { id: string; kind: 'mul'; innerKind: 'x' | 'const'; innerVal: Rat; factor: Rat }
+  | { id: string; kind: 'mul-bracket'; mult: Rat; xCoeff: Rat; constVal: Rat; factor: Rat };
 
 export interface EquationState {
   left: EqTile[];
@@ -39,7 +146,7 @@ export type TileResolutionChallenge =
       idB: string;
       termKind: 'const' | 'x';
       promptExpr: string;
-      expectedVal: number;
+      expectedVal: Rat;
     }
   | {
       kind: 'div';
@@ -47,8 +154,18 @@ export type TileResolutionChallenge =
       tileId: string;
       termKind: 'const' | 'x';
       promptExpr: string;
-      expectedVal: number;
-      /** For dividing a bracket like 3(x + 5) : 3 -> displays `· (x + 5)` beside the input slot! */
+      expectedVal: Rat;
+      /** For dividing a bracket -> displays `· (x + 5)` beside the input slot! */
+      bracketSuffix?: string;
+    }
+  | {
+      kind: 'mul';
+      side: EqSide;
+      tileId: string;
+      termKind: 'const' | 'x';
+      promptExpr: string;
+      expectedVal: Rat;
+      /** For multiplying a bracket -> displays `· (x + 5)` beside the input slot! */
       bracketSuffix?: string;
     }
   | {
@@ -58,17 +175,20 @@ export type TileResolutionChallenge =
       promptExpr: string;
       needsX: boolean;
       needsConst: boolean;
-      expectedX: number;
-      expectedConst: number;
+      expectedX: Rat;
+      expectedConst: Rat;
     };
 
 export interface TileResolutionInput {
-  /** Entered result for combine ('const' or 'x' coeff) or division ('const' or 'x' coeff). */
-  val?: number;
+  /** Entered result for combine ('const' or 'x' coeff) or div/mul ('const' or 'x' coeff). */
+  val?: number | Rat;
+  valSimplified?: boolean;
   /** Entered x-coefficient when expanding a bracket with x. */
-  xCoeff?: number;
+  xCoeff?: number | Rat;
+  xSimplified?: boolean;
   /** Entered constant when expanding a bracket with a constant. */
-  constVal?: number;
+  constVal?: number | Rat;
+  constSimplified?: boolean;
 }
 
 let nextTileSeq = 1;
@@ -82,18 +202,18 @@ function cloneTiles(tiles: readonly EqTile[]): EqTile[] {
 
 function fromInit(init: EquationTermInit): EqTile {
   if (init.kind === 'x') {
-    return { id: makeId(), kind: 'x', coeff: init.coeff };
+    return { id: makeId(), kind: 'x', coeff: rat(init.coeff) };
   }
   if (init.kind === 'bracket') {
     return {
       id: makeId(),
       kind: 'bracket',
-      mult: init.mult,
-      xCoeff: init.xCoeff,
-      constVal: init.constVal,
+      mult: rat(init.mult),
+      xCoeff: rat(init.xCoeff),
+      constVal: rat(init.constVal),
     };
   }
-  return { id: makeId(), kind: 'const', value: init.value };
+  return { id: makeId(), kind: 'const', value: rat(init.value) };
 }
 
 export function createEquationState(spec: EquationSpec): EquationState {
@@ -105,43 +225,72 @@ export function createEquationState(spec: EquationSpec): EquationState {
   };
 }
 
+function formatXRat(c: Rat, showPlus: boolean): string {
+  if (c.n === 1 && c.d === 1) return showPlus ? '+ x' : 'x';
+  if (c.n === -1 && c.d === 1) return '− x';
+  const body = c.d === 1 ? `${Math.abs(c.n)}x` : `(${Math.abs(c.n)}/${c.d})x`;
+  if (c.n > 0) return showPlus ? `+ ${body}` : body;
+  return `− ${body}`;
+}
+
+function formatConstRat(v: Rat, showPlus: boolean): string {
+  const body = formatRatAbs(v);
+  if (v.n >= 0) return showPlus ? `+ ${body}` : body;
+  return `− ${body}`;
+}
+
+function formatInnerBracket(xCoeff: Rat, constVal: Rat): string {
+  const parts: string[] = [];
+  if (!ratIsZero(xCoeff)) parts.push(formatXRat(xCoeff, false));
+  if (!ratIsZero(constVal) || parts.length === 0) {
+    parts.push(formatConstRat(constVal, parts.length > 0));
+  }
+  return parts.join(' ');
+}
+
+function formatBracketCore(mult: Rat, xCoeff: Rat, constVal: Rat, isFirstOnSide: boolean): string {
+  const inner = formatInnerBracket(xCoeff, constVal);
+  const absStr = formatRatAbs(mult);
+  const signPrefix =
+    mult.n < 0 ? `− ${absStr}` : !isFirstOnSide ? `+ ${absStr}` : absStr;
+  return mult.d === 1 ? `${signPrefix}(${inner})` : `${signPrefix} · (${inner})`;
+}
+
 /** Formats an EqTile cleanly for display inside a clickable balance tile. */
 export function formatTile(tile: EqTile, isFirstOnSide: boolean): string {
-  const fmtX = (c: number, showPlus: boolean): string => {
-    if (c === 1) return showPlus ? '+ x' : 'x';
-    if (c === -1) return '− x';
-    if (c > 0) return showPlus ? `+ ${c}x` : `${c}x`;
-    return `− ${Math.abs(c)}x`;
-  };
-  const fmtC = (v: number, showPlus: boolean): string => {
-    if (v >= 0) return showPlus ? `+ ${v}` : `${v}`;
-    return `− ${Math.abs(v)}`;
-  };
-
   if (tile.kind === 'x') {
-    return fmtX(tile.coeff, !isFirstOnSide);
+    return formatXRat(tile.coeff, !isFirstOnSide);
   }
   if (tile.kind === 'const') {
-    return fmtC(tile.value, !isFirstOnSide);
+    return formatConstRat(tile.value, !isFirstOnSide);
   }
-  if (tile.kind === 'bracket' || tile.kind === 'div-bracket') {
-    const innerParts: string[] = [];
-    if (tile.xCoeff !== 0) innerParts.push(fmtX(tile.xCoeff, false));
-    if (tile.constVal !== 0) innerParts.push(fmtC(tile.constVal, innerParts.length > 0));
-    const inner = innerParts.join(' ');
-    const prefix = tile.mult < 0 ? `− ${Math.abs(tile.mult)}` : !isFirstOnSide ? `+ ${tile.mult}` : `${tile.mult}`;
-    const brStr = `${prefix}(${inner})`;
-    if (tile.kind === 'div-bracket') {
-      const divStr = tile.divisor < 0 ? `(${tile.divisor})` : `${tile.divisor}`;
-      return `${brStr} : ${divStr}`;
-    }
-    return brStr;
+  if (tile.kind === 'bracket') {
+    return formatBracketCore(tile.mult, tile.xCoeff, tile.constVal, isFirstOnSide);
   }
-  // Division tile waiting for click-to-simplify
-  const top =
-    tile.innerKind === 'x' ? fmtX(tile.innerVal, false) : fmtC(tile.innerVal, false);
-  const divStr = tile.divisor < 0 ? `(${tile.divisor})` : `${tile.divisor}`;
-  return `${top} : ${divStr}`;
+  if (tile.kind === 'div-bracket') {
+    const brStr = formatBracketCore(tile.mult, tile.xCoeff, tile.constVal, isFirstOnSide);
+    const dStr = tile.divisor.n < 0 || tile.divisor.d > 1 ? `(${formatRat(tile.divisor)})` : formatRat(tile.divisor);
+    return `${brStr} : ${dStr}`;
+  }
+  if (tile.kind === 'mul-bracket') {
+    const brStr = formatBracketCore(tile.mult, tile.xCoeff, tile.constVal, true);
+    const fStr = tile.factor.n < 0 ? `(${formatRat(tile.factor)})` : formatRat(tile.factor);
+    const prefix = !isFirstOnSide ? '+ ' : '';
+    return `${prefix}${fStr} · ${brStr}`;
+  }
+  if (tile.kind === 'div') {
+    const top =
+      tile.innerKind === 'x' ? formatXRat(tile.innerVal, false) : formatConstRat(tile.innerVal, false);
+    const dStr = tile.divisor.n < 0 || tile.divisor.d > 1 ? `(${formatRat(tile.divisor)})` : formatRat(tile.divisor);
+    return `${top} : ${dStr}`;
+  }
+  // mul tile
+  const inner =
+    tile.innerKind === 'x' ? formatXRat(tile.innerVal, false) : formatConstRat(tile.innerVal, false);
+  const fStr = tile.factor.n < 0 ? `(${formatRat(tile.factor)})` : formatRat(tile.factor);
+  const innerWrapped = tile.innerVal.n < 0 ? `(${inner})` : inner;
+  const prefix = !isFirstOnSide ? '+ ' : '';
+  return `${prefix}${fStr} · ${innerWrapped}`;
 }
 
 function pushHistory(state: EquationState, stepLabel: string): void {
@@ -160,16 +309,28 @@ export function undoEquationStep(state: EquationState): boolean {
   return true;
 }
 
+function isPendingOpTile(t: EqTile): boolean {
+  return (
+    t.kind === 'div' ||
+    t.kind === 'div-bracket' ||
+    t.kind === 'mul' ||
+    t.kind === 'mul-bracket'
+  );
+}
+
 /**
  * Applies a chosen operation (+, −, ·, :) equally to BOTH sides of the equation!
+ * Supports exact integers AND fractions — and when dividing a multi-term side like `x + 14`
+ * by 3, creates a clean `1/3 · (x + 14)` bracket tile instead of artificially rejecting it!
  */
 export function applyOperationToBothSides(
   state: EquationState,
   op: BalanceOp,
-  rawVal: number,
+  rawVal: number | Rat,
   isXTerm: boolean,
 ): StepActionResult {
-  if (!Number.isFinite(rawVal) || rawVal === 0) {
+  const val = toRat(rawVal);
+  if (ratIsZero(val)) {
     return {
       ok: false,
       message: {
@@ -179,23 +340,21 @@ export function applyOperationToBothSides(
     };
   }
 
-  // Prevent stacking operations on unsimplified division tiles
-  const hasDiv = [...state.left, ...state.right].some(
-    (t) => t.kind === 'div' || t.kind === 'div-bracket',
-  );
-  if (hasDiv) {
+  // Prevent stacking operations on unsimplified division/multiplication tiles
+  const hasPending = [...state.left, ...state.right].some(isPendingOpTile);
+  if (hasPending) {
     return {
       ok: false,
       message: {
-        de: 'Klicke erst auf die Geteilt-Kacheln, um sie auszurechnen!',
-        en: 'Click the division tiles to simplify them first!',
+        de: 'Klicke erst auf die offenen Mal-/Geteilt-Kacheln, um sie auszurechnen!',
+        en: 'Click the pending multiplication/division tiles to simplify them first!',
       },
     };
   }
 
   if (op === 'add' || op === 'sub') {
-    const signed = op === 'add' ? rawVal : -rawVal;
-    const label = `${op === 'add' ? '+' : '−'} ${Math.abs(rawVal)}${isXTerm ? 'x' : ''}`;
+    const signed = op === 'add' ? val : ratNeg(val);
+    const label = `${op === 'add' ? '+' : '−'} ${formatRatAbs(val)}${isXTerm ? 'x' : ''}`;
     pushHistory(state, `| ${label}`);
 
     const makeNew = (): EqTile =>
@@ -203,9 +362,8 @@ export function applyOperationToBothSides(
         ? { id: makeId(), kind: 'x', coeff: signed }
         : { id: makeId(), kind: 'const', value: signed };
 
-    // Drop lonely 0 before adding a non-zero tile so 0 + 5 becomes clean 5
     const appendClean = (side: EqTile[], tile: EqTile): EqTile[] => {
-      if (side.length === 1 && side[0].kind === 'const' && side[0].value === 0) {
+      if (side.length === 1 && side[0].kind === 'const' && ratIsZero(side[0].value)) {
         return [tile];
       }
       return [...side, tile];
@@ -217,8 +375,8 @@ export function applyOperationToBothSides(
       ok: true,
       outcome: 'applied',
       message: {
-        de: `Auf beiden Seiten ${label} angewendet — klicke jetzt auf Kacheln zum Wegkürzen oder Zusammenfassen!`,
-        en: `Applied ${label} to both sides — now click tiles to cancel out or combine them!`,
+        de: `Auf beiden Seiten ${label} angewendet — klicke jetzt Kacheln zum Wegkürzen oder Zusammenfassen!`,
+        en: `Applied ${label} to both sides — now click tiles to cancel out or combine!`,
       },
     };
   }
@@ -234,28 +392,39 @@ export function applyOperationToBothSides(
   }
 
   if (op === 'div') {
-    const d = rawVal;
-    // Check clean integer divisibility of every tile on both sides!
-    // Brackets k(...) divide cleanly whenever their outer factor k is divisible by d (e.g. 3(x+5) : 3)!
-    const allDivisible = [...state.left, ...state.right].every((t) => {
-      if (t.kind === 'x') return t.coeff % d === 0;
-      if (t.kind === 'const') return t.value % d === 0;
-      if (t.kind === 'bracket') return t.mult % d === 0;
-      return false;
-    });
-    if (!allDivisible) {
-      return {
-        ok: false,
-        message: {
-          de: `Nicht alle Kacheln sind sauber durch ${d} teilbar — räume erst andere Zahlen weg oder multipliziere die Klammer aus!`,
-          en: `Not every tile divides evenly by ${d} — clear other terms or expand the bracket first!`,
-        },
-      };
-    }
+    const d = val;
+    pushHistory(state, `| : ${formatRat(d)}`);
 
-    pushHistory(state, `| : ${d}`);
-    const wrapDiv = (side: EqTile[]): EqTile[] =>
-      side.map((t) => {
+    const divSide = (side: EqTile[]): EqTile[] => {
+      const allCleanInt = side.every((t) => {
+        if (t.kind === 'x') return ratIsInt(ratDiv(t.coeff, d));
+        if (t.kind === 'const') return ratIsInt(ratDiv(t.value, d));
+        if (t.kind === 'bracket') return ratIsInt(ratDiv(t.mult, d));
+        return false;
+      });
+
+      // If a multi-term linear side (like `x + 14`) doesn't divide evenly into integers by `d`,
+      // wrap the whole side cleanly into a `(1/d) · (x + 14)` bracket tile!
+      const onlyLinearTerms = side.every((t) => t.kind === 'x' || t.kind === 'const');
+      if (side.length >= 2 && !allCleanInt && onlyLinearTerms) {
+        let sumX = rat(0);
+        let sumC = rat(0);
+        for (const t of side) {
+          if (t.kind === 'x') sumX = ratAdd(sumX, t.coeff);
+          else if (t.kind === 'const') sumC = ratAdd(sumC, t.value);
+        }
+        return [
+          {
+            id: makeId(),
+            kind: 'bracket',
+            mult: ratDiv(rat(1), d),
+            xCoeff: sumX,
+            constVal: sumC,
+          },
+        ];
+      }
+
+      return side.map((t) => {
         if (t.kind === 'x') {
           return { id: makeId(), kind: 'div', innerKind: 'x', innerVal: t.coeff, divisor: d };
         }
@@ -273,47 +442,65 @@ export function applyOperationToBothSides(
           id: makeId(),
           kind: 'div',
           innerKind: 'const',
-          innerVal: t.kind === 'const' ? t.value : 0,
+          innerVal: t.kind === 'const' ? t.value : rat(0),
           divisor: d,
         };
       });
+    };
 
-    state.left = wrapDiv(state.left);
-    state.right = wrapDiv(state.right);
+    state.left = divSide(state.left);
+    state.right = divSide(state.right);
     return {
       ok: true,
       outcome: 'applied',
       message: {
-        de: `Beide Seiten durch ${d} geteilt — klicke die Kacheln an, um sie zu vereinfachen!`,
-        en: `Divided both sides by ${d} — click each tile to simplify it!`,
+        de: `Beide Seiten durch ${formatRat(d)} geteilt — klicke Kacheln zum Vereinfachen oder Ausmultiplizieren!`,
+        en: `Divided both sides by ${formatRat(d)} — click tiles to simplify or expand!`,
       },
     };
   }
 
-  // Multiply both sides by rawVal (great for flipping −x = −4 via · (−1)!)
-  const m = rawVal;
-  pushHistory(state, `| · ${m}`);
+  // Multiply both sides by `val` -> clickable `mul` / `mul-bracket` tiles!
+  const m = val;
+  pushHistory(state, `| · ${formatRat(m)}`);
   const mulSide = (side: EqTile[]): EqTile[] =>
     side.map((t) => {
-      if (t.kind === 'x') return { ...t, id: makeId(), coeff: t.coeff * m };
-      if (t.kind === 'const') return { ...t, id: makeId(), value: t.value * m };
-      if (t.kind === 'bracket') return { ...t, id: makeId(), mult: t.mult * m };
-      return t;
+      if (t.kind === 'x') {
+        return { id: makeId(), kind: 'mul', innerKind: 'x', innerVal: t.coeff, factor: m };
+      }
+      if (t.kind === 'bracket') {
+        return {
+          id: makeId(),
+          kind: 'mul-bracket',
+          mult: t.mult,
+          xCoeff: t.xCoeff,
+          constVal: t.constVal,
+          factor: m,
+        };
+      }
+      return {
+        id: makeId(),
+        kind: 'mul',
+        innerKind: 'const',
+        innerVal: t.kind === 'const' ? t.value : rat(0),
+        factor: m,
+      };
     });
+
   state.left = mulSide(state.left);
   state.right = mulSide(state.right);
   return {
     ok: true,
     outcome: 'applied',
     message: {
-      de: `Beide Seiten mit ${m} multipliziert!`,
-      en: `Multiplied both sides by ${m}!`,
+      de: `Beide Seiten mit ${formatRat(m)} multipliziert — klicke die Kacheln zum Ausrechnen!`,
+      en: `Multiplied both sides by ${formatRat(m)} — click each tile to compute it!`,
     },
   };
 }
 
 /**
- * Single-click action on a bracket tile (expands it!) or division tile (simplifies it!).
+ * Single-click mutation on a bracket, division, or multiplication tile.
  */
 export function clickSingleTile(
   state: EquationState,
@@ -328,14 +515,13 @@ export function clickSingleTile(
   if (tile.kind === 'bracket') {
     pushHistory(state, 'expand');
     const replacement: EqTile[] = [];
-    if (tile.mult * tile.xCoeff !== 0) {
-      replacement.push({ id: makeId(), kind: 'x', coeff: tile.mult * tile.xCoeff });
+    const newX = ratMul(tile.mult, tile.xCoeff);
+    const newC = ratMul(tile.mult, tile.constVal);
+    if (!ratIsZero(newX)) {
+      replacement.push({ id: makeId(), kind: 'x', coeff: newX });
     }
-    if (tile.mult * tile.constVal !== 0) {
-      replacement.push({ id: makeId(), kind: 'const', value: tile.mult * tile.constVal });
-    }
-    if (replacement.length === 0) {
-      replacement.push({ id: makeId(), kind: 'const', value: 0 });
+    if (!ratIsZero(newC) || replacement.length === 0) {
+      replacement.push({ id: makeId(), kind: 'const', value: newC });
     }
     state[side] = [...list.slice(0, idx), ...replacement, ...list.slice(idx + 1)];
     return {
@@ -348,34 +534,42 @@ export function clickSingleTile(
     };
   }
 
-  if (tile.kind === 'div') {
-    pushHistory(state, 'simplify-div');
-    const res = tile.innerVal / tile.divisor;
+  if (tile.kind === 'div' || tile.kind === 'mul') {
+    pushHistory(state, tile.kind === 'div' ? 'simplify-div' : 'simplify-mul');
+    const res =
+      tile.kind === 'div'
+        ? ratDiv(tile.innerVal, tile.divisor)
+        : ratMul(tile.innerVal, tile.factor);
     const replacement: EqTile =
-      tile.innerKind === 'x'
+      tile.innerKind === 'x' && !ratIsZero(res)
         ? { id: makeId(), kind: 'x', coeff: res }
         : { id: makeId(), kind: 'const', value: res };
     state[side] = [...list.slice(0, idx), replacement, ...list.slice(idx + 1)];
     return {
       ok: true,
       outcome: 'simplified',
-      message: {
-        de: 'Division vereinfacht!',
-        en: 'Simplified the division!',
-      },
+      message:
+        tile.kind === 'div'
+          ? { de: 'Division vereinfacht!', en: 'Simplified the division!' }
+          : { de: 'Multiplikation ausgerechnet!', en: 'Computed the multiplication!' },
     };
   }
 
-  if (tile.kind === 'div-bracket') {
-    pushHistory(state, 'simplify-div-bracket');
-    const newMult = tile.mult / tile.divisor;
+  if (tile.kind === 'div-bracket' || tile.kind === 'mul-bracket') {
+    pushHistory(state, tile.kind === 'div-bracket' ? 'simplify-div-bracket' : 'simplify-mul-bracket');
+    const newMult =
+      tile.kind === 'div-bracket'
+        ? ratDiv(tile.mult, tile.divisor)
+        : ratMul(tile.mult, tile.factor);
     const replacement: EqTile[] = [];
-    if (newMult === 1) {
+    if (ratIsOne(newMult)) {
       // 1·(x + 5) cleanly opens into x and +5!
-      if (tile.xCoeff !== 0) replacement.push({ id: makeId(), kind: 'x', coeff: tile.xCoeff });
-      if (tile.constVal !== 0 || replacement.length === 0) {
+      if (!ratIsZero(tile.xCoeff)) replacement.push({ id: makeId(), kind: 'x', coeff: tile.xCoeff });
+      if (!ratIsZero(tile.constVal) || replacement.length === 0) {
         replacement.push({ id: makeId(), kind: 'const', value: tile.constVal });
       }
+    } else if (ratIsZero(newMult)) {
+      replacement.push({ id: makeId(), kind: 'const', value: rat(0) });
     } else {
       replacement.push({
         id: makeId(),
@@ -389,16 +583,15 @@ export function clickSingleTile(
     return {
       ok: true,
       outcome: 'simplified',
-      message:
-        newMult === 1
-          ? {
-              de: 'Stark! Faktor gekürzt — die Klammer fällt direkt weg!',
-              en: 'Clever! Outer factor cancelled — the brackets disappear!',
-            }
-          : {
-              de: 'Faktor vor der Klammer sauber gekürzt!',
-              en: 'Simplified the outer bracket factor cleanly!',
-            },
+      message: ratIsOne(newMult)
+        ? {
+            de: 'Stark! Faktor wird zu 1 — die Klammer fällt direkt weg!',
+            en: 'Clever! Outer factor becomes 1 — the brackets disappear!',
+          }
+        : {
+            de: 'Faktor vor der Klammer sauber vereinfacht!',
+            en: 'Simplified the outer bracket factor cleanly!',
+          },
     };
   }
 
@@ -431,15 +624,14 @@ export function combineTwoTiles(
       if (i === idxA || i === idxB) continue;
       out.push(list[i]);
     }
-    if (out.length === 0) out.push({ id: makeId(), kind: 'const', value: 0 });
+    if (out.length === 0) out.push({ id: makeId(), kind: 'const', value: rat(0) });
     return out;
   };
 
-  // Two constant tiles
   if (a.kind === 'const' && b.kind === 'const') {
     pushHistory(state, 'combine-const');
-    const sum = a.value + b.value;
-    if (sum === 0) {
+    const sum = ratAdd(a.value, b.value);
+    if (ratIsZero(sum)) {
       state[side] = buildWithout(null);
       return {
         ok: true,
@@ -455,17 +647,16 @@ export function combineTwoTiles(
       ok: true,
       outcome: 'combined',
       message: {
-        de: `Zusammengefasst zu ${sum}!`,
-        en: `Combined into ${sum}!`,
+        de: `Zusammengefasst zu ${formatRat(sum)}!`,
+        en: `Combined into ${formatRat(sum)}!`,
       },
     };
   }
 
-  // Two x-term tiles
   if (a.kind === 'x' && b.kind === 'x') {
     pushHistory(state, 'combine-x');
-    const sum = a.coeff + b.coeff;
-    if (sum === 0) {
+    const sum = ratAdd(a.coeff, b.coeff);
+    if (ratIsZero(sum)) {
       state[side] = buildWithout(null);
       return {
         ok: true,
@@ -481,19 +672,19 @@ export function combineTwoTiles(
       ok: true,
       outcome: 'combined',
       message: {
-        de: `x-Terme gebündelt zu ${sum === 1 ? 'x' : sum === -1 ? '−x' : `${sum}x`}!`,
-        en: `Combined x-terms into ${sum === 1 ? 'x' : sum === -1 ? '−x' : `${sum}x`}!`,
+        de: `x-Terme gebündelt zu ${formatXRat(sum, false)}!`,
+        en: `Combined x-terms into ${formatXRat(sum, false)}!`,
       },
     };
   }
 
   // Combining 0 with an x-term removes the 0 cleanly!
-  if (a.kind === 'const' && a.value === 0 && b.kind === 'x') {
+  if (a.kind === 'const' && ratIsZero(a.value) && b.kind === 'x') {
     pushHistory(state, 'drop-zero');
     state[side] = buildWithout({ ...b, id: makeId() });
     return { ok: true, outcome: 'cancelled' };
   }
-  if (b.kind === 'const' && b.value === 0 && a.kind === 'x') {
+  if (b.kind === 'const' && ratIsZero(b.value) && a.kind === 'x') {
     pushHistory(state, 'drop-zero');
     state[side] = buildWithout({ ...a, id: makeId() });
     return { ok: true, outcome: 'cancelled' };
@@ -509,8 +700,7 @@ export function combineTwoTiles(
 }
 
 /**
- * Builds the mental-math resolution challenge when a student clicks a bracket or division tile,
- * requiring them to enter the computed result (e.g. 3(x + 5) -> 3x + 15, or 8 : 2 -> 4).
+ * Builds the mental-math resolution challenge when a student clicks a bracket, div, or mul tile.
  */
 export function getSingleTileChallenge(
   state: EquationState,
@@ -520,12 +710,15 @@ export function getSingleTileChallenge(
   const tile = state[side].find((t) => t.id === tileId);
   if (!tile) return { ok: false };
 
-  if (tile.kind === 'div') {
-    const expectedVal = tile.innerVal / tile.divisor;
+  if (tile.kind === 'div' || tile.kind === 'mul') {
+    const expectedVal =
+      tile.kind === 'div'
+        ? ratDiv(tile.innerVal, tile.divisor)
+        : ratMul(tile.innerVal, tile.factor);
     return {
       ok: true,
       challenge: {
-        kind: 'div',
+        kind: tile.kind,
         side,
         tileId,
         termKind: tile.innerKind,
@@ -535,40 +728,29 @@ export function getSingleTileChallenge(
     };
   }
 
-  if (tile.kind === 'div-bracket') {
-    const expectedVal = tile.mult / tile.divisor;
-    const innerParts: string[] = [];
-    if (tile.xCoeff !== 0) {
-      innerParts.push(
-        tile.xCoeff === 1 ? 'x' : tile.xCoeff === -1 ? '−x' : `${tile.xCoeff}x`,
-      );
-    }
-    if (tile.constVal !== 0) {
-      innerParts.push(
-        tile.constVal > 0
-          ? innerParts.length > 0
-            ? `+ ${tile.constVal}`
-            : `${tile.constVal}`
-          : `− ${Math.abs(tile.constVal)}`,
-      );
-    }
+  if (tile.kind === 'div-bracket' || tile.kind === 'mul-bracket') {
+    const expectedVal =
+      tile.kind === 'div-bracket'
+        ? ratDiv(tile.mult, tile.divisor)
+        : ratMul(tile.mult, tile.factor);
+    const innerStr = formatInnerBracket(tile.xCoeff, tile.constVal);
     return {
       ok: true,
       challenge: {
-        kind: 'div',
+        kind: tile.kind === 'div-bracket' ? 'div' : 'mul',
         side,
         tileId,
         termKind: 'const',
         promptExpr: formatTile(tile, true),
         expectedVal,
-        bracketSuffix: `· (${innerParts.join(' ')})`,
+        bracketSuffix: `· (${innerStr})`,
       },
     };
   }
 
   if (tile.kind === 'bracket') {
-    const expectedX = tile.mult * tile.xCoeff;
-    const expectedConst = tile.mult * tile.constVal;
+    const expectedX = ratMul(tile.mult, tile.xCoeff);
+    const expectedConst = ratMul(tile.mult, tile.constVal);
     return {
       ok: true,
       challenge: {
@@ -576,8 +758,8 @@ export function getSingleTileChallenge(
         side,
         tileId,
         promptExpr: formatTile(tile, true),
-        needsX: expectedX !== 0,
-        needsConst: expectedConst !== 0 || expectedX === 0,
+        needsX: !ratIsZero(expectedX),
+        needsConst: !ratIsZero(expectedConst) || ratIsZero(expectedX),
         expectedX,
         expectedConst,
       },
@@ -588,8 +770,7 @@ export function getSingleTileChallenge(
 }
 
 /**
- * Builds the mental-math resolution challenge when a student clicks two tiles on the same side
- * (e.g. +3 and -3 -> enter 0 to cancel; 11 and -3 -> enter 8; 5x and -2x -> enter 3 for 3x).
+ * Builds the mental-math resolution challenge when a student clicks two tiles on the same side.
  */
 export function getCombineChallenge(
   state: EquationState,
@@ -617,7 +798,7 @@ export function getCombineChallenge(
         idB,
         termKind: 'const',
         promptExpr: expr,
-        expectedVal: a.value + b.value,
+        expectedVal: ratAdd(a.value, b.value),
       },
     };
   }
@@ -633,15 +814,14 @@ export function getCombineChallenge(
         idB,
         termKind: 'x',
         promptExpr: expr,
-        expectedVal: a.coeff + b.coeff,
+        expectedVal: ratAdd(a.coeff, b.coeff),
       },
     };
   }
 
-  // Dropping a trivial +0 next to an x-term doesn't need extra arithmetic entry
   if (
-    (a.kind === 'const' && a.value === 0 && b.kind === 'x') ||
-    (b.kind === 'const' && b.value === 0 && a.kind === 'x')
+    (a.kind === 'const' && ratIsZero(a.value) && b.kind === 'x') ||
+    (b.kind === 'const' && ratIsZero(b.value) && a.kind === 'x')
   ) {
     return { ok: true, autoDropZero: true };
   }
@@ -656,8 +836,8 @@ export function getCombineChallenge(
 }
 
 /**
- * Validates the student's entered numeric result(s) for a tile resolution challenge
- * and ONLY mutates the equation state when the calculation is exact!
+ * Validates the student's entered numeric/fractional result(s) for a tile resolution challenge
+ * and ONLY mutates the equation state when the calculation is exact & simplified!
  */
 export function verifyAndResolveChallenge(
   state: EquationState,
@@ -665,49 +845,68 @@ export function verifyAndResolveChallenge(
   input: TileResolutionInput,
 ): StepActionResult {
   if (challenge.kind === 'combine') {
-    if (typeof input.val !== 'number' || !Number.isFinite(input.val)) {
+    if (input.val === undefined) {
       return {
         ok: false,
         message: {
-          de: 'Gib das Ergebnis ein (0, wenn sie sich wegkürzen)!',
-          en: 'Enter the result (0 if they cancel out)!',
+          de: 'Gib das Ergebnis ein (0, wenn sie sich wegkürzen — Brüche mit /)!',
+          en: 'Enter the result (0 if they cancel out — use / for fractions)!',
         },
       };
     }
-    if (input.val !== challenge.expectedVal) {
+    const got = toRat(input.val);
+    if (!ratEq(got, challenge.expectedVal)) {
       return {
         ok: false,
-        message:
-          challenge.expectedVal === 0
-            ? {
-                de: `Noch nicht ganz — rechne nochmal: ${challenge.promptExpr}. Wenn sich Gegenzahlen aufheben, gib 0 ein!`,
-                en: `Not quite — check ${challenge.promptExpr} again! When opposites cancel out, enter 0!`,
-              }
-            : {
-                de: `Noch nicht ganz — rechne nochmal genau: ${challenge.promptExpr}!`,
-                en: `Not quite — double-check ${challenge.promptExpr}!`,
-              },
+        message: ratIsZero(challenge.expectedVal)
+          ? {
+              de: `Noch nicht ganz — rechne nochmal: ${challenge.promptExpr}. Wenn sich Gegenzahlen aufheben, gib 0 ein!`,
+              en: `Not quite — check ${challenge.promptExpr} again! When opposites cancel out, enter 0!`,
+            }
+          : {
+              de: `Noch nicht ganz — rechne nochmal genau: ${challenge.promptExpr}!`,
+              en: `Not quite — double-check ${challenge.promptExpr}!`,
+            },
+      };
+    }
+    if (input.valSimplified === false) {
+      return {
+        ok: false,
+        message: {
+          de: `Fast! Kürze deinen Bruch noch fertig (z.B. ganze Zahl oder vollständig gekürzter Bruch)!`,
+          en: `Almost! Simplify that fraction all the way first!`,
+        },
       };
     }
     return combineTwoTiles(state, challenge.side, challenge.idA, challenge.idB);
   }
 
-  if (challenge.kind === 'div') {
-    if (typeof input.val !== 'number' || !Number.isFinite(input.val)) {
+  if (challenge.kind === 'div' || challenge.kind === 'mul') {
+    if (input.val === undefined) {
       return {
         ok: false,
         message: {
-          de: 'Gib das Ergebnis der Division ein!',
-          en: 'Enter the division result!',
+          de: 'Gib das Ergebnis ein (für Brüche nutze /)!',
+          en: 'Enter the computed result (use / for fractions)!',
         },
       };
     }
-    if (input.val !== challenge.expectedVal) {
+    const got = toRat(input.val);
+    if (!ratEq(got, challenge.expectedVal)) {
       return {
         ok: false,
         message: {
-          de: `Rechne die Division nochmal nach: ${challenge.promptExpr}!`,
-          en: `Double-check that division: ${challenge.promptExpr}!`,
+          de: `Rechne nochmal nach: ${challenge.promptExpr}!`,
+          en: `Double-check: ${challenge.promptExpr}!`,
+        },
+      };
+    }
+    if (input.valSimplified === false) {
+      return {
+        ok: false,
+        message: {
+          de: `Stimmt im Wert, aber kürze noch fertig (z.B. ${formatRat(challenge.expectedVal)})!`,
+          en: `Right value, now simplify the fraction all the way!`,
         },
       };
     }
@@ -715,48 +914,58 @@ export function verifyAndResolveChallenge(
   }
 
   // Bracket expansion check!
-  if (challenge.needsX) {
-    if (typeof input.xCoeff !== 'number' || !Number.isFinite(input.xCoeff)) {
-      return {
-        ok: false,
-        message: {
-          de: 'Gib erst ein, wie viele x beim Ausmultiplizieren entstehen!',
-          en: 'Enter how many x-terms you get when expanding!',
-        },
-      };
-    }
+  if (challenge.needsX && input.xCoeff === undefined) {
+    return {
+      ok: false,
+      message: {
+        de: 'Gib erst ein, wie viele x beim Ausmultiplizieren entstehen (z.B. 3 oder 1/3)!',
+        en: 'Enter how many x-terms you get when expanding (e.g. 3 or 1/3)!',
+      },
+    };
   }
-  if (challenge.needsConst) {
-    if (typeof input.constVal !== 'number' || !Number.isFinite(input.constVal)) {
-      return {
-        ok: false,
-        message: {
-          de: 'Gib auch die ausmultiplizierte Zahl ein (z.B. 3 · 5 = 15)!',
-          en: 'Also enter the expanded number part (e.g. 3 × 5 = 15)!',
-        },
-      };
-    }
+  if (challenge.needsConst && input.constVal === undefined) {
+    return {
+      ok: false,
+      message: {
+        de: 'Gib auch die ausmultiplizierte Zahl ein (z.B. 15 oder 14/3)!',
+        en: 'Also enter the expanded number part (e.g. 15 or 14/3)!',
+      },
+    };
   }
 
-  const xOk = !challenge.needsX || input.xCoeff === challenge.expectedX;
-  const cOk = !challenge.needsConst || input.constVal === challenge.expectedConst;
+  const xOk = !challenge.needsX || ratEq(toRat(input.xCoeff!), challenge.expectedX);
+  const cOk = !challenge.needsConst || ratEq(toRat(input.constVal!), challenge.expectedConst);
   if (!xOk || !cOk) {
     return {
       ok: false,
-      message: !xOk && cOk
-        ? {
-            de: `Die Zahl stimmt schon! Prüfe nochmal den x-Teil von ${challenge.promptExpr}!`,
-            en: `The number part is right! Double-check the x-part of ${challenge.promptExpr}!`,
-          }
-        : xOk && !cOk
+      message:
+        !xOk && cOk
           ? {
-              de: `Der x-Teil stimmt schon! Multipliziere auch die Zahl in ${challenge.promptExpr} aus!`,
-              en: `The x-part is right! Also multiply the number inside ${challenge.promptExpr}!`,
+              de: `Die Zahl stimmt schon! Prüfe nochmal den x-Teil von ${challenge.promptExpr}!`,
+              en: `The number part is right! Double-check the x-part of ${challenge.promptExpr}!`,
             }
-          : {
-              de: `Multipliziere JEDEN Teil in der Klammer aus: ${challenge.promptExpr}!`,
-              en: `Multiply EVERY term inside the brackets: ${challenge.promptExpr}!`,
-            },
+          : xOk && !cOk
+            ? {
+                de: `Der x-Teil stimmt schon! Multipliziere auch die Zahl in ${challenge.promptExpr} aus!`,
+                en: `The x-part is right! Also multiply the number inside ${challenge.promptExpr}!`,
+              }
+            : {
+                de: `Multipliziere JEDEN Teil in der Klammer aus: ${challenge.promptExpr}!`,
+                en: `Multiply EVERY term inside the brackets: ${challenge.promptExpr}!`,
+              },
+    };
+  }
+
+  if (
+    (challenge.needsX && input.xSimplified === false) ||
+    (challenge.needsConst && input.constSimplified === false)
+  ) {
+    return {
+      ok: false,
+      message: {
+        de: 'Wert stimmt! Kürze die Brüche noch vollständig!',
+        en: 'Right values! Simplify the fractions all the way first!',
+      },
     };
   }
 
@@ -765,10 +974,11 @@ export function verifyAndResolveChallenge(
 
 /** True when x is cleanly isolated (x = targetX OR targetX = x)! */
 export function isEquationSolved(state: EquationState): boolean {
+  const target = rat(state.targetX);
   const isCleanX = (side: readonly EqTile[]) =>
-    side.length === 1 && side[0].kind === 'x' && side[0].coeff === 1;
+    side.length === 1 && side[0].kind === 'x' && ratIsOne(side[0].coeff);
   const isCleanTarget = (side: readonly EqTile[]) =>
-    side.length === 1 && side[0].kind === 'const' && side[0].value === state.targetX;
+    side.length === 1 && side[0].kind === 'const' && ratEq(side[0].value, target);
 
   return (
     (isCleanX(state.left) && isCleanTarget(state.right)) ||
@@ -779,20 +989,31 @@ export function isEquationSolved(state: EquationState): boolean {
 /** Smart context-aware hint guiding the student on the exact next logical step! */
 export function getEquationStepHint(state: EquationState): BiText {
   const all = [...state.left, ...state.right];
-  if (all.some((t) => t.kind === 'bracket')) {
+  if (all.some(isPendingOpTile)) {
     return {
-      de: 'Klicke zuerst auf die Klammer-Kachel, um sie auszumultiplizieren!',
-      en: 'Click the bracket tile first to expand it!',
-    };
-  }
-  if (all.some((t) => t.kind === 'div' || t.kind === 'div-bracket')) {
-    return {
-      de: 'Klicke auf die Geteilt-Kacheln, um die Divisionen auszurechnen!',
-      en: 'Click the division tiles to simplify them!',
+      de: 'Klicke auf die Mal-/Geteilt-Kacheln, um sie auszurechnen!',
+      en: 'Click the pending multiplication/division tiles to simplify them!',
     };
   }
 
-  // Check if any side has combinable/cancellable pairs
+  // If there's a fractional bracket like 1/3 · (x + 14), suggest expanding OR multiplying by its denominator!
+  const fracBracket = all.find(
+    (t): t is Extract<EqTile, { kind: 'bracket' }> => t.kind === 'bracket' && t.mult.d > 1,
+  );
+  if (fracBracket) {
+    return {
+      de: `Klicke auf die Bruch-Klammer zum Ausmultiplizieren — oder multipliziere beide Seiten mit ${fracBracket.mult.d} (· ${fracBracket.mult.d}), um den Nenner loszuwerden!`,
+      en: `Click the fraction bracket to expand it — or multiply both sides by ${fracBracket.mult.d} (· ${fracBracket.mult.d}) to clear the denominator!`,
+    };
+  }
+
+  if (all.some((t) => t.kind === 'bracket')) {
+    return {
+      de: 'Klicke auf die Klammer-Kachel zum Ausmultiplizieren (oder teile beide Seiten durch ihren Faktor)!',
+      en: 'Click the bracket tile to expand it (or divide both sides by its outer factor)!',
+    };
+  }
+
   for (const side of [state.left, state.right]) {
     const xTiles = side.filter((t) => t.kind === 'x');
     const cTiles = side.filter((t) => t.kind === 'const');
@@ -810,12 +1031,29 @@ export function getEquationStepHint(state: EquationState): BiText {
     }
   }
 
+  // Clear denominators hint if fractions remain
+  const fracDen = all.reduce((acc, t) => {
+    if (t.kind === 'x' && t.coeff.d > acc) return t.coeff.d;
+    if (t.kind === 'const' && t.value.d > acc) return t.value.d;
+    return acc;
+  }, 1);
+  if (fracDen > 1) {
+    return {
+      de: `Tipp: Du kannst jederzeit beide Seiten mit ${fracDen} multiplizieren (· ${fracDen}), um Brüche wegzubekommen — oder einfach mit Brüchen (/) weiterrechnen!`,
+      en: `Tip: You can multiply both sides by ${fracDen} (· ${fracDen}) anytime to clear fractions — or keep solving with fractions (/)!`,
+    };
+  }
+
   const leftX = state.left.find((t): t is Extract<EqTile, { kind: 'x' }> => t.kind === 'x');
   const rightX = state.right.find((t): t is Extract<EqTile, { kind: 'x' }> => t.kind === 'x');
 
   if (leftX && rightX) {
-    const smaller = Math.abs(leftX.coeff) <= Math.abs(rightX.coeff) ? leftX.coeff : rightX.coeff;
-    const op = smaller > 0 ? `− ${smaller}x` : `+ ${Math.abs(smaller)}x`;
+    const smaller =
+      Math.abs(ratToNum(leftX.coeff)) <= Math.abs(ratToNum(rightX.coeff))
+        ? leftX.coeff
+        : rightX.coeff;
+    const op =
+      smaller.n > 0 ? `− ${formatRatAbs(smaller)}x` : `+ ${formatRatAbs(smaller)}x`;
     return {
       de: `Auf beiden Seiten gibt es x! Wende „${op}“ auf beiden Seiten an, damit x nur noch auf einer Seite steht.`,
       en: `There is x on both sides! Apply “${op}” to both sides so x is only on one side.`,
@@ -825,20 +1063,24 @@ export function getEquationStepHint(state: EquationState): BiText {
   const xSide = leftX ? state.left : state.right;
   const xTile = leftX ?? rightX;
   const cOnXSide = xSide.find(
-    (t): t is Extract<EqTile, { kind: 'const' }> => t.kind === 'const' && t.value !== 0,
+    (t): t is Extract<EqTile, { kind: 'const' }> => t.kind === 'const' && !ratIsZero(t.value),
   );
   if (cOnXSide) {
-    const undo = cOnXSide.value > 0 ? `− ${cOnXSide.value}` : `+ ${Math.abs(cOnXSide.value)}`;
+    const undo =
+      cOnXSide.value.n > 0
+        ? `− ${formatRatAbs(cOnXSide.value)}`
+        : `+ ${formatRatAbs(cOnXSide.value)}`;
     return {
       de: `Ziel: x allein lassen! Wende „${undo}“ auf beiden Seiten an, um die Zahl neben x wegzubekommen.`,
       en: `Goal: isolate x! Apply “${undo}” to both sides to cancel the number next to x.`,
     };
   }
 
-  if (xTile && xTile.coeff !== 1) {
+  if (xTile && !ratIsOne(xTile.coeff)) {
+    const cStr = formatRat(xTile.coeff);
     return {
-      de: `Fast geschafft! Teile beide Seiten durch ${xTile.coeff} (: ${xTile.coeff}), damit 1x allein steht!`,
-      en: `Almost there! Divide both sides by ${xTile.coeff} (: ${xTile.coeff}) to isolate x!`,
+      de: `Fast geschafft! Teile beide Seiten durch ${cStr} (: ${cStr}), damit 1x allein steht!`,
+      en: `Almost there! Divide both sides by ${cStr} (: ${cStr}) to isolate x!`,
     };
   }
 
@@ -862,7 +1104,6 @@ function parseLinearSideToTiles(raw: string): { tiles: EqTile[]; slope: number; 
   if (!s || /[^0-9x+\-*().,]/.test(s)) return null;
   const norm = s.replace(/,/g, '.');
 
-  // Evaluate cleanly at x = 0 and x = 1 using a safe recursive-descent evaluator
   const evalAt = (xVal: number): number | null => {
     let i = 0;
     const parseExpr = (): number | null => {
@@ -933,13 +1174,11 @@ function parseLinearSideToTiles(raw: string): { tiles: EqTile[]; slope: number; 
   const y1 = evalAt(1);
   const y2 = evalAt(2);
   if (y0 === null || y1 === null || y2 === null) return null;
-  // Must be linear (no x^2!)
   if (Math.abs(y2 - y1 - (y1 - y0)) > 1e-6) return null;
 
   const intercept = Math.round(y0 * 1000) / 1000;
   const slope = Math.round((y1 - y0) * 1000) / 1000;
 
-  // Split top-level additive chunks (outside parentheses) so user's written terms become clickable tiles!
   const chunks: string[] = [];
   let depth = 0;
   let cur = '';
@@ -958,7 +1197,6 @@ function parseLinearSideToTiles(raw: string): { tiles: EqTile[]; slope: number; 
 
   const tiles: EqTile[] = [];
   for (const chunk of chunks) {
-    // Check simple bracket pattern like 2*(x+3) or 2(x+2x)
     const brMatch = chunk.match(/^([+-]?\d+)?\*?\((.+)\)$/);
     if (brMatch) {
       const mult = brMatch[1] === undefined || brMatch[1] === '+' ? 1 : brMatch[1] === '-' ? -1 : Number(brMatch[1]);
@@ -967,9 +1205,9 @@ function parseLinearSideToTiles(raw: string): { tiles: EqTile[]; slope: number; 
         tiles.push({
           id: makeId(),
           kind: 'bracket',
-          mult,
-          xCoeff: inner.slope,
-          constVal: inner.intercept,
+          mult: rat(mult),
+          xCoeff: rat(inner.slope),
+          constVal: rat(inner.intercept),
         });
         continue;
       }
@@ -981,8 +1219,8 @@ function parseLinearSideToTiles(raw: string): { tiles: EqTile[]; slope: number; 
   }
 
   if (tiles.length === 0) {
-    if (slope !== 0) tiles.push({ id: makeId(), kind: 'x', coeff: slope });
-    if (intercept !== 0 || tiles.length === 0) tiles.push({ id: makeId(), kind: 'const', value: intercept });
+    if (slope !== 0) tiles.push({ id: makeId(), kind: 'x', coeff: toRat(slope) });
+    if (intercept !== 0 || tiles.length === 0) tiles.push({ id: makeId(), kind: 'const', value: toRat(intercept) });
   }
 
   return { tiles, slope, intercept };
@@ -993,11 +1231,11 @@ function parseLinearSideToTilesSimple(chunk: string): EqTile[] | null {
   if (mX) {
     const rawC = mX[1];
     const coeff = rawC === '' || rawC === '+' ? 1 : rawC === '-' ? -1 : Number(rawC);
-    if (Number.isFinite(coeff)) return [{ id: makeId(), kind: 'x', coeff }];
+    if (Number.isFinite(coeff)) return [{ id: makeId(), kind: 'x', coeff: toRat(coeff) }];
   }
   const mC = chunk.match(/^[+-]?\d+$/);
   if (mC) {
-    return [{ id: makeId(), kind: 'const', value: Number(chunk) }];
+    return [{ id: makeId(), kind: 'const', value: rat(Number(chunk)) }];
   }
   return null;
 }
@@ -1063,16 +1301,15 @@ export function parseAndValidateUserEquation(
     };
   }
 
-  // Ensure tiles evaluate accurately to the parsed linear function; fallback to clean canonical tiles if complex
   const evalTiles = (tiles: EqTile[]): { slope: number; intercept: number } => {
     let slope = 0;
     let intercept = 0;
     for (const t of tiles) {
-      if (t.kind === 'x') slope += t.coeff;
-      else if (t.kind === 'const') intercept += t.value;
+      if (t.kind === 'x') slope += ratToNum(t.coeff);
+      else if (t.kind === 'const') intercept += ratToNum(t.value);
       else if (t.kind === 'bracket') {
-        slope += t.mult * t.xCoeff;
-        intercept += t.mult * t.constVal;
+        slope += ratToNum(ratMul(t.mult, t.xCoeff));
+        intercept += ratToNum(ratMul(t.mult, t.constVal));
       }
     }
     return { slope, intercept };
@@ -1084,18 +1321,18 @@ export function parseAndValidateUserEquation(
     Math.abs(lt.slope - leftParsed.slope) < 1e-5 && Math.abs(lt.intercept - leftParsed.intercept) < 1e-5
       ? leftParsed.tiles
       : [
-          ...(leftParsed.slope !== 0 ? [{ id: makeId(), kind: 'x' as const, coeff: leftParsed.slope }] : []),
+          ...(leftParsed.slope !== 0 ? [{ id: makeId(), kind: 'x' as const, coeff: toRat(leftParsed.slope) }] : []),
           ...(leftParsed.intercept !== 0 || leftParsed.slope === 0
-            ? [{ id: makeId(), kind: 'const' as const, value: leftParsed.intercept }]
+            ? [{ id: makeId(), kind: 'const' as const, value: toRat(leftParsed.intercept) }]
             : []),
         ];
   const useRight =
     Math.abs(rt.slope - rightParsed.slope) < 1e-5 && Math.abs(rt.intercept - rightParsed.intercept) < 1e-5
       ? rightParsed.tiles
       : [
-          ...(rightParsed.slope !== 0 ? [{ id: makeId(), kind: 'x' as const, coeff: rightParsed.slope }] : []),
+          ...(rightParsed.slope !== 0 ? [{ id: makeId(), kind: 'x' as const, coeff: toRat(rightParsed.slope) }] : []),
           ...(rightParsed.intercept !== 0 || rightParsed.slope === 0
-            ? [{ id: makeId(), kind: 'const' as const, value: rightParsed.intercept }]
+            ? [{ id: makeId(), kind: 'const' as const, value: toRat(rightParsed.intercept) }]
             : []),
         ];
 

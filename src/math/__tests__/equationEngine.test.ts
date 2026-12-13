@@ -11,6 +11,8 @@ import {
   getSingleTileChallenge,
   isEquationSolved,
   parseAndValidateUserEquation,
+  parseRatInput,
+  rat,
   undoEquationStep,
   verifyAndResolveChallenge,
 } from '../equationEngine';
@@ -47,7 +49,7 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     expect(isEquationSolved(st)).toBe(true);
   });
 
-  it('solves a 2-step equation (2x + 3 = 11) and rejects non-divisible division early', () => {
+  it('solves a 2-step equation (2x + 3 = 11) and rejects combining unlike terms', () => {
     const st = createEquationState({
       left: [
         { kind: 'x', coeff: 2 },
@@ -56,9 +58,6 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
       right: [{ kind: 'const', value: 11 }],
       targetX: 4,
     });
-
-    // Reject dividing by 2 while +3 and 11 are still there!
-    expect(applyOperationToBothSides(st, 'div', 2, false).ok).toBe(false);
 
     // Reject combining unlike terms (2x and +3)
     expect(combineTwoTiles(st, 'left', st.left[0].id, st.left[1].id).ok).toBe(false);
@@ -247,6 +246,95 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     if (!ch2.ok) throw new Error('expected partial div-bracket');
     expect(verifyAndResolveChallenge(st2, ch2.challenge, { val: 3 }).outcome).toBe('simplified');
     expect(formatTile(st2.left[0], true)).toBe('3(x + 2)');
+  });
+
+  it('creates a 1/3 · (x + 14) tile when dividing 3(x + 2) = x + 14 by 3 and solves cleanly with exact fractions!', () => {
+    const st = createEquationState({
+      left: [{ kind: 'bracket', mult: 3, xCoeff: 1, constVal: 2 }],
+      right: [
+        { kind: 'x', coeff: 1 },
+        { kind: 'const', value: 14 },
+      ],
+      targetX: 4,
+    });
+
+    // Divide BOTH sides by 3 immediately!
+    expect(applyOperationToBothSides(st, 'div', 3, false).ok).toBe(true);
+    expect(formatTile(st.left[0], true)).toBe('3(x + 2) : 3');
+    expect(st.right.length).toBe(1);
+    expect(st.right[0].kind).toBe('bracket');
+    expect(formatTile(st.right[0], true)).toBe('1/3 · (x + 14)');
+
+    // Simplify left: 3(x + 2) : 3 -> enter 1 -> x and +2
+    const divL = getSingleTileChallenge(st, 'left', st.left[0].id);
+    if (!divL.ok) throw new Error('expected left div-bracket');
+    expect(verifyAndResolveChallenge(st, divL.challenge, { val: 1 }).outcome).toBe('simplified');
+    expect(formatTile(st.left[0], true)).toBe('x');
+    expect(formatTile(st.left[1], false)).toBe('+ 2');
+
+    // Expand right: 1/3 · (x + 14) -> enter 1/3 and 14/3!
+    const brR = getSingleTileChallenge(st, 'right', st.right[0].id);
+    if (!brR.ok) throw new Error('expected fraction bracket challenge');
+    const p13 = parseRatInput('1/3')!;
+    const p143 = parseRatInput('14/3')!;
+    expect(p13.isSimplified && p143.isSimplified).toBe(true);
+    expect(
+      verifyAndResolveChallenge(st, brR.challenge, {
+        xCoeff: p13.rat,
+        xSimplified: p13.isSimplified,
+        constVal: p143.rat,
+        constSimplified: p143.isSimplified,
+      }).outcome,
+    ).toBe('expanded');
+    expect(formatTile(st.right[0], true)).toBe('(1/3)x');
+    expect(formatTile(st.right[1], false)).toBe('+ 14/3');
+
+    // Subtract (1/3)x from both sides!
+    expect(applyOperationToBothSides(st, 'sub', rat(1, 3), true).ok).toBe(true);
+    const combXL = getCombineChallenge(st, 'left', st.left[0].id, st.left[2].id);
+    const combXR = getCombineChallenge(st, 'right', st.right[0].id, st.right[2].id);
+    if (!combXL.ok || !('challenge' in combXL) || !combXR.ok || !('challenge' in combXR)) {
+      throw new Error('expected x combine');
+    }
+    expect(verifyAndResolveChallenge(st, combXL.challenge, { val: rat(2, 3) }).outcome).toBe('combined');
+    expect(verifyAndResolveChallenge(st, combXR.challenge, { val: 0 }).outcome).toBe('cancelled');
+
+    // Subtract 2 from both sides!
+    expect(applyOperationToBothSides(st, 'sub', 2, false).ok).toBe(true);
+    const combCL = getCombineChallenge(st, 'left', st.left[1].id, st.left[2].id);
+    const combCR = getCombineChallenge(st, 'right', st.right[0].id, st.right[1].id);
+    if (!combCL.ok || !('challenge' in combCL) || !combCR.ok || !('challenge' in combCR)) {
+      throw new Error('expected const combine');
+    }
+    expect(verifyAndResolveChallenge(st, combCL.challenge, { val: 0 }).outcome).toBe('cancelled');
+    expect(verifyAndResolveChallenge(st, combCR.challenge, { val: rat(8, 3) }).outcome).toBe('combined');
+
+    // Now we have (2/3)x = 8/3! Multiply both sides by 3 to clear denominators!
+    expect(applyOperationToBothSides(st, 'mul', 3, false).ok).toBe(true);
+    const mulL = getSingleTileChallenge(st, 'left', st.left[0].id);
+    const mulR = getSingleTileChallenge(st, 'right', st.right[0].id);
+    if (!mulL.ok || !mulR.ok) throw new Error('expected mul challenges');
+    // Unsimplified fraction "6/3" should be gently rejected!
+    const unsimp = parseRatInput('6/3')!;
+    expect(unsimp.isSimplified).toBe(false);
+    expect(
+      verifyAndResolveChallenge(st, mulL.challenge, {
+        val: unsimp.rat,
+        valSimplified: unsimp.isSimplified,
+      }).ok,
+    ).toBe(false);
+    // Simplified "2" and "8" succeed!
+    expect(verifyAndResolveChallenge(st, mulL.challenge, { val: 2 }).outcome).toBe('simplified');
+    expect(verifyAndResolveChallenge(st, mulR.challenge, { val: 8 }).outcome).toBe('simplified');
+
+    // Final step: divide by 2 -> x = 4!
+    expect(applyOperationToBothSides(st, 'div', 2, false).ok).toBe(true);
+    const finL = getSingleTileChallenge(st, 'left', st.left[0].id);
+    const finR = getSingleTileChallenge(st, 'right', st.right[0].id);
+    if (!finL.ok || !finR.ok) throw new Error('expected final div');
+    expect(verifyAndResolveChallenge(st, finL.challenge, { val: 1 }).outcome).toBe('simplified');
+    expect(verifyAndResolveChallenge(st, finR.challenge, { val: 4 }).outcome).toBe('simplified');
+    expect(isEquationSolved(st)).toBe(true);
   });
 
   it('guarantees strict monotonic difficulty scaling on g7-equations & 2-phase modeling on g7-word-equations', () => {

@@ -2014,7 +2014,9 @@ body,
 }
 
 .eq-tile-div,
-.eq-tile-div-bracket {
+.eq-tile-div-bracket,
+.eq-tile-mul,
+.eq-tile-mul-bracket {
   background: linear-gradient(135deg, #059669, #10b981);
   border-color: rgba(167, 243, 208, 0.75);
   box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
@@ -2100,7 +2102,7 @@ body,
 
 .eq-digit-strip {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 5px;
 }
 
@@ -2115,6 +2117,16 @@ body,
   font-weight: 800;
   cursor: pointer;
   touch-action: manipulation;
+}
+
+.eq-digit-key.frac {
+  background: rgba(79, 70, 229, 0.45);
+  border-color: rgba(165, 180, 252, 0.45);
+  color: #e0e7ff;
+}
+
+.eq-digit-key.span-2 {
+  grid-column: span 2;
 }
 
 .eq-digit-key:hover {

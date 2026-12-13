@@ -12,6 +12,9 @@ import {
   getSingleTileChallenge,
   isEquationSolved,
   parseAndValidateUserEquation,
+  parseRatInput,
+  rat,
+  ratIsZero,
   TileResolutionChallenge,
   TileResolutionInput,
   undoEquationStep,
@@ -68,28 +71,45 @@ export function createEquationSolverWidget(
     render();
   };
 
-  const parseStrictInt = (raw: string): number | undefined => {
-    const cleaned = raw.trim().replace('−', '-');
-    if (cleaned === '' || cleaned === '-') return undefined;
-    const n = Number(cleaned);
-    return Number.isFinite(n) && Number.isInteger(n) ? n : undefined;
-  };
-
   const isTwoSlotChallenge = (ch: TileResolutionChallenge | null): boolean =>
     Boolean(ch && ch.kind === 'bracket' && ch.needsX && ch.needsConst);
 
   const handleResolveSubmit = () => {
     if (!pendingChallenge || submitted) return;
     const input: TileResolutionInput = {};
-    if (pendingChallenge.kind === 'combine' || pendingChallenge.kind === 'div') {
-      input.val = parseStrictInt(resSlot1);
+    if (
+      pendingChallenge.kind === 'combine' ||
+      pendingChallenge.kind === 'div' ||
+      pendingChallenge.kind === 'mul'
+    ) {
+      const parsed = parseRatInput(resSlot1);
+      if (parsed) {
+        input.val = parsed.rat;
+        input.valSimplified = parsed.isSimplified;
+      }
     } else if (pendingChallenge.needsX && pendingChallenge.needsConst) {
-      input.xCoeff = parseStrictInt(resSlot1);
-      input.constVal = parseStrictInt(resSlot2);
+      const pX = parseRatInput(resSlot1);
+      const pC = parseRatInput(resSlot2);
+      if (pX) {
+        input.xCoeff = pX.rat;
+        input.xSimplified = pX.isSimplified;
+      }
+      if (pC) {
+        input.constVal = pC.rat;
+        input.constSimplified = pC.isSimplified;
+      }
     } else if (pendingChallenge.needsX) {
-      input.xCoeff = parseStrictInt(resSlot1);
+      const pX = parseRatInput(resSlot1);
+      if (pX) {
+        input.xCoeff = pX.rat;
+        input.xSimplified = pX.isSimplified;
+      }
     } else {
-      input.constVal = parseStrictInt(resSlot1);
+      const pC = parseRatInput(resSlot1);
+      if (pC) {
+        input.constVal = pC.rat;
+        input.constSimplified = pC.isSimplified;
+      }
     }
 
     const res = verifyAndResolveChallenge(state, pendingChallenge, input);
@@ -173,19 +193,19 @@ export function createEquationSolverWidget(
     if (submitted) return;
     const raw = opValueText.trim().replace('−', '-');
     // Allow shorthand "x" with empty value to mean 1x
-    const num = raw === '' && opIsX ? 1 : Number(raw);
-    if (!Number.isFinite(num) || !Number.isInteger(num) || num === 0) {
+    const parsed = raw === '' && opIsX ? { rat: rat(1), isSimplified: true } : parseRatInput(raw);
+    if (!parsed || ratIsZero(parsed.rat)) {
       feedback = {
         kind: 'error',
         text:
           lang === 'de'
-            ? 'Gib zuerst eine ganze Zahl ein (z.B. 3 oder 2)!'
-            : 'Enter a whole number first (e.g. 3 or 2)!',
+            ? 'Gib zuerst eine Zahl oder einen Bruch ein (z.B. 3 oder 1/3)!'
+            : 'Enter a number or fraction first (e.g. 3 or 1/3)!',
       };
       render();
       return;
     }
-    const res = applyOperationToBothSides(state, activeOp, num, opIsX);
+    const res = applyOperationToBothSides(state, activeOp, parsed.rat, opIsX);
     selectedTile = null;
     if (res.ok) {
       opValueText = '';
@@ -209,8 +229,14 @@ export function createEquationSolverWidget(
       clearPendingChallenge();
     }
 
-    // 1. Clicking a bracket or division tile asks the student to enter the computed result!
-    if (tile.kind === 'bracket' || tile.kind === 'div' || tile.kind === 'div-bracket') {
+    // 1. Clicking a bracket, division, or multiplication tile asks the student to enter the computed result!
+    if (
+      tile.kind === 'bracket' ||
+      tile.kind === 'div' ||
+      tile.kind === 'div-bracket' ||
+      tile.kind === 'mul' ||
+      tile.kind === 'mul-bracket'
+    ) {
       const chRes = getSingleTileChallenge(state, side, tileId);
       if (chRes.ok) {
         openChallenge(chRes.challenge);
@@ -319,11 +345,19 @@ export function createEquationSolverWidget(
         const cur = getSlot();
         setSlot(cur.startsWith('-') ? cur.slice(1) : `-${cur}`);
         render();
+      } else if (e.key === '/') {
+        e.preventDefault();
+        e.stopPropagation();
+        const cur = getSlot();
+        if (cur.length > 0 && cur !== '-' && !cur.includes('/') && cur.length < 7) {
+          setSlot(`${cur}/`);
+          render();
+        }
       } else if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
         e.stopPropagation();
         const cur = getSlot();
-        if (cur.length < 5) setSlot(cur + e.key);
+        if (cur.length < 7) setSlot(cur + e.key);
         render();
       }
       return;
@@ -348,7 +382,7 @@ export function createEquationSolverWidget(
     } else if (/^[0-9]$/.test(e.key)) {
       e.preventDefault();
       e.stopPropagation();
-      if (opValueText.length < 4) opValueText += e.key;
+      if (opValueText.length < 7) opValueText += e.key;
       render();
     } else if (e.key === '+') {
       e.preventDefault();
@@ -364,7 +398,17 @@ export function createEquationSolverWidget(
         activeOp = 'sub';
       }
       render();
-    } else if (e.key === ':' || e.key === '/') {
+    } else if (e.key === '/') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (opValueText.length > 0 && opValueText !== '-' && !opValueText.includes('/') && opValueText.length < 7) {
+        opValueText += '/';
+      } else {
+        activeOp = 'div';
+        opIsX = false;
+      }
+      render();
+    } else if (e.key === ':') {
       e.preventDefault();
       e.stopPropagation();
       activeOp = 'div';
@@ -506,7 +550,10 @@ export function createEquationSolverWidget(
             ? lang === 'de'
               ? 'Klicken zum Ausmultiplizieren'
               : 'Click to expand'
-            : tile.kind === 'div' || tile.kind === 'div-bracket'
+            : tile.kind === 'div' ||
+                tile.kind === 'div-bracket' ||
+                tile.kind === 'mul' ||
+                tile.kind === 'mul-bracket'
               ? lang === 'de'
                 ? 'Klicken zum Ausrechnen'
                 : 'Click to simplify'
@@ -579,15 +626,19 @@ export function createEquationSolverWidget(
       resHeader.textContent =
         ch.kind === 'bracket'
           ? lang === 'de'
-            ? '🧮 Multipliziere die Klammer selbst aus:'
-            : '🧮 Expand the brackets yourself:'
+            ? '🧮 Multipliziere die Klammer selbst aus (Brüche mit /):'
+            : '🧮 Expand the brackets yourself (use / for fractions):'
           : ch.kind === 'div'
             ? lang === 'de'
-              ? '🧮 Rechne die Division aus:'
-              : '🧮 Compute the division:'
-            : lang === 'de'
-              ? '🧮 Rechne aus (gib 0 ein, wenn sie sich wegkürzen!):'
-              : '🧮 Compute the result (enter 0 if they cancel out!):';
+              ? '🧮 Rechne die Division aus (Brüche mit /):'
+              : '🧮 Compute the division (use / for fractions):'
+            : ch.kind === 'mul'
+              ? lang === 'de'
+                ? '🧮 Rechne die Multiplikation aus (Brüche mit /):'
+                : '🧮 Compute the multiplication (use / for fractions):'
+              : lang === 'de'
+                ? '🧮 Rechne aus (0 = wegkürzen, Brüche mit /):'
+                : '🧮 Compute the result (0 = cancel out, / for fractions):';
       resCard.appendChild(resHeader);
 
       const exprRow = document.createElement('div');
@@ -630,10 +681,10 @@ export function createEquationSolverWidget(
       } else {
         const isXResult =
           (ch.kind === 'combine' && ch.termKind === 'x') ||
-          (ch.kind === 'div' && ch.termKind === 'x') ||
+          ((ch.kind === 'div' || ch.kind === 'mul') && ch.termKind === 'x') ||
           (ch.kind === 'bracket' && ch.needsX);
         const suffix =
-          ch.kind === 'div' && ch.bracketSuffix
+          (ch.kind === 'div' || ch.kind === 'mul') && ch.bracketSuffix
             ? ch.bracketSuffix
             : isXResult
               ? 'x'
@@ -642,14 +693,14 @@ export function createEquationSolverWidget(
       }
       resCard.appendChild(exprRow);
 
-      // Compact touch digit strip for entering the computed value(s)
+      // Compact 2-row touch digit strip with `/` fraction key!
       const digitRow = document.createElement('div');
       digitRow.className = 'eq-digit-strip';
-      const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '±', '⌫'];
+      const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '/', '±', '⌫'];
       for (const d of digits) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `eq-digit-key ${d === '⌫' ? 'action' : ''}`;
+        btn.className = `eq-digit-key ${d === '⌫' ? 'action span-2' : d === '/' ? 'frac' : ''}`;
         btn.textContent = d;
         btn.addEventListener('click', () => {
           const getSlot = () => (resActiveSlot === 2 && twoSlot ? resSlot2 : resSlot1);
@@ -662,7 +713,11 @@ export function createEquationSolverWidget(
             setSlot(cur.slice(0, -1));
           } else if (d === '±') {
             setSlot(cur.startsWith('-') ? cur.slice(1) : `-${cur}`);
-          } else if (cur.length < 5) {
+          } else if (d === '/') {
+            if (cur.length > 0 && cur !== '-' && !cur.includes('/') && cur.length < 7) {
+              setSlot(`${cur}/`);
+            }
+          } else if (cur.length < 7) {
             setSlot(cur + d);
           }
           render();
@@ -754,14 +809,14 @@ export function createEquationSolverWidget(
 
     opCard.appendChild(opControls);
 
-    // Compact touch-friendly digit strip (1-9, 0, ±, ⌫)
+    // Compact 2-row touch-friendly digit strip with `/` fraction key!
     const digitRow = document.createElement('div');
     digitRow.className = 'eq-digit-strip';
-    const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '±', '⌫'];
+    const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '/', '±', '⌫'];
     for (const d of digits) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `eq-digit-key ${d === '⌫' ? 'action' : ''}`;
+      btn.className = `eq-digit-key ${d === '⌫' ? 'action span-2' : d === '/' ? 'frac' : ''}`;
       btn.textContent = d;
       btn.addEventListener('click', () => {
         if (d === '⌫') {
@@ -770,7 +825,11 @@ export function createEquationSolverWidget(
           opValueText = opValueText.startsWith('-')
             ? opValueText.slice(1)
             : `-${opValueText}`;
-        } else if (opValueText.length < 4) {
+        } else if (d === '/') {
+          if (opValueText.length > 0 && opValueText !== '-' && !opValueText.includes('/') && opValueText.length < 7) {
+            opValueText += '/';
+          }
+        } else if (opValueText.length < 7) {
           opValueText += d;
         }
         render();
