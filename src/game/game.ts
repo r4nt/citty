@@ -5,13 +5,23 @@ import type { MathBranch } from '../math/types';
 import { AssetLibrary } from './assets';
 import { SoundFX } from './audio';
 import { buildCity, BuiltCity, GROUND_Y } from './city';
-import type { ShardId } from './creatures';
-import { KittyCharacter } from './kitty';
+import type { CodeLockId, ShardId } from './creatures';
+import { KittyAppearance, KittyCharacter } from './kitty';
 import type { OutdoorNpcAction } from './npcs';
 
 export interface InteractableTarget {
   id: string;
-  kind: 'fairy' | 'owl' | 'shopkeeper' | 'dummy' | 'npc' | 'monster' | 'miniboss' | 'boss';
+  kind:
+    | 'fairy'
+    | 'owl'
+    | 'shopkeeper'
+    | 'dummy'
+    | 'npc'
+    | 'monster'
+    | 'miniboss'
+    | 'boss'
+    | 'codelock'
+    | 'boss2';
   icon: string;
   label: BiText;
   teacherName?: BiText;
@@ -23,6 +33,7 @@ export interface InteractableTarget {
   monsterName?: BiText;
   monsterLife?: number;
   shardId?: ShardId;
+  lockId?: CodeLockId;
 }
 
 export interface HudCallbacks {
@@ -303,15 +314,26 @@ export class CittyGame {
     this.camYaw = Math.PI; // Camera behind kitty looking South!
     this.camTarget.copy(this.city.prologueSpawn);
     this.kitty.setCollarLevel(0);
-    this.kitty.setHat(null);
+    this.kitty.setAppearance({ hat: null, outfit: null, shoes: null, face: 'classic' });
+    this.city.fairy.setCaptured(null);
     for (const m of this.city.monsters) m.revive();
     for (const mb of this.city.miniBosses) mb.revive();
     this.city.boss.revive();
+    for (const cl of this.city.codeLocks) {
+      cl.setUnlocked(false);
+      cl.setActive(false);
+    }
+    this.city.chapter2Boss.revive();
+    this.city.chapter2Boss.setActive(false);
     this.updateDistrict();
   }
 
   setKittyHat(hatId: string | null): void {
     this.kitty.setHat(hatId);
+  }
+
+  setKittyAppearance(look: KittyAppearance): void {
+    this.kitty.setAppearance(look);
   }
 
   setCompassObjective(targetPos: THREE.Vector3 | null): void {
@@ -323,23 +345,32 @@ export class CittyGame {
     owl: THREE.Vector3;
     fountain: THREE.Vector3;
     boss: THREE.Vector3;
+    chapter2Boss: THREE.Vector3;
     shards: Record<ShardId, THREE.Vector3>;
+    codeLocks: Record<CodeLockId, THREE.Vector3>;
     kitty: THREE.Vector3;
   } {
     const shardMap = {} as Record<ShardId, THREE.Vector3>;
     for (const mb of this.city.miniBosses) {
       shardMap[mb.spec.id] = mb.root.position;
     }
+    const lockMap = {} as Record<CodeLockId, THREE.Vector3>;
+    for (const cl of this.city.codeLocks) {
+      lockMap[cl.spec.id] = cl.root.position;
+    }
     return {
       owl: this.city.owl.root.position,
       fountain: new THREE.Vector3(4, GROUND_Y, -4), // Toby at Citadel Fountain
       boss: this.city.boss.root.position,
+      chapter2Boss: this.city.chapter2Boss.root.position,
       shards: shardMap,
+      codeLocks: lockMap,
       kitty: this.kitty.root.position,
     };
   }
 
-  getMapSnapshot(): {
+  getMapSnapshot(chapter: 1 | 2 = 1): {
+    chapter: 1 | 2;
     kittyX: number;
     kittyZ: number;
     owl: { x: number; z: number };
@@ -347,11 +378,14 @@ export class CittyGame {
     fountain: { x: number; z: number };
     shops: { name: string; x: number; z: number }[];
     shards: { id: ShardId; name: string; x: number; z: number; collected: boolean; color: string }[];
+    codeLocks: { id: CodeLockId; name: string; x: number; z: number; unlocked: boolean; color: string }[];
     boss: { x: number; z: number; defeated: boolean };
+    boss2: { x: number; z: number; defeated: boolean };
   } | null {
     if (!this.city) return null;
     const pipNpc = this.city.outdoorNpcs.find((n) => n.spec.id === 'npc-pip');
     return {
+      chapter,
       kittyX: this.kitty.root.position.x,
       kittyZ: this.kitty.root.position.z,
       owl: { x: this.city.owl.root.position.x, z: this.city.owl.root.position.z },
@@ -370,12 +404,89 @@ export class CittyGame {
         collected: mb.defeated,
         color: `#${mb.spec.shardColor.toString(16).padStart(6, '0')}`,
       })),
+      codeLocks: this.city.codeLocks.map((cl) => ({
+        id: cl.spec.id,
+        name: cl.spec.district.en,
+        x: cl.root.position.x,
+        z: cl.root.position.z,
+        unlocked: cl.unlocked,
+        color: `#${cl.spec.color.toString(16).padStart(6, '0')}`,
+      })),
       boss: {
         x: this.city.boss.root.position.x,
         z: this.city.boss.root.position.z,
         defeated: this.city.boss.defeated,
       },
+      boss2: {
+        x: this.city.chapter2Boss.root.position.x,
+        z: this.city.chapter2Boss.root.position.z,
+        defeated: this.city.chapter2Boss.defeated,
+      },
     };
+  }
+
+  activateChapter2(
+    brokenLocks: Set<CodeLockId>,
+    boss2Defeated: boolean,
+    respawnMonsters = true,
+  ): void {
+    if (!this.city) return;
+    // Ensure Chapter 1 bosses are cleared
+    for (const mb of this.city.miniBosses) mb.markDefeated();
+    this.city.boss.markDefeated();
+
+    // Activate Chapter 2 Code-Lock Pylons
+    for (const cl of this.city.codeLocks) {
+      cl.setActive(true);
+      cl.setUnlocked(brokenLocks.has(cl.spec.id));
+    }
+
+    // Activate Lord Umbra + Shadow Cage holding Lumia!
+    if (boss2Defeated) {
+      this.city.chapter2Boss.markDefeated();
+      this.city.fairy.setCaptured(null);
+    } else {
+      this.city.chapter2Boss.revive();
+      this.city.chapter2Boss.setActive(true);
+      this.city.chapter2Boss.setBrokenLockCount(brokenLocks.size);
+      this.city.fairy.setCaptured(this.city.chapter2Boss.getLumiaCageWorldPos());
+    }
+
+    // Respawn roaming monsters so kitty has fresh enemies to fight in Chapter 2!
+    if (respawnMonsters) {
+      for (const m of this.city.monsters) m.revive();
+    }
+  }
+
+  breakCodeLockVisual(lockId: CodeLockId, totalBroken: number): void {
+    const cl = this.city.codeLocks.find((x) => x.spec.id === lockId);
+    if (cl) {
+      cl.setUnlocked(true);
+      this.spawnMagicBurst(
+        cl.root.position.clone().add(new THREE.Vector3(0, 2.2, 0)),
+        0x34d399,
+        24,
+      );
+    }
+    this.city.chapter2Boss.setBrokenLockCount(totalBroken);
+  }
+
+  triggerChapter2BossHitVisual(): void {
+    this.city.chapter2Boss.triggerHit();
+    this.spawnMagicBurst(
+      this.city.chapter2Boss.root.position.clone().add(new THREE.Vector3(2.2, 2.2, 0.6)),
+      0xff5fa2,
+      22,
+    );
+  }
+
+  defeatChapter2Boss(): void {
+    const pos = this.city.chapter2Boss.root.position.clone().add(new THREE.Vector3(0, 2.0, 0));
+    this.city.chapter2Boss.markDefeated();
+    this.city.fairy.setCaptured(null); // Free Lumia right back to kitty's shoulder!
+    this.spawnMagicBurst(pos, 0xffd25a, 38);
+    this.spawnMagicBurst(pos, 0x62ffd0, 30);
+    this.spawnMagicBurst(pos, 0xc578ff, 24);
   }
 
   defeatMiniBoss(shardId: ShardId): void {
@@ -826,6 +937,10 @@ export class CittyGame {
       mb.update(dt, t, pos);
     }
     this.city.boss.update(dt, t, pos);
+    for (const cl of this.city.codeLocks) {
+      cl.update(dt, t);
+    }
+    this.city.chapter2Boss.update(dt, t, pos);
 
     // Update 3D Objective Compass Arrow around kitty
     if (this.compassTarget && this.activeBuildingIndex < 0) {
@@ -847,8 +962,8 @@ export class CittyGame {
     let best: InteractableTarget | null = null;
     let bestDist = 4.5;
 
-    // 1. Lumia waiting in the woods (only before following)
-    if (!this.city.fairy.isFollowing()) {
+    // 1. Lumia waiting in the woods (only before following & not captured)
+    if (!this.city.fairy.isFollowing() && !this.city.fairy.isCaptured()) {
       const d = pos.distanceTo(this.city.fairy.root.position);
       if (d < bestDist) {
         bestDist = d;
@@ -954,7 +1069,7 @@ export class CittyGame {
           icon,
           label:
             npc.spec.action === 'hat-shop'
-              ? { de: 'Pips Hutladen öffnen', en: "Open Pip's Hat Shop" }
+              ? { de: 'Pips Mode-Boutique öffnen', en: "Open Pip's Style Boutique" }
               : { de: `Mit ${npc.spec.name.de} sprechen`, en: `Talk to ${npc.spec.name.en}` },
           teacherName: npc.spec.name,
           teacherShop: npc.spec.name,
@@ -1017,6 +1132,42 @@ export class CittyGame {
           label: {
             de: 'Endboss Dornenschatten herausfordern!',
             en: 'Challenge Endboss Bramble Shade!',
+          },
+        };
+      }
+    }
+
+    // 8. Chapter 2 Arcane Code-Lock Pylons
+    for (const cl of this.city.codeLocks) {
+      if (!cl.root.visible || cl.unlocked) continue;
+      const d = pos.distanceTo(cl.root.position);
+      if (d < 4.8 && d < bestDist + 0.8) {
+        bestDist = d;
+        best = {
+          id: `codelock-${cl.spec.id}`,
+          kind: 'codelock',
+          icon: '🔐',
+          label: {
+            de: `${cl.spec.name.de} knacken!`,
+            en: `Crack ${cl.spec.name.en}!`,
+          },
+          lockId: cl.spec.id,
+          monsterName: cl.spec.name,
+        };
+      }
+    }
+
+    // 9. Chapter 2 Endboss (Lord Umbra & Lumia's Shadow Cage)
+    if (this.city.chapter2Boss.root.visible && !this.city.chapter2Boss.defeated) {
+      const dBoss2 = pos.distanceTo(this.city.chapter2Boss.root.position);
+      if (dBoss2 < 6.0 && dBoss2 < bestDist + 1.5) {
+        best = {
+          id: 'boss-umbra',
+          kind: 'boss2',
+          icon: '🧙',
+          label: {
+            de: 'Schattenmagier Umbra besiegen & Lumia retten!',
+            en: 'Battle Lord Umbra & Rescue Lumia!',
           },
         };
       }

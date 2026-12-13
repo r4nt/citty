@@ -67,3 +67,19 @@ export function computeEndbossConfig(bestLearnedBasePower: number): BossScaleCon
     maxMistakes: 2,
   };
 }
+
+/**
+ * Chapter 2 Endboss (Lord Umbra) config: step-limited & mistake-limited,
+ * slightly tougher than Chapter 1 while always cleanly winnable with learned spells!
+ */
+export function computeChapter2BossConfig(bestLearnedBasePower: number): BossScaleConfig {
+  const refPower = Math.max(bestLearnedBasePower, 3);
+  if (refPower <= 5) {
+    return { maxHp: Math.round(refPower * 4.5), maxTurns: 5, maxMistakes: 2 };
+  }
+  return {
+    maxHp: Math.round(refPower * 4.3),
+    maxTurns: 5,
+    maxMistakes: 2,
+  };
+}

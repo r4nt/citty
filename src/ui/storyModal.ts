@@ -1,8 +1,10 @@
 import { BiText, getLang, onLangChange, pick, toggleLang, UI_STRINGS } from '../i18n/strings';
-import type { ShardId } from '../game/creatures';
+import type { CodeLockId, ShardId } from '../game/creatures';
+import type { KittyAppearance } from '../game/kitty';
 import { CURRICULUM_SPELLS } from '../math/curriculum';
 import { AdaptivePacingEngine } from '../math/pacing';
 import {
+  computeChapter2BossConfig,
   computeEndbossConfig,
   computeMiniBossConfig,
   getBestLearnedBasePower,
@@ -17,6 +19,7 @@ import {
   SpellDef,
 } from '../math/types';
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
+import { CosmeticSlot, getCosmeticsBySlot } from '../math/wardrobe';
 import { renderDiagramSVG } from './diagrams';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
 
@@ -26,46 +29,11 @@ export type StoryPhase =
   | 'collect_shards'
   | 'coach_lumia'
   | 'boss_ready'
-  | 'chapter1_complete';
-
-export interface HatCatalogItem {
-  id: string;
-  icon: string;
-  name: BiText;
-  desc: BiText;
-  cost: number;
-}
-
-export const HAT_CATALOG: readonly HatCatalogItem[] = [
-  {
-    id: 'witch-hat',
-    icon: '🧙',
-    name: { de: 'Sternen-Hexenhut', en: 'Starlight Witch Hat' },
-    desc: { de: 'Spitzer Zauberhut mit goldenem Band', en: 'Pointy midnight hat with a golden band' },
-    cost: 2,
-  },
-  {
-    id: 'glasses',
-    icon: '👓',
-    name: { de: 'Eulen-Lesebrille', en: 'Owl Reading Glasses' },
-    desc: { de: 'Schlaue runde Brille für Mathe-Profis', en: 'Clever round specs for math pros' },
-    cost: 3,
-  },
-  {
-    id: 'crown',
-    icon: '👑',
-    name: { de: 'Goldene Katzenkrone', en: 'Golden Cat Crown' },
-    desc: { de: 'Funkelnde Krone mit Zauberjuwel', en: 'Sparkling royal crown with magic gem' },
-    cost: 4,
-  },
-  {
-    id: 'moon-halo',
-    icon: '🌙',
-    name: { de: 'Mondlaternen-Heiligenschein', en: 'Moon-Lantern Halo' },
-    desc: { de: 'Schwebender Mondring aus Sternenlicht', en: 'Floating ring of pure moonlight' },
-    cost: 6,
-  },
-];
+  | 'chapter1_complete'
+  | 'ch2_intro'
+  | 'ch2_break_codes'
+  | 'ch2_boss_ready'
+  | 'chapter2_complete';
 
 const BRANCH_ICON: Record<MathBranch, string> = {
   arithmetic: '➕',
@@ -82,18 +50,24 @@ interface SavedStoryState {
   collectedShards: ShardId[];
   defeatedMonsterCount: number;
   lumiaCoached: boolean;
+  brokenCodeLocks?: CodeLockId[];
+  ch2MonstersDefeated?: number;
 }
 
 export interface StoryCallbacks {
   onOpenChanged: (isOpen: boolean) => void;
   onCollarEnchanted: (level: number) => void;
-  onHatChanged: (hatId: string | null) => void;
+  onAppearanceChanged: (look: KittyAppearance) => void;
   onDummyCastVisual: () => void;
   onMonsterDefeated: (monsterId: string, overkill: boolean) => void;
   onMiniBossHitVisual: (shardId: ShardId) => void;
   onMiniBossDefeated: (shardId: ShardId) => void;
   onBossHitVisual: () => void;
   onBossDefeated: () => void;
+  onChapter2Started: () => void;
+  onCodeLockBroken: (lockId: CodeLockId, totalBroken: number) => void;
+  onChapter2BossHitVisual: () => void;
+  onChapter2BossDefeated: () => void;
   onStoryReset: () => void;
   onStoryUpdated: () => void;
   onSoundSuccess: () => void;
@@ -103,8 +77,13 @@ export interface StoryCallbacks {
 type ModalMode =
   | { kind: 'prologue'; step: number }
   | { kind: 'ollie_shards_intro' }
+  | { kind: 'ch2_intro'; step: number }
   | { kind: 'npc_chat'; icon: string; speaker: BiText; text: BiText; extraHint?: BiText }
-  | { kind: 'hat_shop'; feedback: { kind: 'error' | 'info' | 'success'; text: string } | null }
+  | {
+      kind: 'boutique';
+      tab: CosmeticSlot;
+      feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
+    }
   | {
       kind: 'teacher';
       teacherName: BiText;
@@ -154,7 +133,19 @@ type ModalMode =
       feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
     }
   | {
+      kind: 'codelock';
+      lockId: CodeLockId;
+      lockName: BiText;
+      spellIndices: number[];
+      step: number;
+      crackedSymbols: string[];
+      riddle: MathRiddle | null;
+      unlocked: boolean;
+      feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
+    }
+  | {
       kind: 'boss';
+      chapter: 1 | 2;
       maxHp: number;
       hp: number;
       turnsLeft: number;
@@ -165,7 +156,8 @@ type ModalMode =
       outcome: 'playing' | 'won' | 'lost-turns' | 'lost-mistakes';
       feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
     }
-  | { kind: 'chapter1_victory' };
+  | { kind: 'chapter1_victory' }
+  | { kind: 'chapter2_victory' };
 
 const PROLOGUE_CARDS: readonly { speaker: BiText; icon: string; text: BiText }[] = [
   {
@@ -194,10 +186,52 @@ const PROLOGUE_CARDS: readonly { speaker: BiText; icon: string; text: BiText }[]
   },
 ];
 
+const CH2_INTRO_CARDS: readonly { speaker: BiText; icon: string; text: BiText }[] = [
+  {
+    icon: '🧙',
+    speaker: { de: 'Schattenmagier Umbra', en: 'Lord Umbra (Shadow Warlock)' },
+    text: {
+      de: 'Muahaha! Ihr habt meinen Dornenschatten besiegt — aber ohne diese kleine Fee seid ihr machtlos! Ab in den Schattenkäfig mit dir, Lumia!',
+      en: 'Muahaha! You defeated Bramble Shade — let’s see how brave you are without your fairy friend! Into the Shadow Cage with you, Lumia!',
+    },
+  },
+  {
+    icon: '🧚',
+    speaker: { de: 'Lumia (im Schattenkäfig!)', en: 'Lumia (Trapped in Shadow Cage!)' },
+    text: {
+      de: 'Hilfe, kleines Kätzchen!! Umbra hat mich im Alten Friedhof eingesperrt und 3 magische Runen-Codeschlösser in der ganzen Stadt versteckt!',
+      en: 'Help, little kitten!! Umbra locked me in the Old Graveyard and hid 3 Arcane Rune Code-Locks across town!',
+    },
+  },
+  {
+    icon: '🦉',
+    speaker: { de: 'Ollie die Laterneneule', en: 'Ollie the Lantern Owl' },
+    text: {
+      de: 'Nur Mut! Besiege 3 Schatten-Monster in der Stadt und knacke alle 3 Runen-Codeschlösser mit Mathe-Rätseln — dann brechen die Ketten und wir retten Lumia!',
+      en: 'Be brave! Defeat 3 Shadow Monsters around town and crack all 3 Arcane Code-Locks with math riddles — then the chains will shatter and we can rescue Lumia!',
+    },
+  },
+];
+
+const ALL_PHASES = new Set<StoryPhase>([
+  'prologue_woods',
+  'meet_ollie',
+  'collect_shards',
+  'coach_lumia',
+  'boss_ready',
+  'chapter1_complete',
+  'ch2_intro',
+  'ch2_break_codes',
+  'ch2_boss_ready',
+  'chapter2_complete',
+]);
+
 export class StoryModalUI {
   phase: StoryPhase = 'prologue_woods';
   readonly collectedShards = new Set<ShardId>();
+  readonly brokenCodeLocks = new Set<CodeLockId>();
   defeatedMonsterCount = 0;
+  ch2MonstersDefeated = 0;
   lumiaCoached = false;
 
   private readonly overlay: HTMLDivElement;
@@ -221,7 +255,12 @@ export class StoryModalUI {
     parent.appendChild(this.overlay);
 
     window.addEventListener('keydown', (e) => {
-      if (this.mode && e.code === 'Escape' && this.mode.kind !== 'prologue') {
+      if (
+        this.mode &&
+        e.code === 'Escape' &&
+        this.mode.kind !== 'prologue' &&
+        this.mode.kind !== 'ch2_intro'
+      ) {
         e.preventDefault();
         this.close();
       }
@@ -233,6 +272,26 @@ export class StoryModalUI {
     });
   }
 
+  get currentChapter(): 1 | 2 {
+    if (
+      this.phase === 'ch2_intro' ||
+      this.phase === 'ch2_break_codes' ||
+      this.phase === 'ch2_boss_ready' ||
+      this.phase === 'chapter2_complete'
+    ) {
+      return 2;
+    }
+    return 1;
+  }
+
+  isLumiaCaptured(): boolean {
+    return (
+      this.phase === 'ch2_intro' ||
+      this.phase === 'ch2_break_codes' ||
+      this.phase === 'ch2_boss_ready'
+    );
+  }
+
   private saveStory(): void {
     try {
       const data: SavedStoryState = {
@@ -240,6 +299,8 @@ export class StoryModalUI {
         collectedShards: [...this.collectedShards],
         defeatedMonsterCount: this.defeatedMonsterCount,
         lumiaCoached: this.lumiaCoached,
+        brokenCodeLocks: [...this.brokenCodeLocks],
+        ch2MonstersDefeated: this.ch2MonstersDefeated,
       };
       localStorage.setItem(STORY_STORAGE_KEY, JSON.stringify(data));
     } catch {
@@ -252,14 +313,7 @@ export class StoryModalUI {
       const raw = localStorage.getItem(STORY_STORAGE_KEY);
       if (!raw) return;
       const data = JSON.parse(raw) as Partial<SavedStoryState>;
-      if (
-        data.phase === 'prologue_woods' ||
-        data.phase === 'meet_ollie' ||
-        data.phase === 'collect_shards' ||
-        data.phase === 'coach_lumia' ||
-        data.phase === 'boss_ready' ||
-        data.phase === 'chapter1_complete'
-      ) {
+      if (data.phase && ALL_PHASES.has(data.phase)) {
         this.phase = data.phase;
       }
       if (Array.isArray(data.collectedShards)) {
@@ -268,8 +322,17 @@ export class StoryModalUI {
           if (s === 'hamlet' || s === 'docks' || s === 'west') this.collectedShards.add(s);
         }
       }
+      if (Array.isArray(data.brokenCodeLocks)) {
+        this.brokenCodeLocks.clear();
+        for (const l of data.brokenCodeLocks) {
+          if (l === 'north' || l === 'docks' || l === 'west') this.brokenCodeLocks.add(l);
+        }
+      }
       if (typeof data.defeatedMonsterCount === 'number') {
         this.defeatedMonsterCount = data.defeatedMonsterCount;
+      }
+      if (typeof data.ch2MonstersDefeated === 'number') {
+        this.ch2MonstersDefeated = data.ch2MonstersDefeated;
       }
       if (typeof data.lumiaCoached === 'boolean') {
         this.lumiaCoached = data.lumiaCoached;
@@ -287,65 +350,98 @@ export class StoryModalUI {
     this.pacing.reset();
     this.phase = 'prologue_woods';
     this.collectedShards.clear();
+    this.brokenCodeLocks.clear();
     this.defeatedMonsterCount = 0;
+    this.ch2MonstersDefeated = 0;
     this.lumiaCoached = false;
     this.saveStory();
     this.close();
     this.callbacks.onCollarEnchanted(0);
-    this.callbacks.onHatChanged(null);
+    this.callbacks.onAppearanceChanged(this.pacing.getAppearance());
     this.callbacks.onStoryReset();
     this.callbacks.onStoryUpdated();
+  }
+
+  startChapter2(): void {
+    this.phase = 'ch2_intro';
+    this.brokenCodeLocks.clear();
+    this.ch2MonstersDefeated = 0;
+    this.saveStory();
+    this.callbacks.onChapter2Started();
+    this.callbacks.onStoryUpdated();
+    this.openMode({ kind: 'ch2_intro', step: 0 });
   }
 
   getObjectiveText(): BiText {
     if (this.phase === 'prologue_woods') {
       return {
-        de: 'Akt 1: Sprich mit Lumia der Waldfee in der Lichtung',
-        en: 'Act 1: Meet Lumia the Woodland Fairy in the clearing',
+        de: 'Kap. 1 · Sprich mit Lumia der Waldfee in der Lichtung',
+        en: 'Ch. 1 · Meet Lumia the Woodland Fairy in the clearing',
       };
     }
     if (this.phase === 'meet_ollie') {
       return {
-        de: 'Akt 1: Wähle deinen 1. Zauber bei Ollie der Laterneneule',
-        en: 'Act 1: Choose your 1st spell from Ollie the Lantern Owl',
+        de: 'Kap. 1 · Wähle deinen 1. Zauber bei Ollie der Laterneneule',
+        en: 'Ch. 1 · Choose your 1st spell from Ollie the Lantern Owl',
       };
     }
     if (this.phase === 'collect_shards') {
       const n = this.collectedShards.size;
       return {
-        de: `Akt 2: Finde die 3 Mond-Scherben (${n}/3) · Folge dem goldenen Pfeil & Stadtplan`,
-        en: `Act 2: Recover the 3 Moon-Lantern Shards (${n}/3) · Follow the compass & Town Map`,
+        de: `Kap. 1 · Finde die 3 Mond-Scherben (${n}/3) · Folge dem Pfeil`,
+        en: `Ch. 1 · Recover the 3 Moon-Lantern Shards (${n}/3) · Follow the compass`,
       };
     }
     if (this.phase === 'coach_lumia') {
       return {
-        de: 'Akt 3: Triff Toby am Burgplatz-Brunnen für Lumias Mathemagie-Übung!',
-        en: 'Act 3: Visit Toby at Citadel Fountain for Lumia’s Mathmagic Study Session!',
+        de: 'Kap. 1 · Triff Toby am Brunnen für Lumias Mathemagie-Übung!',
+        en: 'Ch. 1 · Visit Toby at Citadel Fountain for Lumia’s Study Session!',
       };
     }
     if (this.phase === 'boss_ready') {
       return {
-        de: 'Akt 4: Fordere den Endboss Dornenschatten im Alten Friedhof heraus!',
-        en: 'Act 4: Challenge Endboss Bramble Shade in the Old Graveyard!',
+        de: 'Kap. 1 · Fordere Dornenschatten im Alten Friedhof heraus!',
+        en: 'Ch. 1 · Challenge Bramble Shade in the Old Graveyard!',
+      };
+    }
+    if (this.phase === 'chapter1_complete') {
+      return {
+        de: 'Kap. 1 geschafft! Klick hier oder besuch Ollie für Kapitel 2: Rettet Lumia!',
+        en: 'Ch. 1 complete! Click here or visit Ollie to start Chapter 2: Rescue Lumia!',
+      };
+    }
+    if (this.phase === 'ch2_intro' || this.phase === 'ch2_break_codes') {
+      const locks = this.brokenCodeLocks.size;
+      const mons = Math.min(3, this.ch2MonstersDefeated);
+      return {
+        de: `Kap. 2 (Rettet Lumia!) · Runen-Codes (${locks}/3) & Monster (${mons}/3)`,
+        en: `Ch. 2 (Rescue Lumia!) · Crack Code-Locks (${locks}/3) & Monsters (${mons}/3)`,
+      };
+    }
+    if (this.phase === 'ch2_boss_ready') {
+      return {
+        de: 'Kap. 2 · Alle Codes geknackt! Besiege Schattenmagier Umbra & befreie Lumia!',
+        en: 'Ch. 2 · All Codes Cracked! Defeat Lord Umbra & Rescue Lumia!',
       };
     }
     return {
-      de: `Kapitel 1 geschafft! Erkunde alle ${CURRICULUM_SPELLS.length} Zauber & Pips Hutladen!`,
-      en: `Chapter 1 complete! Keep exploring all ${CURRICULUM_SPELLS.length} spells & Pip’s Hat Shop!`,
+      de: `Kap. 2 geschafft! Lumia ist frei! (Kap. 3 folgt · ${CURRICULUM_SPELLS.length} Zauber & Boutique!)`,
+      en: `Ch. 2 complete! Lumia is free! (Ch. 3 coming soon · ${CURRICULUM_SPELLS.length} spells & Boutique!)`,
     };
   }
 
-  /** Computes Chapter 1 Endboss HP strictly from the player's actual learned spells! */
   getBossConfig(): { maxHp: number; maxTurns: number; maxMistakes: number } {
     return computeEndbossConfig(this.getBestLearnedBasePower());
   }
 
-  /** Computes District Mini-Boss HP strictly from learned spells (2 turns, 2 mistakes). */
+  getChapter2BossConfig(): { maxHp: number; maxTurns: number; maxMistakes: number } {
+    return computeChapter2BossConfig(this.getBestLearnedBasePower());
+  }
+
   getMiniBossConfig(): { maxHp: number; maxTurns: number; maxMistakes: number } {
     return computeMiniBossConfig(this.getBestLearnedBasePower());
   }
 
-  /** Scales roaming monsters strictly from the strongest spell actually learned so far. */
   getRecommendedMonsterPower(): number {
     return getRecommendedMonsterPower(this.getBestLearnedBasePower());
   }
@@ -363,7 +459,20 @@ export class StoryModalUI {
   }
 
   private refreshPhase(): void {
-    if (this.phase === 'chapter1_complete' || this.phase === 'prologue_woods') return;
+    if (this.phase === 'prologue_woods' || this.phase === 'chapter2_complete') return;
+
+    if (this.phase === 'ch2_intro' || this.phase === 'ch2_break_codes' || this.phase === 'ch2_boss_ready') {
+      if (this.brokenCodeLocks.size >= 3 && this.ch2MonstersDefeated >= 3) {
+        this.phase = 'ch2_boss_ready';
+      } else {
+        this.phase = 'ch2_break_codes';
+      }
+      this.saveStory();
+      this.callbacks.onStoryUpdated();
+      return;
+    }
+
+    if (this.phase === 'chapter1_complete') return;
 
     if (this.pacing.learnedSpellIds.size === 0) {
       this.phase = 'meet_ollie';
@@ -386,8 +495,12 @@ export class StoryModalUI {
     this.openMode({ kind: 'npc_chat', icon, speaker, text, extraHint });
   }
 
+  openBoutique(initialTab: CosmeticSlot = 'hat'): void {
+    this.openMode({ kind: 'boutique', tab: initialTab, feedback: null });
+  }
+
   openHatShop(): void {
-    this.openMode({ kind: 'hat_shop', feedback: null });
+    this.openBoutique('hat');
   }
 
   openTeacher(
@@ -491,8 +604,39 @@ export class StoryModalUI {
     });
   }
 
+  openCodeLock(lockId: CodeLockId, lockName: BiText): void {
+    const learned = this.getLearnedSpellIndices();
+    if (learned.length === 0) {
+      this.openMode({ kind: 'prologue', step: 2 });
+      return;
+    }
+
+    // Pick 3 riddles from learned spells (preferring diverse learned spells, repeating strongest if <3 learned)
+    const sorted = [...learned].sort(
+      (a, b) => CURRICULUM_SPELLS[b].basePower - CURRICULUM_SPELLS[a].basePower,
+    );
+    const pool = sorted.slice(0, Math.min(5, sorted.length));
+    const spellIndices: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      spellIndices.push(pool[i % pool.length]);
+    }
+    const firstSpell = CURRICULUM_SPELLS[spellIndices[0]];
+    const intensity = Math.max(0, this.pacing.getIntensity(firstSpell.id)) as IntensityLevel;
+
+    this.openMode({
+      kind: 'codelock',
+      lockId,
+      lockName,
+      spellIndices,
+      step: 0,
+      crackedSymbols: [],
+      riddle: firstSpell.generate(intensity),
+      unlocked: false,
+      feedback: null,
+    });
+  }
+
   openCoachLumia(): void {
-    // Pick 2 distinct spells that have a Lumia mistake, prioritizing learned spells!
     const withMistakes = CURRICULUM_SPELLS.filter((s) => Boolean(s.lumiaMistake));
     const learnedWithMistakes = withMistakes
       .filter((s) => this.pacing.learnedSpellIds.has(s.id))
@@ -561,6 +705,47 @@ export class StoryModalUI {
     const intensity: IntensityLevel = savedIntensity < 0 ? 0 : savedIntensity;
     this.openMode({
       kind: 'boss',
+      chapter: 1,
+      maxHp: cfg.maxHp,
+      hp: cfg.maxHp,
+      turnsLeft: cfg.maxTurns,
+      mistakesLeft: cfg.maxMistakes,
+      spellIndex: bestIdx,
+      intensity,
+      riddle: spell.generate(intensity),
+      outcome: 'playing',
+      feedback: null,
+    });
+  }
+
+  openChapter2BossBattle(): void {
+    const learned = this.getLearnedSpellIndices();
+    if (learned.length === 0) {
+      this.openMode({ kind: 'prologue', step: 2 });
+      return;
+    }
+    const locksLeft = 3 - this.brokenCodeLocks.size;
+    const monsLeft = Math.max(0, 3 - this.ch2MonstersDefeated);
+    if (locksLeft > 0 || monsLeft > 0) {
+      this.openNpcChat(
+        '🔒',
+        { de: 'Schattenkäfig-Siegel', en: 'Shadow Cage Seal' },
+        {
+          de: `Lumia ruft aus dem Käfig: „Der Käfig ist noch verschlossen! Knacke noch ${locksLeft} Runen-Codeschlösser und besiege noch ${monsLeft} Schatten-Monster, dann kannst du Umbra schlagen!“`,
+          en: `Lumia calls from inside the cage: “The cage is still sealed! Crack ${locksLeft} more Code-Lock(s) and defeat ${monsLeft} more Shadow Monster(s), then you can break Lord Umbra’s shield!”`,
+        },
+      );
+      return;
+    }
+
+    const cfg = this.getChapter2BossConfig();
+    const bestIdx = this.pickStrongestLearnedIndex(learned);
+    const spell = CURRICULUM_SPELLS[bestIdx];
+    const savedIntensity = this.pacing.getIntensity(spell.id);
+    const intensity: IntensityLevel = savedIntensity < 0 ? 0 : savedIntensity;
+    this.openMode({
+      kind: 'boss',
+      chapter: 2,
       maxHp: cfg.maxHp,
       hp: cfg.maxHp,
       turnsLeft: cfg.maxTurns,
@@ -617,10 +802,14 @@ export class StoryModalUI {
     h.textContent = titleText;
     const meta = document.createElement('div');
     meta.className = 'grimoire-meta';
+    const progressChip =
+      this.currentChapter === 2
+        ? `<span class="grimoire-badge">🔐 ${this.brokenCodeLocks.size}/3</span>`
+        : `<span class="grimoire-badge">💎 ${this.collectedShards.size}/3</span>`;
     meta.innerHTML = `
       <span class="grimoire-badge">${pick(UI_STRINGS.collarLabel, lang)} Lv. ${this.pacing.collarLevel}</span>
       <span class="grimoire-badge grimoire-badge-gold">✦ ${this.pacing.starlightSparks} ${pick(UI_STRINGS.sparksLabel, lang)}</span>
-      <span class="grimoire-badge">💎 ${this.collectedShards.size}/3</span>
+      ${progressChip}
     `;
     titleWrap.append(h, meta);
 
@@ -700,11 +889,14 @@ export class StoryModalUI {
       case 'ollie_shards_intro':
         this.renderOllieShardsIntro();
         break;
+      case 'ch2_intro':
+        this.renderCh2Intro(this.mode);
+        break;
       case 'npc_chat':
         this.renderNpcChat(this.mode);
         break;
-      case 'hat_shop':
-        this.renderHatShop(this.mode);
+      case 'boutique':
+        this.renderBoutique(this.mode);
         break;
       case 'teacher':
         this.renderTeacher(this.mode);
@@ -718,11 +910,17 @@ export class StoryModalUI {
       case 'coach_lumia':
         this.renderCoachLumia(this.mode);
         break;
+      case 'codelock':
+        this.renderCodeLock(this.mode);
+        break;
       case 'boss':
         this.renderBoss(this.mode);
         break;
       case 'chapter1_victory':
-        this.renderVictory();
+        this.renderVictory(1);
+        break;
+      case 'chapter2_victory':
+        this.renderVictory(2);
         break;
     }
   }
@@ -790,6 +988,55 @@ export class StoryModalUI {
     this.panel.appendChild(body);
   }
 
+  private renderCh2Intro(m: Extract<ModalMode, { kind: 'ch2_intro' }>): void {
+    const lang = getLang();
+    const card = CH2_INTRO_CARDS[m.step];
+    this.panel.appendChild(
+      this.buildHeader(
+        lang === 'de' ? 'Kapitel 2 · Rettet Lumia!' : 'Chapter 2 · Rescue Lumia!',
+        false,
+      ),
+    );
+    const body = document.createElement('div');
+    body.className = 'grimoire-body';
+
+    const box = document.createElement('div');
+    box.className = 'story-dialogue-box';
+    box.innerHTML = `
+      <div class="story-speaker-icon">${card.icon}</div>
+      <div class="story-speaker-name">${pick(card.speaker, lang)}</div>
+      <p class="story-dialogue-text">${pick(card.text, lang)}</p>
+      <div class="lesson-step-badge">${pick(UI_STRINGS.stepOf, lang)} ${m.step + 1} / ${CH2_INTRO_CARDS.length}</div>
+    `;
+    body.appendChild(box);
+
+    const actions = document.createElement('div');
+    actions.className = 'lesson-actions';
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'primary-btn';
+    if (m.step < CH2_INTRO_CARDS.length - 1) {
+      nextBtn.textContent = pick(UI_STRINGS.nextStep, lang);
+      nextBtn.addEventListener('click', () => {
+        this.callbacks.onSoundClick();
+        m.step += 1;
+        this.render();
+      });
+    } else {
+      nextBtn.textContent = lang === 'de' ? 'Codes knacken & Lumia retten!' : 'Crack Codes & Rescue Lumia!';
+      nextBtn.addEventListener('click', () => {
+        this.phase = 'ch2_break_codes';
+        this.saveStory();
+        this.callbacks.onStoryUpdated();
+        this.callbacks.onSoundSuccess();
+        this.close();
+      });
+    }
+    actions.appendChild(nextBtn);
+    body.appendChild(actions);
+    this.panel.appendChild(body);
+  }
+
   private renderOllieShardsIntro(): void {
     const lang = getLang();
     this.panel.appendChild(
@@ -813,8 +1060,8 @@ export class StoryModalUI {
       }</p>
       <p class="story-dialogue-text" style="font-size:0.92rem;color:#8fffdc">${
         lang === 'de'
-          ? 'Folgt dem schwebenden goldenen Kompass-Pfeil, öffnet jederzeit den Stadtplan im Zauberbuch, lernt weitere Zauber in den Läden und besucht Pip den Fuchs für magische 3D-Katzenhüte!'
-          : 'Follow the glowing golden compass arrow, check the Town Map in your Spellbook anytime, learn more spells in town shops, and visit Pip the Fox for magical 3D cat hats!'
+          ? 'Folgt dem goldenen Kompass-Pfeil, öffnet jederzeit den Stadtplan im Zauberbuch, lernt weitere Zauber in den Läden und besucht Pip den Fuchs für Hüte, Kleidung, Schuhe & Gesichts-Looks!'
+          : 'Follow the golden compass arrow, check the Town Map in your Spellbook anytime, learn more spells in town shops, and visit Pip the Fox for hats, clothes, shoes & face looks!'
       }</p>
     `;
     body.appendChild(box);
@@ -862,9 +1109,34 @@ export class StoryModalUI {
     this.panel.appendChild(body);
   }
 
-  private renderHatShop(m: Extract<ModalMode, { kind: 'hat_shop' }>): void {
+  private renderBoutique(m: Extract<ModalMode, { kind: 'boutique' }>): void {
     const lang = getLang();
     this.panel.appendChild(this.buildHeader(`🦊 ${pick(UI_STRINGS.hatShopTitle, lang)}`, true));
+
+    // 4 Wardrobe Tabs: Hats | Clothes | Shoes | Face!
+    const tabBar = document.createElement('div');
+    tabBar.className = 'grimoire-tabs';
+    const slots: { slot: CosmeticSlot; label: BiText }[] = [
+      { slot: 'hat', label: UI_STRINGS.tabHats },
+      { slot: 'outfit', label: UI_STRINGS.tabOutfits },
+      { slot: 'shoes', label: UI_STRINGS.tabShoes },
+      { slot: 'face', label: UI_STRINGS.tabFace },
+    ];
+    for (const s of slots) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `grimoire-tab ${m.tab === s.slot ? 'active' : ''}`;
+      btn.textContent = pick(s.label, lang);
+      btn.addEventListener('click', () => {
+        m.tab = s.slot;
+        m.feedback = null;
+        this.callbacks.onSoundClick();
+        this.render();
+      });
+      tabBar.appendChild(btn);
+    }
+    this.panel.appendChild(tabBar);
+
     const body = document.createElement('div');
     body.className = 'grimoire-body';
 
@@ -877,8 +1149,8 @@ export class StoryModalUI {
       </div>
       <div class="pace-reason">${
         lang === 'de'
-          ? 'Tausche deine Sternenfunken (aus Überkraft-Zaubern & Mond-Scherben) gegen echte 3D-Hüte für dein Kätzchen!'
-          : 'Spend your Starlight Sparks (from Overkill spells & Moon-Shards) on real 3D hats for your kitten!'
+          ? 'Kombiniere Hüte, Kleidung, Schuhe & Gesichts-Looks gleichzeitig auf deinem 3D-Kätzchen!'
+          : 'Mix & match Hats, Clothes, Shoes & Face Looks all at once on your 3D kitten!'
       }</div>
     `;
     body.appendChild(intro);
@@ -890,59 +1162,62 @@ export class StoryModalUI {
       body.appendChild(fb);
     }
 
+    const items = getCosmeticsBySlot(m.tab);
+    const currentEquipped = this.pacing.getEquipped(m.tab);
+
     const grid = document.createElement('div');
     grid.className = 'hat-shop-grid';
 
-    for (const hat of HAT_CATALOG) {
-      const owned = this.pacing.unlockedHats.has(hat.id);
-      const equipped = this.pacing.equippedHat === hat.id;
+    for (const item of items) {
+      const owned = item.cost === 0 || this.pacing.unlockedCosmetics.has(item.id);
+      const equipped = currentEquipped === item.id;
       const card = document.createElement('div');
       card.className = `hat-card ${equipped ? 'equipped' : ''}`;
       card.innerHTML = `
-        <div class="hat-card-icon">${hat.icon}</div>
-        <div class="hat-card-name">${pick(hat.name, lang)}</div>
-        <div class="hat-card-desc">${pick(hat.desc, lang)}</div>
+        <div class="hat-card-icon">${item.icon}</div>
+        <div class="hat-card-name">${pick(item.name, lang)}</div>
+        <div class="hat-card-desc">${pick(item.desc, lang)}</div>
       `;
 
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `mini-btn ${equipped ? '' : 'mini-btn-primary'}`;
       if (equipped) {
-        btn.textContent = lang === 'de' ? '✓ Aufgesetzt' : '✓ Wearing';
+        btn.textContent = lang === 'de' ? '✓ Angezogen' : '✓ Wearing';
         btn.disabled = true;
       } else if (owned) {
-        btn.textContent = lang === 'de' ? 'Aufsetzen' : 'Wear Hat';
+        btn.textContent = lang === 'de' ? 'Anziehen' : 'Wear';
         btn.addEventListener('click', () => {
-          this.pacing.equipHat(hat.id);
-          this.callbacks.onHatChanged(hat.id);
+          this.pacing.equipCosmetic(m.tab, item.id);
+          this.callbacks.onAppearanceChanged(this.pacing.getAppearance());
           this.callbacks.onSoundClick();
           m.feedback = {
             kind: 'success',
-            text: lang === 'de' ? `${hat.name.de} aufgesetzt!` : `Equipped ${hat.name.en}!`,
+            text: lang === 'de' ? `${item.name.de} angezogen!` : `Equipped ${item.name.en}!`,
           };
           this.render();
         });
       } else {
-        btn.textContent = `✦ ${hat.cost} · ${lang === 'de' ? 'Kaufen' : 'Buy'}`;
+        btn.textContent = `✦ ${item.cost} · ${lang === 'de' ? 'Kaufen' : 'Buy'}`;
         btn.addEventListener('click', () => {
-          if (this.pacing.unlockHat(hat.id, hat.cost)) {
-            this.callbacks.onHatChanged(hat.id);
+          if (this.pacing.unlockCosmetic(m.tab, item.id, item.cost)) {
+            this.callbacks.onAppearanceChanged(this.pacing.getAppearance());
             this.callbacks.onSoundSuccess();
             this.callbacks.onStoryUpdated();
             m.feedback = {
               kind: 'success',
               text:
                 lang === 'de'
-                  ? `Juhu! ${hat.name.de} freigeschaltet & aufgesetzt!`
-                  : `Yay! Unlocked & equipped ${hat.name.en}!`,
+                  ? `Juhu! ${item.name.de} freigeschaltet & angezogen!`
+                  : `Yay! Unlocked & equipped ${item.name.en}!`,
             };
           } else {
             m.feedback = {
               kind: 'error',
               text:
                 lang === 'de'
-                  ? `Du brauchst noch ${hat.cost - this.pacing.starlightSparks} Sternenfunken! Tipp: Nutze Überkraft-Zauber gegen Monster!`
-                  : `Need ${hat.cost - this.pacing.starlightSparks} more Starlight Sparks! Tip: Use Overkill spells on monsters!`,
+                  ? `Du brauchst noch ${item.cost - this.pacing.starlightSparks} Sternenfunken! Besiege Monster oder knacke Codes für Funken!`
+                  : `Need ${item.cost - this.pacing.starlightSparks} more Starlight Sparks! Battle monsters or crack codes to earn Sparks!`,
             };
           }
           this.render();
@@ -953,16 +1228,16 @@ export class StoryModalUI {
     }
     body.appendChild(grid);
 
-    if (this.pacing.equippedHat) {
+    if (m.tab !== 'face' && currentEquipped) {
       const actions = document.createElement('div');
       actions.className = 'lesson-actions';
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
       removeBtn.className = 'icon-btn';
-      removeBtn.textContent = lang === 'de' ? 'Hut abnehmen' : 'Take Hat Off';
+      removeBtn.textContent = lang === 'de' ? 'Ausziehen / Abnehmen' : 'Take Off';
       removeBtn.addEventListener('click', () => {
-        this.pacing.equipHat(null);
-        this.callbacks.onHatChanged(null);
+        this.pacing.equipCosmetic(m.tab, null);
+        this.callbacks.onAppearanceChanged(this.pacing.getAppearance());
         this.callbacks.onSoundClick();
         m.feedback = null;
         this.render();
@@ -985,6 +1260,24 @@ export class StoryModalUI {
     body.className = 'grimoire-body';
 
     if (m.stage === 'choose') {
+      // If Chapter 1 is complete, offer a big gleaming button right here to start Chapter 2!
+      if (this.phase === 'chapter1_complete') {
+        const ch2Banner = document.createElement('div');
+        ch2Banner.className = 'dummy-hit-box';
+        ch2Banner.style.display = 'flex';
+        ch2Banner.style.flexDirection = 'column';
+        ch2Banner.style.gap = '8px';
+        ch2Banner.style.alignItems = 'center';
+        ch2Banner.innerHTML = `<div class="dummy-hit-title">${lang === 'de' ? 'Bereit für das nächste Abenteuer?' : 'Ready for the next chapter?'}</div>`;
+        const ch2Btn = document.createElement('button');
+        ch2Btn.type = 'button';
+        ch2Btn.className = 'primary-btn';
+        ch2Btn.textContent = pick(UI_STRINGS.chapter2StartBtn, lang);
+        ch2Btn.addEventListener('click', () => this.startChapter2());
+        ch2Banner.appendChild(ch2Btn);
+        body.appendChild(ch2Banner);
+      }
+
       const offers = this.pacing.getSpellChoices(CURRICULUM_SPELLS, m.preferredBranch);
       const intro = document.createElement('div');
       intro.className = 'pace-banner';
@@ -1266,7 +1559,6 @@ export class StoryModalUI {
       });
       spellCard.appendChild(this.activeInput.element);
     } else {
-      // Rate & explain to Lumia!
       const hitBox = document.createElement('div');
       hitBox.className = 'dummy-hit-box';
       hitBox.innerHTML = `
@@ -1282,13 +1574,15 @@ export class StoryModalUI {
         spellCard.appendChild(fb);
       }
 
-      const fairyBox = document.createElement('div');
-      fairyBox.className = 'fairy-note-box';
-      fairyBox.innerHTML = `
-        <div class="fairy-note-head">🧚 ${pick(UI_STRINGS.fairyExplainTitle, lang)}</div>
-        <div class="fairy-note-text">${pick(spell.fairyCheckNote, lang)}</div>
-      `;
-      spellCard.appendChild(fairyBox);
+      if (!this.isLumiaCaptured()) {
+        const fairyBox = document.createElement('div');
+        fairyBox.className = 'fairy-note-box';
+        fairyBox.innerHTML = `
+          <div class="fairy-note-head">🧚 ${pick(UI_STRINGS.fairyExplainTitle, lang)}</div>
+          <div class="fairy-note-text">${pick(spell.fairyCheckNote, lang)}</div>
+        `;
+        spellCard.appendChild(fairyBox);
+      }
 
       const ratePrompt = document.createElement('div');
       ratePrompt.className = 'rate-prompt';
@@ -1336,6 +1630,138 @@ export class StoryModalUI {
     this.panel.appendChild(body);
   }
 
+  private renderCodeLock(m: Extract<ModalMode, { kind: 'codelock' }>): void {
+    const lang = getLang();
+    this.panel.appendChild(
+      this.buildHeader(`🔐 ${pick(m.lockName, lang)} · ${pick(UI_STRINGS.codeBreakerTitle, lang)}`, true),
+    );
+    const body = document.createElement('div');
+    body.className = 'grimoire-body';
+
+    // Visual 3-tumbler arcane padlock strip!
+    const tumblerRow = document.createElement('div');
+    tumblerRow.className = 'code-tumbler-row';
+    for (let i = 0; i < 3; i++) {
+      const done = i < m.crackedSymbols.length;
+      const active = !m.unlocked && i === m.step;
+      const slot = document.createElement('div');
+      slot.className = `code-tumbler ${done ? 'unlocked' : active ? 'active' : ''}`;
+      slot.textContent = done ? m.crackedSymbols[i] : '🔒';
+      tumblerRow.appendChild(slot);
+    }
+    body.appendChild(tumblerRow);
+
+    if (m.unlocked) {
+      const allBroken = this.brokenCodeLocks.size >= 3;
+      const monsLeft = Math.max(0, 3 - this.ch2MonstersDefeated);
+      const out = document.createElement('div');
+      out.className = 'battle-outcome won';
+      out.innerHTML = `
+        <div>🔓 ${lang === 'de' ? 'Runen-Code geknackt! Eine Kette an Lumias Käfig zerbricht!' : 'Rune Code Cracked! A chain on Lumia’s cage shatters!'} (${this.brokenCodeLocks.size}/3)</div>
+        <div class="overkill-text">✦ +2 ${pick(UI_STRINGS.sparksLabel, lang)}</div>
+        <div style="font-size:0.95rem;font-family:var(--font-body);color:#f8fafc">${
+          allBroken && monsLeft === 0
+            ? lang === 'de'
+              ? 'Alle Ketten sind gebrochen! Geh jetzt zum Alten Friedhof, besiege Lord Umbra und befreie Lumia!'
+              : 'All chains are broken! Race to the Old Graveyard, defeat Lord Umbra, and rescue Lumia!'
+            : allBroken
+              ? lang === 'de'
+                ? `Alle 3 Codes geknackt! Besiege noch ${monsLeft} Schatten-Monster, dann öffnet sich Umbras Schild!`
+                : `All 3 Codes cracked! Defeat ${monsLeft} more Shadow Monster(s) to drop Umbra’s shield!`
+              : lang === 'de'
+                ? 'Folge dem goldenen Kompass zum nächsten Runen-Codeschloss!'
+                : 'Follow the golden compass arrow to the next Arcane Code-Lock!'
+        }</div>
+      `;
+      const okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'primary-btn';
+      okBtn.textContent = pick(UI_STRINGS.nextStep, lang);
+      okBtn.addEventListener('click', () => this.close());
+      out.appendChild(okBtn);
+      body.appendChild(out);
+      this.panel.appendChild(body);
+      return;
+    }
+
+    const spell = CURRICULUM_SPELLS[m.spellIndices[m.step]];
+    if (!m.riddle) {
+      const intensity = Math.max(0, this.pacing.getIntensity(spell.id)) as IntensityLevel;
+      m.riddle = spell.generate(intensity);
+    }
+    const riddle = m.riddle;
+
+    const card = document.createElement('div');
+    card.className = 'spell-stage-card';
+    card.style.setProperty('--spell-accent', spell.accentColor);
+
+    const badge = document.createElement('div');
+    badge.className = 'lesson-step-badge';
+    badge.textContent = `${lang === 'de' ? 'Code-Ziffer' : 'Code Digit'} ${m.step + 1} / 3 · ${pick(spell.name, lang)}`;
+    card.appendChild(badge);
+
+    if (riddle.diagram) {
+      const d = document.createElement('div');
+      d.className = 'diagram-box';
+      d.innerHTML = renderDiagramSVG(riddle.diagram, lang);
+      card.appendChild(d);
+    }
+    const pr = document.createElement('div');
+    pr.className = 'riddle-prompt';
+    pr.textContent = pick(riddle.prompt, lang);
+    const ex = document.createElement('div');
+    ex.className = 'riddle-expression';
+    ex.textContent = riddle.expression;
+    card.append(pr, ex);
+
+    if (m.feedback) {
+      const fb = document.createElement('div');
+      fb.className = `math-feedback ${m.feedback.kind}`;
+      fb.textContent = m.feedback.text;
+      card.appendChild(fb);
+    }
+
+    this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans) => {
+      const res = validateAnswer(riddle.expected, ans);
+      if (res.correct) {
+        this.callbacks.onSoundSuccess();
+        const runes = ['✦', '❖', '★'];
+        m.crackedSymbols.push(runes[m.step] ?? '✓');
+        if (m.step + 1 < 3) {
+          m.step += 1;
+          const nextSpell = CURRICULUM_SPELLS[m.spellIndices[m.step]];
+          const nextInt = Math.max(0, this.pacing.getIntensity(nextSpell.id)) as IntensityLevel;
+          m.riddle = nextSpell.generate(nextInt);
+          m.feedback = {
+            kind: 'success',
+            text:
+              lang === 'de'
+                ? 'Klick! Schloss-Riegel aufgesprungen — weiter zur nächsten Code-Ziffer!'
+                : 'Click! Tumbler unlocked — on to the next code digit!',
+          };
+          this.render();
+        } else {
+          this.brokenCodeLocks.add(m.lockId);
+          this.pacing.addSparks(2);
+          this.callbacks.onCodeLockBroken(m.lockId, this.brokenCodeLocks.size);
+          this.refreshPhase();
+          m.unlocked = true;
+          m.feedback = null;
+          this.render();
+        }
+      } else {
+        m.feedback = {
+          kind: 'error',
+          text: `${pick(UI_STRINGS.wrongTryAgain, lang)} ${pick(UI_STRINGS.hintLabel, lang)}: ${pick(riddle.hint, lang)}`,
+        };
+        this.render();
+      }
+    });
+    card.appendChild(this.activeInput.element);
+    body.appendChild(card);
+    this.panel.appendChild(body);
+  }
+
   private renderSpellSelect(
     selectedIdx: number,
     onSelect: (idx: number) => void,
@@ -1378,9 +1804,9 @@ export class StoryModalUI {
       const out = document.createElement('div');
       out.className = 'battle-outcome won';
       if (m.outcome === 'overkill') {
-        out.innerHTML = `<div>🎉 ${pick(UI_STRINGS.monsterDefeated, lang)}</div><div class="overkill-text">✦ ${pick(UI_STRINGS.overkillBanner, lang)}</div>`;
+        out.innerHTML = `<div>🎉 ${pick(UI_STRINGS.monsterDefeated, lang)}</div><div class="overkill-text">✦ +3 ${pick(UI_STRINGS.sparksLabel, lang)} (${lang === 'de' ? 'Überkraft!' : 'Overkill!'})</div>`;
       } else {
-        out.textContent = `🎉 ${pick(UI_STRINGS.monsterDefeated, lang)}`;
+        out.innerHTML = `<div>🎉 ${pick(UI_STRINGS.monsterDefeated, lang)}</div><div class="overkill-text">✦ +1 ${pick(UI_STRINGS.sparksLabel, lang)}</div>`;
       }
       const okBtn = document.createElement('button');
       okBtn.type = 'button';
@@ -1456,8 +1882,11 @@ export class StoryModalUI {
       const res = validateAnswer(riddle.expected, ans);
       if (res.correct) {
         const overkill = power >= m.life + 2;
-        if (overkill) this.pacing.addSparks(2);
+        this.pacing.addSparks(overkill ? 3 : 1);
         this.defeatedMonsterCount += 1;
+        if (this.currentChapter === 2) {
+          this.ch2MonstersDefeated += 1;
+        }
         this.saveStory();
         this.callbacks.onMonsterDefeated(m.monsterId, overkill);
         this.callbacks.onSoundSuccess();
@@ -1480,9 +1909,7 @@ export class StoryModalUI {
   private renderMiniBoss(m: Extract<ModalMode, { kind: 'miniboss' }>): void {
     const lang = getLang();
     const icon = m.shardId === 'hamlet' ? '👹' : m.shardId === 'docks' ? '🦀' : '🎃';
-    this.panel.appendChild(
-      this.buildHeader(`💎 ${pick(m.bossName, lang)}`, true),
-    );
+    this.panel.appendChild(this.buildHeader(`💎 ${pick(m.bossName, lang)}`, true));
 
     const body = document.createElement('div');
     body.className = 'grimoire-body';
@@ -1760,9 +2187,16 @@ export class StoryModalUI {
 
   private renderBoss(m: Extract<ModalMode, { kind: 'boss' }>): void {
     const lang = getLang();
+    const isCh2 = m.chapter === 2;
     this.panel.appendChild(
       this.buildHeader(
-        lang === 'de' ? '🌿 Endboss · Dornenschatten' : '🌿 Endboss · Bramble Shade',
+        isCh2
+          ? lang === 'de'
+            ? '🧙 Kapitel-2-Boss · Schattenmagier Umbra'
+            : '🧙 Chapter 2 Boss · Lord Umbra'
+          : lang === 'de'
+            ? '🌿 Kapitel-1-Boss · Dornenschatten'
+            : '🌿 Chapter 1 Boss · Bramble Shade',
         true,
       ),
     );
@@ -1774,9 +2208,17 @@ export class StoryModalUI {
     const enemyBox = document.createElement('div');
     enemyBox.className = 'battle-enemy-box';
     enemyBox.innerHTML = `
-      <div class="enemy-icon">🌿</div>
+      <div class="enemy-icon">${isCh2 ? '🧙' : '🌿'}</div>
       <div style="flex:1">
-        <div class="enemy-name">${lang === 'de' ? 'Dornenschatten (Kapitel-1-Boss)' : 'Bramble Shade (Chapter 1 Boss)'}</div>
+        <div class="enemy-name">${
+          isCh2
+            ? lang === 'de'
+              ? 'Schattenmagier Umbra (Befreie Lumia!)'
+              : 'Lord Umbra (Rescue Lumia!)'
+            : lang === 'de'
+              ? 'Dornenschatten (Kapitel-1-Boss)'
+              : 'Bramble Shade (Chapter 1 Boss)'
+        }</div>
         <div class="boss-hp-track"><div class="boss-hp-bar" style="width:${pct}%"></div></div>
         <div class="enemy-stats">
           ${pick(UI_STRINGS.bossHp, lang)}: <strong>${m.hp} / ${m.maxHp}</strong> ·
@@ -1798,7 +2240,9 @@ export class StoryModalUI {
       retry.type = 'button';
       retry.className = 'primary-btn';
       retry.textContent = pick(UI_STRINGS.newBattle, lang);
-      retry.addEventListener('click', () => this.openBossBattle());
+      retry.addEventListener('click', () =>
+        isCh2 ? this.openChapter2BossBattle() : this.openBossBattle(),
+      );
       out.appendChild(retry);
       body.appendChild(out);
       this.panel.appendChild(body);
@@ -1861,17 +2305,30 @@ export class StoryModalUI {
         m.hp = Math.max(0, m.hp - power);
         m.turnsLeft -= 1;
         m.riddle = null;
-        this.callbacks.onBossHitVisual();
+        if (isCh2) this.callbacks.onChapter2BossHitVisual();
+        else this.callbacks.onBossHitVisual();
         this.callbacks.onSoundSuccess();
+
         if (m.hp <= 0) {
-          this.phase = 'chapter1_complete';
-          this.pacing.collarLevel = Math.max(2, this.pacing.collarLevel + 1);
-          this.pacing.addSparks(5);
-          this.saveStory();
-          this.callbacks.onCollarEnchanted(this.pacing.collarLevel);
-          this.callbacks.onBossDefeated();
-          this.callbacks.onStoryUpdated();
-          this.mode = { kind: 'chapter1_victory' };
+          if (isCh2) {
+            this.phase = 'chapter2_complete';
+            this.pacing.collarLevel = Math.max(3, this.pacing.collarLevel + 1);
+            this.pacing.addSparks(8);
+            this.saveStory();
+            this.callbacks.onCollarEnchanted(this.pacing.collarLevel);
+            this.callbacks.onChapter2BossDefeated();
+            this.callbacks.onStoryUpdated();
+            this.mode = { kind: 'chapter2_victory' };
+          } else {
+            this.phase = 'chapter1_complete';
+            this.pacing.collarLevel = Math.max(2, this.pacing.collarLevel + 1);
+            this.pacing.addSparks(5);
+            this.saveStory();
+            this.callbacks.onCollarEnchanted(this.pacing.collarLevel);
+            this.callbacks.onBossDefeated();
+            this.callbacks.onStoryUpdated();
+            this.mode = { kind: 'chapter1_victory' };
+          }
           this.render();
           return;
         }
@@ -1903,11 +2360,17 @@ export class StoryModalUI {
     this.panel.appendChild(body);
   }
 
-  private renderVictory(): void {
+  private renderVictory(chapter: 1 | 2): void {
     const lang = getLang();
     this.panel.appendChild(
       this.buildHeader(
-        lang === 'de' ? '👑 Kapitel 1 Geschafft!' : '👑 Chapter 1 Complete!',
+        chapter === 1
+          ? lang === 'de'
+            ? '👑 Kapitel 1 Geschafft!'
+            : '👑 Chapter 1 Complete!'
+          : lang === 'de'
+            ? '🧚✨ Kapitel 2 Geschafft — Lumia ist frei!'
+            : '🧚✨ Chapter 2 Complete — Lumia is Free!',
         true,
       ),
     );
@@ -1916,29 +2379,60 @@ export class StoryModalUI {
 
     const box = document.createElement('div');
     box.className = 'story-dialogue-box';
-    box.innerHTML = `
-      <div class="story-speaker-icon">🧚✨🐱</div>
-      <div class="story-speaker-name">${lang === 'de' ? 'Lumia (Waldfee)' : 'Lumia (Woodland Fairy)'}</div>
-      <p class="story-dialogue-text">${
-        lang === 'de'
-          ? 'Juhu! Alle 3 Mond-Scherben leuchten wieder und der Dornenschatten ist besiegt! Dein Zauber-Halsband glänzt jetzt auf Level 2 — und ich habe meine Feen-Mathemagie-Prüfung mit Bravour bestanden!'
-          : 'Hooray! All 3 Moon-Shards shine again and Bramble Shade is defeated! Your Magic Collar now glows at Level 2 — and I aced my Fairy Mathmagic Test with flying colors!'
-      }</p>
-      <div class="dummy-hit-power">✦ +5 ${pick(UI_STRINGS.sparksLabel, lang)}</div>
-    `;
+    if (chapter === 1) {
+      box.innerHTML = `
+        <div class="story-speaker-icon">🧚✨🐱</div>
+        <div class="story-speaker-name">${lang === 'de' ? 'Lumia (Waldfee)' : 'Lumia (Woodland Fairy)'}</div>
+        <p class="story-dialogue-text">${
+          lang === 'de'
+            ? 'Juhu! Alle 3 Mond-Scherben leuchten wieder und der Dornenschatten ist besiegt! Dein Zauber-Halsband glänzt auf Level 2 — doch warte… am Horizont zieht schon ein neuer dunkler Schatten auf!'
+            : 'Hooray! All 3 Moon-Shards shine again and Bramble Shade is defeated! Your Magic Collar glows at Level 2 — wait… a new dark shadow is creeping across Midnight Citty!'
+        }</p>
+        <div class="dummy-hit-power">✦ +5 ${pick(UI_STRINGS.sparksLabel, lang)}</div>
+      `;
+    } else {
+      box.innerHTML = `
+        <div class="story-speaker-icon">🧚💖🐱👑</div>
+        <div class="story-speaker-name">${lang === 'de' ? 'Lumia (Waldfee)' : 'Lumia (Woodland Fairy)'}</div>
+        <p class="story-dialogue-text">${
+          lang === 'de'
+            ? 'DANKE, DU HELDEN-KÄTZCHEN!! Du hast alle 3 Runen-Codes geknackt, Schattenmagier Umbra besiegt und mich aus dem Käfig befreit! Dein Zauber-Halsband strahlt jetzt auf Level 3! (Kapitel 3 kommt bald!)'
+            : 'THANK YOU, HERO KITTEN!! You cracked all 3 Arcane Codes, defeated Lord Umbra, and rescued me from the Shadow Cage! Your Magic Collar now shines at Level 3! (Chapter 3 coming soon!)'
+        }</p>
+        <div class="dummy-hit-power">✦ +8 ${pick(UI_STRINGS.sparksLabel, lang)}</div>
+      `;
+    }
     body.appendChild(box);
 
     const actions = document.createElement('div');
     actions.className = 'lesson-actions';
+
+    if (chapter === 1) {
+      const ch2Btn = document.createElement('button');
+      ch2Btn.type = 'button';
+      ch2Btn.className = 'primary-btn';
+      ch2Btn.textContent = pick(UI_STRINGS.chapter2StartBtn, lang);
+      ch2Btn.addEventListener('click', () => this.startChapter2());
+      actions.appendChild(ch2Btn);
+    }
+
+    const boutiqueBtn = document.createElement('button');
+    boutiqueBtn.type = 'button';
+    boutiqueBtn.className = chapter === 2 ? 'primary-btn' : 'icon-btn';
+    boutiqueBtn.textContent =
+      lang === 'de' ? '🦊 Zu Pips Mode-Boutique!' : "🦊 Visit Pip's Boutique!";
+    boutiqueBtn.addEventListener('click', () => this.openBoutique('hat'));
+    actions.appendChild(boutiqueBtn);
+
     const keepBtn = document.createElement('button');
     keepBtn.type = 'button';
-    keepBtn.className = 'primary-btn';
+    keepBtn.className = 'icon-btn';
     keepBtn.textContent =
-      lang === 'de' ? 'Weiter erkunden & Hüte sammeln!' : 'Keep exploring & collecting hats!';
+      lang === 'de' ? 'Weiter erkunden' : 'Keep Exploring';
     keepBtn.addEventListener('click', () => this.close());
     actions.appendChild(keepBtn);
-    body.appendChild(actions);
 
+    body.appendChild(actions);
     this.panel.appendChild(body);
   }
 }

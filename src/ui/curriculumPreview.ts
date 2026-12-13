@@ -25,6 +25,7 @@ const BRANCH_ICON: Record<MathBranch, string> = {
 };
 
 export interface TownMapSnapshot {
+  chapter?: 1 | 2;
   kittyX: number;
   kittyZ: number;
   owl: { x: number; z: number };
@@ -32,7 +33,9 @@ export interface TownMapSnapshot {
   fountain: { x: number; z: number };
   shops: { name: string; x: number; z: number }[];
   shards: { id: string; name: string; x: number; z: number; collected: boolean; color: string }[];
+  codeLocks?: { id: string; name: string; x: number; z: number; unlocked: boolean; color: string }[];
   boss: { x: number; z: number; defeated: boolean };
+  boss2?: { x: number; z: number; defeated: boolean };
 }
 
 interface MonsterPreset {
@@ -690,21 +693,43 @@ export class CurriculumPreviewUI {
       )
       .join('');
 
-    const shardsSvg = snap.shards
-      .map((sh) => {
-        const fill = sh.collected ? '#34d399' : sh.color;
-        const mark = sh.collected ? '✓' : '◆';
-        return `
-        <g transform="translate(${sh.x.toFixed(1)}, ${sh.z.toFixed(1)})">
-          <circle r="3.6" fill="${fill}" fill-opacity="0.28" stroke="${fill}" stroke-width="0.9" />
-          <text x="0" y="1.3" text-anchor="middle" font-size="3.8" font-weight="800" fill="#fff">${mark}</text>
-          <text x="0" y="6.2" text-anchor="middle" font-size="2.7" font-weight="700" fill="${fill}">${sh.name}</text>
-        </g>`;
-      })
-      .join('');
+    const isCh2 = snap.chapter === 2;
+    const objectivesSvg = isCh2 && snap.codeLocks
+      ? snap.codeLocks
+          .map((cl) => {
+            const fill = cl.unlocked ? '#34d399' : cl.color;
+            const mark = cl.unlocked ? '✓' : '⚷';
+            return `
+            <g transform="translate(${cl.x.toFixed(1)}, ${cl.z.toFixed(1)})">
+              <circle r="3.6" fill="${fill}" fill-opacity="0.28" stroke="${fill}" stroke-width="0.9" />
+              <text x="0" y="1.3" text-anchor="middle" font-size="3.8" font-weight="800" fill="#fff">${mark}</text>
+              <text x="0" y="6.2" text-anchor="middle" font-size="2.6" font-weight="700" fill="${fill}">${cl.name}</text>
+            </g>`;
+          })
+          .join('')
+      : snap.shards
+          .map((sh) => {
+            const fill = sh.collected ? '#34d399' : sh.color;
+            const mark = sh.collected ? '✓' : '◆';
+            return `
+            <g transform="translate(${sh.x.toFixed(1)}, ${sh.z.toFixed(1)})">
+              <circle r="3.6" fill="${fill}" fill-opacity="0.28" stroke="${fill}" stroke-width="0.9" />
+              <text x="0" y="1.3" text-anchor="middle" font-size="3.8" font-weight="800" fill="#fff">${mark}</text>
+              <text x="0" y="6.2" text-anchor="middle" font-size="2.7" font-weight="700" fill="${fill}">${sh.name}</text>
+            </g>`;
+          })
+          .join('');
 
-    const bossColor = snap.boss.defeated ? '#34d399' : '#f87171';
-    const bossMark = snap.boss.defeated ? '✓' : '★';
+    const activeBoss = isCh2 && snap.boss2 ? snap.boss2 : snap.boss;
+    const bossColor = activeBoss.defeated ? '#34d399' : isCh2 ? '#ff5fa2' : '#f87171';
+    const bossMark = activeBoss.defeated ? '✓' : '★';
+    const bossLabel = isCh2
+      ? lang === 'de'
+        ? 'Käfig & Umbra'
+        : 'Cage & Umbra'
+      : lang === 'de'
+        ? 'Endboss'
+        : 'Endboss';
 
     wrap.innerHTML = `
       <svg class="town-map-svg" viewBox="-52 -52 104 104" role="img" aria-label="Midnight Citty Town Map">
@@ -754,14 +779,14 @@ export class CurriculumPreviewUI {
           <text x="0" y="5.4" text-anchor="middle" font-size="2.5" font-weight="700" fill="#a7f3d0">Toby</text>
         </g>
 
-        <!-- 3 Moon-Lantern Shards -->
-        ${shardsSvg}
+        <!-- Chapter Objectives (Moon-Shards or Arcane Code-Locks) -->
+        ${objectivesSvg}
 
-        <!-- Endboss Bramble Shade -->
-        <g transform="translate(${snap.boss.x.toFixed(1)}, ${snap.boss.z.toFixed(1)})">
+        <!-- Active Chapter Endboss -->
+        <g transform="translate(${activeBoss.x.toFixed(1)}, ${activeBoss.z.toFixed(1)})">
           <circle r="4.0" fill="${bossColor}" fill-opacity="0.32" stroke="${bossColor}" stroke-width="0.9" />
           <text x="0" y="1.4" text-anchor="middle" font-size="3.6" fill="#fff">${bossMark}</text>
-          <text x="0" y="6.8" text-anchor="middle" font-size="2.7" font-weight="700" fill="${bossColor}">${lang === 'de' ? 'Endboss' : 'Endboss'}</text>
+          <text x="0" y="6.8" text-anchor="middle" font-size="2.6" font-weight="700" fill="${bossColor}">${bossLabel}</text>
         </g>
 
         <!-- Kitty Live Position -->
@@ -773,9 +798,9 @@ export class CurriculumPreviewUI {
       <div class="map-legend">
         <span><i style="background:#ff9f43"></i> ${lang === 'de' ? 'Kätzchen (Du)' : 'Kitty (You)'}</span>
         <span><i style="background:#ffb347"></i> ${lang === 'de' ? 'Läden & Ollie' : 'Shops & Ollie'}</span>
-        <span><i style="background:#ff70a6"></i> ${lang === 'de' ? 'Pips Hutladen' : "Pip's Hats"}</span>
-        <span><i style="background:#62ffd0"></i> ${lang === 'de' ? 'Mond-Scherben' : 'Moon-Shards'}</span>
-        <span><i style="background:#f87171"></i> ${lang === 'de' ? 'Endboss' : 'Endboss'}</span>
+        <span><i style="background:#ff70a6"></i> ${lang === 'de' ? 'Pips Boutique' : "Pip's Boutique"}</span>
+        <span><i style="background:#62ffd0"></i> ${isCh2 ? (lang === 'de' ? 'Runen-Codes' : 'Code-Locks') : lang === 'de' ? 'Mond-Scherben' : 'Moon-Shards'}</span>
+        <span><i style="background:${isCh2 ? '#ff5fa2' : '#f87171'}"></i> ${bossLabel}</span>
       </div>
     `;
     this.bodyEl.appendChild(wrap);

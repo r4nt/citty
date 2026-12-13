@@ -1,5 +1,6 @@
 import type { BiText } from '../i18n/strings';
 import type { IntensityLevel, MathBranch, SkullRating, SpellDef } from './types';
+import type { CosmeticSlot } from './wardrobe';
 
 export interface TrialEvent {
   spellId: string;
@@ -36,6 +37,10 @@ export interface SavedPacingState {
   collarLevel: number;
   unlockedHats: string[];
   equippedHat: string | null;
+  unlockedCosmetics?: string[];
+  equippedOutfit?: string | null;
+  equippedShoes?: string | null;
+  equippedFace?: string | null;
 }
 
 const STORAGE_KEY = 'citty_pacing_v2';
@@ -50,7 +55,11 @@ export class AdaptivePacingEngine {
   readonly spellIntensities = new Map<string, IntensityLevel>();
   readonly branchVelocity = new Map<MathBranch, number>();
   readonly unlockedHats = new Set<string>();
+  readonly unlockedCosmetics = new Set<string>(['classic']);
   equippedHat: string | null = null;
+  equippedOutfit: string | null = null;
+  equippedShoes: string | null = null;
+  equippedFace: string | null = 'classic';
   starlightSparks = 0;
   collarLevel = 1;
   lastReason: BiText = {
@@ -76,6 +85,10 @@ export class AdaptivePacingEngine {
         collarLevel: this.collarLevel,
         unlockedHats: [...this.unlockedHats],
         equippedHat: this.equippedHat,
+        unlockedCosmetics: [...this.unlockedCosmetics],
+        equippedOutfit: this.equippedOutfit,
+        equippedShoes: this.equippedShoes,
+        equippedFace: this.equippedFace,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch {
@@ -116,10 +129,26 @@ export class AdaptivePacingEngine {
       if (typeof data.collarLevel === 'number') this.collarLevel = data.collarLevel;
       if (Array.isArray(data.unlockedHats)) {
         this.unlockedHats.clear();
-        for (const h of data.unlockedHats) this.unlockedHats.add(h);
+        for (const h of data.unlockedHats) {
+          this.unlockedHats.add(h);
+          this.unlockedCosmetics.add(h);
+        }
       }
+      if (Array.isArray(data.unlockedCosmetics)) {
+        for (const c of data.unlockedCosmetics) this.unlockedCosmetics.add(c);
+      }
+      this.unlockedCosmetics.add('classic');
       if (typeof data.equippedHat === 'string' || data.equippedHat === null) {
         this.equippedHat = data.equippedHat ?? null;
+      }
+      if (typeof data.equippedOutfit === 'string' || data.equippedOutfit === null) {
+        this.equippedOutfit = data.equippedOutfit ?? null;
+      }
+      if (typeof data.equippedShoes === 'string' || data.equippedShoes === null) {
+        this.equippedShoes = data.equippedShoes ?? null;
+      }
+      if (typeof data.equippedFace === 'string' || data.equippedFace === null) {
+        this.equippedFace = data.equippedFace ?? 'classic';
       }
     } catch {
       // Ignore corrupt storage
@@ -135,7 +164,12 @@ export class AdaptivePacingEngine {
     this.spellIntensities.clear();
     this.branchVelocity.clear();
     this.unlockedHats.clear();
+    this.unlockedCosmetics.clear();
+    this.unlockedCosmetics.add('classic');
     this.equippedHat = null;
+    this.equippedOutfit = null;
+    this.equippedShoes = null;
+    this.equippedFace = 'classic';
     this.starlightSparks = 0;
     this.collarLevel = 1;
     this.lastReason = {
@@ -160,21 +194,54 @@ export class AdaptivePacingEngine {
   }
 
   unlockHat(hatId: string, cost: number): boolean {
-    if (this.unlockedHats.has(hatId)) {
-      this.equippedHat = hatId;
-      this.save();
+    return this.unlockCosmetic('hat', hatId, cost);
+  }
+
+  equipHat(hatId: string | null): void {
+    this.equipCosmetic('hat', hatId);
+  }
+
+  getEquipped(slot: CosmeticSlot): string | null {
+    if (slot === 'hat') return this.equippedHat;
+    if (slot === 'outfit') return this.equippedOutfit;
+    if (slot === 'shoes') return this.equippedShoes;
+    return this.equippedFace;
+  }
+
+  getAppearance(): {
+    hat: string | null;
+    outfit: string | null;
+    shoes: string | null;
+    face: string | null;
+  } {
+    return {
+      hat: this.equippedHat,
+      outfit: this.equippedOutfit,
+      shoes: this.equippedShoes,
+      face: this.equippedFace,
+    };
+  }
+
+  unlockCosmetic(slot: CosmeticSlot, itemId: string, cost: number): boolean {
+    if (cost <= 0 || this.unlockedCosmetics.has(itemId)) {
+      this.unlockedCosmetics.add(itemId);
+      if (slot === 'hat') this.unlockedHats.add(itemId);
+      this.equipCosmetic(slot, itemId);
       return true;
     }
     if (this.starlightSparks < cost) return false;
     this.starlightSparks -= cost;
-    this.unlockedHats.add(hatId);
-    this.equippedHat = hatId;
-    this.save();
+    this.unlockedCosmetics.add(itemId);
+    if (slot === 'hat') this.unlockedHats.add(itemId);
+    this.equipCosmetic(slot, itemId);
     return true;
   }
 
-  equipHat(hatId: string | null): void {
-    this.equippedHat = hatId;
+  equipCosmetic(slot: CosmeticSlot, itemId: string | null): void {
+    if (slot === 'hat') this.equippedHat = itemId;
+    else if (slot === 'outfit') this.equippedOutfit = itemId;
+    else if (slot === 'shoes') this.equippedShoes = itemId;
+    else this.equippedFace = itemId ?? 'classic';
     this.save();
   }
 

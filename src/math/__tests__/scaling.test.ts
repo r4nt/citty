@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CURRICULUM_SPELLS } from '../curriculum';
 import {
+  computeChapter2BossConfig,
   computeEndbossConfig,
   computeMiniBossConfig,
   getBestLearnedBasePower,
@@ -43,13 +44,22 @@ describe('Monster, Mini-Boss & Endboss Scaling Invariants', () => {
       ).toBeGreaterThanOrEqual(mini.maxHp);
       expect(standardPower).toBeLessThan(mini.maxHp);
 
-      // 2. Chapter Endboss: must be defeated within maxTurns standard casts (or charged) and not in 1-2 hits
+      // 2. Chapter 1 Endboss: must be defeated within maxTurns standard casts and not in 1-2 hits
       const boss = computeEndbossConfig(best);
       expect(
         standardPower * boss.maxTurns,
         `Endboss unwinnable for ${spell.id} (basePower=${spell.basePower}, hp=${boss.maxHp}, turns=${boss.maxTurns})`,
       ).toBeGreaterThanOrEqual(boss.maxHp);
       expect(chargedPower).toBeLessThan(boss.maxHp);
+
+      // 3. Chapter 2 Endboss (Lord Umbra): slightly tougher than Ch. 1, always winnable in 5 turns!
+      const boss2 = computeChapter2BossConfig(best);
+      expect(
+        standardPower * boss2.maxTurns,
+        `Chapter 2 Boss unwinnable for ${spell.id} (basePower=${spell.basePower}, hp=${boss2.maxHp}, turns=${boss2.maxTurns})`,
+      ).toBeGreaterThanOrEqual(boss2.maxHp);
+      expect(boss2.maxHp).toBeGreaterThanOrEqual(mini.maxHp);
+      expect(chargedPower).toBeLessThan(boss2.maxHp);
     }
   });
 });

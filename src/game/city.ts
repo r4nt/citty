@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { AssetLibrary, ModelKey } from './assets';
 import {
+  ArcaneCodeLock,
+  Chapter2CageBoss,
   ChapterEndboss,
+  CodeLockSpec,
   FairyCompanion,
   LanternOwl,
   MiniBossSpec,
@@ -64,6 +67,8 @@ export interface BuiltCity {
   monsters: SpookyMonster[];
   miniBosses: ShardMiniBoss[];
   boss: ChapterEndboss;
+  codeLocks: ArcaneCodeLock[];
+  chapter2Boss: Chapter2CageBoss;
   prologueSpawn: THREE.Vector3;
   spawnPoint: THREE.Vector3;
   worldHalfSize: number;
@@ -782,14 +787,14 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
       id: 'npc-pip',
       kind: 'fox',
       name: { de: 'Pip der Rotfuchs', en: 'Pip the Red Fox' },
-      badgeText: 'Pip · Hats',
+      badgeText: 'Pip · Style',
       badgeColor: '#ff70a6',
       x: 12,
       z: -32,
       action: 'hat-shop',
       dialogue: {
-        de: 'Psst, kleines Kätzchen! Mit Sternenfunken aus Überkraft-Zaubern kannst du bei mir magische Hüte eintauschen!',
-        en: 'Psst, little kitten! Trade your Starlight Sparks from Overkill spells for magical 3D cat hats!',
+        de: 'Psst, kleines Kätzchen! Tausche Sternenfunken in meiner Boutique gegen Hüte, Kleidung, Schuhe & Gesichts-Looks!',
+        en: 'Psst, little kitten! Trade Starlight Sparks in my boutique for hats, outfits, shoes & face looks!',
       },
     },
     {
@@ -956,6 +961,42 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
   group.add(boss.root);
   addBox(bossX, bossZ, 1.15, 1.15);
 
+  // Chapter 2: 3 Arcane Code-Lock Pylons + Shadow Cage holding Lumia & Lord Umbra!
+  const codeLockSpecs: CodeLockSpec[] = [
+    {
+      id: 'north',
+      name: { de: 'Nord-Runenschloss', en: 'North Rune Lock' },
+      district: { de: 'Norddorf', en: 'North Hamlet' },
+      x: -12,
+      z: -32,
+      color: 0xffb347,
+    },
+    {
+      id: 'docks',
+      name: { de: 'Hafen-Runenschloss', en: 'Docks Rune Lock' },
+      district: { de: 'Flüster-Docks', en: 'Whispering Docks' },
+      x: 36,
+      z: 4,
+      color: 0x62ffd0,
+    },
+    {
+      id: 'west',
+      name: { de: 'Altstadt-Runenschloss', en: 'West Alley Rune Lock' },
+      district: { de: 'Westliche Altstadt', en: 'West Old Town' },
+      x: -36,
+      z: -8,
+      color: 0xc578ff,
+    },
+  ];
+  const codeLocks = codeLockSpecs.map((spec) => {
+    const lock = new ArcaneCodeLock(spec, GROUND_Y);
+    group.add(lock.root);
+    return lock;
+  });
+
+  const chapter2Boss = new Chapter2CageBoss(new THREE.Vector3(bossX, GROUND_Y, bossZ));
+  group.add(chapter2Boss.root);
+
   const getDistrictName = (x: number, z: number): string => {
     for (const b of buildings) {
       if (
@@ -1001,6 +1042,8 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
     monsters,
     miniBosses,
     boss,
+    codeLocks,
+    chapter2Boss,
     prologueSpawn,
     spawnPoint,
     worldHalfSize: (Math.max(rows, cols) * TILE_SIZE) / 2 - 0.5,

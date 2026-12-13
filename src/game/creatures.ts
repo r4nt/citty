@@ -45,6 +45,7 @@ export class FairyCompanion {
   private readonly leftWing: THREE.Mesh;
   private readonly rightWing: THREE.Mesh;
   private following = false;
+  private capturedPos: THREE.Vector3 | null = null;
   private cheerTimer = 0;
   private readonly targetPos = new THREE.Vector3();
 
@@ -123,7 +124,20 @@ export class FairyCompanion {
   }
 
   isFollowing(): boolean {
-    return this.following;
+    return this.following && !this.capturedPos;
+  }
+
+  setCaptured(cagePos: THREE.Vector3 | null): void {
+    this.capturedPos = cagePos ? cagePos.clone() : null;
+    if (this.capturedPos) {
+      this.root.position.copy(this.capturedPos);
+    } else if (this.following) {
+      this.triggerCheer();
+    }
+  }
+
+  isCaptured(): boolean {
+    return this.capturedPos !== null;
   }
 
   triggerCheer(): void {
@@ -131,8 +145,9 @@ export class FairyCompanion {
   }
 
   update(dt: number, time: number, kittyPos: THREE.Vector3, kittyYaw: number): void {
-    // Wing flutter
-    const flap = Math.sin(time * 24) * 0.62;
+    // Wing flutter (faster when trapped inside the Shadow Cage!)
+    const wingSpeed = this.capturedPos ? 38 : 24;
+    const flap = Math.sin(time * wingSpeed) * 0.62;
     this.rightWing.rotation.y = -0.35 + flap;
     this.leftWing.rotation.y = 0.35 - flap;
 
@@ -147,7 +162,14 @@ export class FairyCompanion {
     }
     this.body.position.y = extraY;
 
-    if (this.following) {
+    if (this.capturedPos) {
+      this.root.position.set(
+        this.capturedPos.x + Math.cos(time * 2.8) * 0.16,
+        this.capturedPos.y,
+        this.capturedPos.z + Math.sin(time * 2.8) * 0.16,
+      );
+      this.root.lookAt(kittyPos.x, this.root.position.y, kittyPos.z);
+    } else if (this.following) {
       // Orbit softly over kitty's right-rear shoulder
       const rightX = Math.cos(kittyYaw);
       const rightZ = -Math.sin(kittyYaw);
@@ -875,5 +897,251 @@ export class ShardMiniBoss {
 
     this.shardCrystal.position.y = 3.25 + Math.sin(time * 3.0) * 0.22;
     this.shardCrystal.rotation.y = time * 1.8;
+  }
+}
+
+export type CodeLockId = 'north' | 'docks' | 'west';
+
+export interface CodeLockSpec {
+  id: CodeLockId;
+  name: { de: string; en: string };
+  district: { de: string; en: string };
+  x: number;
+  z: number;
+  color: number;
+}
+
+/**
+ * Chapter 2 Arcane Code-Lock Pylon — kitty solves 3 math riddles to crack its code & break a chain!
+ */
+export class ArcaneCodeLock {
+  readonly root = new THREE.Group();
+  readonly spec: CodeLockSpec;
+  unlocked = false;
+
+  private readonly lockCore: THREE.Mesh;
+  private readonly ring: THREE.Mesh;
+  private readonly beacon: THREE.Mesh;
+  private readonly coreMat: THREE.MeshBasicMaterial;
+  private readonly badge: THREE.Sprite;
+
+  constructor(spec: CodeLockSpec, groundY: number) {
+    this.spec = spec;
+    this.root.position.set(spec.x, groundY, spec.z);
+    this.root.visible = false; // Hidden during Chapter 1
+
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x2a3148, roughness: 0.85 });
+    const base = makeBox(1.2, 0.35, 1.2, stoneMat);
+    base.position.y = 0.18;
+    this.root.add(base);
+
+    const pillar = makeBox(0.7, 1.5, 0.7, stoneMat);
+    pillar.position.y = 1.05;
+    this.root.add(pillar);
+
+    // Floating glowing padlock crystal + orbiting rune ring
+    this.coreMat = new THREE.MeshBasicMaterial({ color: spec.color });
+    this.lockCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), this.coreMat);
+    this.lockCore.position.y = 2.45;
+    this.root.add(this.lockCore);
+
+    this.ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.72, 0.06, 8, 18),
+      new THREE.MeshBasicMaterial({ color: spec.color }),
+    );
+    this.ring.position.y = 2.45;
+    this.root.add(this.ring);
+
+    this.beacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.1, 0.36, 16, 8, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: spec.color,
+        transparent: true,
+        opacity: 0.12,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    this.beacon.position.y = 8;
+    this.root.add(this.beacon);
+
+    this.badge = makeFloatingBadge('CODE LOCK', `#${spec.color.toString(16).padStart(6, '0')}`);
+    this.badge.position.set(0, 3.65, 0);
+    this.root.add(this.badge);
+  }
+
+  setActive(active: boolean): void {
+    this.root.visible = active;
+  }
+
+  setUnlocked(unlocked: boolean): void {
+    this.unlocked = unlocked;
+    this.coreMat.color.setHex(unlocked ? 0x34d399 : this.spec.color);
+    (this.ring.material as THREE.MeshBasicMaterial).color.setHex(unlocked ? 0x34d399 : this.spec.color);
+    this.beacon.visible = !unlocked;
+    this.badge.visible = !unlocked;
+  }
+
+  update(_dt: number, time: number): void {
+    if (!this.root.visible) return;
+    this.lockCore.position.y = 2.45 + Math.sin(time * 2.8) * 0.16;
+    this.lockCore.rotation.y = time * (this.unlocked ? 0.6 : 2.1);
+    this.ring.rotation.x = time * 1.4;
+    this.ring.rotation.y = time * 1.1;
+  }
+}
+
+/**
+ * Chapter 2 Shadow Cage (holding Lumia!) + Endboss Lord Umbra (Schattenmagier Umbra)!
+ */
+export class Chapter2CageBoss {
+  readonly root = new THREE.Group();
+  readonly cageCenterOffset = new THREE.Vector3(0, 1.35, 0);
+  defeated = false;
+
+  private readonly cageGroup = new THREE.Group();
+  private readonly bossBody = new THREE.Group();
+  private readonly chainRings: THREE.Mesh[] = [];
+  private readonly beacon: THREE.Mesh;
+  private hitShake = 0;
+
+  constructor(pos: THREE.Vector3) {
+    this.root.position.copy(pos);
+    this.root.visible = false; // Hidden until Chapter 2 begins!
+    this.root.add(this.cageGroup);
+    this.root.add(this.bossBody);
+
+    // 1. Glowing Shadow Cage holding Lumia in the center
+    const barMat = new THREE.MeshStandardMaterial({
+      color: 0x1f1936,
+      emissive: 0x4c1d95,
+      emissiveIntensity: 0.45,
+      roughness: 0.4,
+      metalness: 0.5,
+    });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 0.22, 8), barMat);
+    base.position.y = 0.11;
+    this.cageGroup.add(base);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.22, 0.72, 8), barMat);
+    roof.position.y = 2.85;
+    this.cageGroup.add(roof);
+
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.4, 6), barMat);
+      bar.position.set(Math.cos(a) * 1.0, 1.35, Math.sin(a) * 1.0);
+      this.cageGroup.add(bar);
+    }
+
+    // 3 glowing chain rings around the cage (1 breaks per solved Code-Lock!)
+    const ringColors = [0xffb347, 0x62ffd0, 0xc578ff];
+    for (let i = 0; i < 3; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(1.28, 0.06, 8, 20),
+        new THREE.MeshBasicMaterial({ color: ringColors[i] }),
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.8 + i * 0.65;
+      this.cageGroup.add(ring);
+      this.chainRings.push(ring);
+    }
+
+    // 2. Lord Umbra (Shadow Warlock) hovering beside the cage!
+    this.bossBody.position.set(2.3, 0, 0.6);
+    const robeMat = new THREE.MeshStandardMaterial({
+      color: 0x160f29,
+      emissive: 0x3b0764,
+      emissiveIntensity: 0.5,
+      roughness: 0.7,
+    });
+    const trimMat = new THREE.MeshBasicMaterial({ color: 0xff5fa2 });
+    const cloak = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.2, 7), robeMat);
+    cloak.position.y = 1.2;
+    this.bossBody.add(cloak);
+    const head = makeBox(0.85, 0.85, 0.85, robeMat);
+    head.position.y = 2.55;
+    this.bossBody.add(head);
+    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.0, 0.1, 8), robeMat);
+    hatBrim.position.y = 3.0;
+    this.bossBody.add(hatBrim);
+    const hatTip = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.2, 7), robeMat);
+    hatTip.position.set(0, 3.6, -0.1);
+    hatTip.rotation.x = -0.2;
+    this.bossBody.add(hatTip);
+    for (const s of [-1, 1]) {
+      const eye = makeBox(0.18, 0.12, 0.06, trimMat);
+      eye.position.set(s * 0.2, 2.6, 0.44);
+      this.bossBody.add(eye);
+    }
+    const staff = makeBox(0.1, 2.8, 0.1, new THREE.MeshStandardMaterial({ color: 0x4c1d95 }));
+    staff.position.set(0.85, 1.5, 0.2);
+    this.bossBody.add(staff);
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), trimMat);
+    orb.position.set(0.85, 2.95, 0.2);
+    this.bossBody.add(orb);
+
+    this.beacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.75, 24, 8, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xff5fa2,
+        transparent: true,
+        opacity: 0.13,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    this.beacon.position.y = 12;
+    this.root.add(this.beacon);
+
+    const badge = makeFloatingBadge('LORD UMBRA', '#ff5fa2');
+    badge.position.set(1.1, 4.7, 0);
+    this.root.add(badge);
+  }
+
+  getLumiaCageWorldPos(): THREE.Vector3 {
+    return this.root.position.clone().add(this.cageCenterOffset);
+  }
+
+  setActive(active: boolean): void {
+    this.root.visible = active && !this.defeated;
+  }
+
+  setBrokenLockCount(brokenCount: number): void {
+    this.chainRings.forEach((ring, idx) => {
+      ring.visible = idx >= brokenCount;
+    });
+  }
+
+  triggerHit(): void {
+    this.hitShake = 1.0;
+  }
+
+  markDefeated(): void {
+    this.defeated = true;
+    this.root.visible = false;
+  }
+
+  revive(): void {
+    this.defeated = false;
+  }
+
+  update(dt: number, time: number, kittyPos: THREE.Vector3): void {
+    if (!this.root.visible || this.defeated) return;
+    const dx = kittyPos.x - (this.root.position.x + this.bossBody.position.x);
+    const dz = kittyPos.z - (this.root.position.z + this.bossBody.position.z);
+    this.bossBody.rotation.y = Math.atan2(dx, dz);
+
+    let shakeX = 0;
+    if (this.hitShake > 0) {
+      this.hitShake = Math.max(0, this.hitShake - dt * 2.5);
+      shakeX = Math.sin(this.hitShake * Math.PI * 8) * 0.35 * this.hitShake;
+    }
+    this.bossBody.position.x = 2.3 + shakeX;
+    this.bossBody.position.y = Math.sin(time * 2.4) * 0.22 + 0.15;
+
+    this.chainRings.forEach((r, idx) => {
+      r.rotation.z = time * (idx % 2 === 0 ? 1.5 : -1.5);
+    });
+    this.beacon.rotation.y = time * 0.6;
   }
 }

@@ -6,12 +6,7 @@ export type ModelKey =
   | 'floor-flat'
   | 'wood-floor'
   | 'water'
-  | 'dock-side'
-  | 'dock-corner'
-  | 'wall'
   | 'wall-door'
-  | 'wall-window'
-  | 'wall-paint'
   | 'wall-paint-door'
   | 'wall-paint-window'
   | 'wall-fortified'
@@ -30,11 +25,9 @@ export type ModelKey =
   | 'wall-pane-painted-wood'
   | 'wall-pane-painted-wood-window'
   | 'roof'
-  | 'roof-edge'
   | 'roof-high-side'
   | 'roof-high-side-corner'
   | 'battlement'
-  | 'battlement-corner-outer'
   | 'tower-base'
   | 'tower'
   | 'tower-top'
@@ -43,12 +36,10 @@ export type ModelKey =
   | 'column'
   | 'column-damaged'
   | 'column-paint-damaged'
-  | 'column-wood'
   | 'overhang'
   | 'overhang-round'
   | 'overhang-round-railing'
   | 'structure'
-  | 'stairs-stone'
   | 'tree-large'
   | 'tree-shrub'
   | 'fence'
@@ -67,12 +58,7 @@ const MODEL_PATHS: Record<ModelKey, string> = {
   'floor-flat': `${RF}/floor-flat.glb`,
   'wood-floor': `${RF}/wood-floor.glb`,
   water: `${RF}/water.glb`,
-  'dock-side': `${RF}/dock-side.glb`,
-  'dock-corner': `${RF}/dock-corner.glb`,
-  wall: `${RF}/wall.glb`,
   'wall-door': `${RF}/wall-door.glb`,
-  'wall-window': `${RF}/wall-window.glb`,
-  'wall-paint': `${RF}/wall-paint.glb`,
   'wall-paint-door': `${RF}/wall-paint-door.glb`,
   'wall-paint-window': `${RF}/wall-paint-window.glb`,
   'wall-fortified': `${RF}/wall-fortified.glb`,
@@ -91,11 +77,9 @@ const MODEL_PATHS: Record<ModelKey, string> = {
   'wall-pane-painted-wood': `${RF}/wall-pane-painted-wood.glb`,
   'wall-pane-painted-wood-window': `${RF}/wall-pane-painted-wood-window.glb`,
   roof: `${RF}/roof.glb`,
-  'roof-edge': `${RF}/roof-edge.glb`,
   'roof-high-side': `${RF}/roof-high-side.glb`,
   'roof-high-side-corner': `${RF}/roof-high-side-corner.glb`,
   battlement: `${RF}/battlement.glb`,
-  'battlement-corner-outer': `${RF}/battlement-corner-outer.glb`,
   'tower-base': `${RF}/tower-base.glb`,
   tower: `${RF}/tower.glb`,
   'tower-top': `${RF}/tower-top.glb`,
@@ -104,12 +88,10 @@ const MODEL_PATHS: Record<ModelKey, string> = {
   column: `${RF}/column.glb`,
   'column-damaged': `${RF}/column-damaged.glb`,
   'column-paint-damaged': `${RF}/column-paint-damaged.glb`,
-  'column-wood': `${RF}/column-wood.glb`,
   overhang: `${RF}/overhang.glb`,
   'overhang-round': `${RF}/overhang-round.glb`,
   'overhang-round-railing': `${RF}/overhang-round-railing.glb`,
   structure: `${RF}/structure.glb`,
-  'stairs-stone': `${RF}/stairs-stone.glb`,
   'tree-large': `${RF}/tree-large.glb`,
   'tree-shrub': `${RF}/tree-shrub.glb`,
   fence: `${RF}/fence.glb`,
@@ -122,6 +104,25 @@ const MODEL_PATHS: Record<ModelKey, string> = {
   cloud: 'assets/kenney/platformer/cloud.glb',
 };
 
+async function fetchWithTimeoutRetry(url: string, attempts = 3, timeoutMs = 8000): Promise<ArrayBuffer> {
+  let lastErr: unknown = null;
+  for (let i = 0; i < attempts; i++) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const fetchUrl = i === 0 ? url : `${url}?retry=${i}`;
+      const res = await fetch(fetchUrl, { signal: controller.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+      return await res.arrayBuffer();
+    } catch (err) {
+      lastErr = err;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+  throw lastErr;
+}
+
 export class AssetLibrary {
   private readonly templates = new Map<ModelKey, THREE.Group>();
 
@@ -133,72 +134,85 @@ export class AssetLibrary {
     const entries = Object.entries(MODEL_PATHS) as [ModelKey, string][];
     const total = entries.length;
     let loaded = 0;
+    let cursor = 0;
 
     const base = import.meta.env.BASE_URL;
+    const concurrency = 6;
 
-    await Promise.all(
-      entries.map(async ([key, relativePath]) => {
+    const worker = async (): Promise<void> => {
+      while (cursor < entries.length) {
+        const idx = cursor++;
+        const [key, relativePath] = entries[idx];
         const url = `${base}${relativePath}`;
-        const gltf = await loader.loadAsync(url);
-        const isRetro = relativePath.startsWith(RF);
-        const isThinWall = key.startsWith('wall-pane') || key === 'wall-flat-gate';
-        const thickenedPosAttrs = new WeakSet<THREE.BufferAttribute | THREE.InterleavedBufferAttribute>();
+        try {
+          const buffer = await fetchWithTimeoutRetry(url, 3, 8000);
+          const gltf = await loader.parseAsync(buffer, '');
+          const isRetro = relativePath.startsWith(RF);
+          const isThinWall = key.startsWith('wall-pane') || key === 'wall-flat-gate';
+          const thickenedPosAttrs = new WeakSet<
+            THREE.BufferAttribute | THREE.InterleavedBufferAttribute
+          >();
 
-        gltf.scene.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
+          gltf.scene.traverse((obj) => {
+            if (obj instanceof THREE.Mesh) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
 
-            // Separate only the back face (nz < -0.5) once per shared buffer so front window frames stay intact
-            if (isThinWall && obj.geometry instanceof THREE.BufferGeometry) {
-              const posAttr = obj.geometry.getAttribute('position');
-              const normAttr = obj.geometry.getAttribute('normal');
-              if (posAttr && normAttr && !thickenedPosAttrs.has(posAttr)) {
-                thickenedPosAttrs.add(posAttr);
-                for (let i = 0; i < posAttr.count; i++) {
-                  if (normAttr.getZ(i) < -0.5) {
-                    posAttr.setZ(i, posAttr.getZ(i) - 0.025);
+              if (isThinWall && obj.geometry instanceof THREE.BufferGeometry) {
+                const posAttr = obj.geometry.getAttribute('position');
+                const normAttr = obj.geometry.getAttribute('normal');
+                if (posAttr && normAttr && !thickenedPosAttrs.has(posAttr)) {
+                  thickenedPosAttrs.add(posAttr);
+                  for (let i = 0; i < posAttr.count; i++) {
+                    if (normAttr.getZ(i) < -0.5) {
+                      posAttr.setZ(i, posAttr.getZ(i) - 0.025);
+                    }
+                  }
+                  posAttr.needsUpdate = true;
+                }
+                obj.geometry.computeBoundingBox();
+                obj.geometry.computeBoundingSphere();
+              }
+
+              const materials = Array.isArray(obj.material)
+                ? obj.material
+                : [obj.material];
+              for (const mat of materials) {
+                if (mat instanceof THREE.MeshStandardMaterial) {
+                  mat.roughness = isRetro ? 0.9 : Math.max(mat.roughness, 0.78);
+                  mat.metalness = isRetro ? 0.0 : Math.min(mat.metalness, 0.1);
+                  if (key === 'fence') {
+                    mat.side = THREE.DoubleSide;
+                    mat.alphaTest = 0.35;
+                  }
+                  if (key === 'cloud') {
+                    mat.color.setHex(0x283252);
+                    mat.roughness = 1.0;
+                  }
+                  if (mat.map) {
+                    mat.map.colorSpace = THREE.SRGBColorSpace;
+                    mat.map.anisotropy = Math.min(8, maxAnisotropy);
+                    if (isRetro) {
+                      mat.map.magFilter = THREE.NearestFilter;
+                      mat.map.minFilter = THREE.LinearMipmapLinearFilter;
+                      mat.map.needsUpdate = true;
+                    }
                   }
                 }
-                posAttr.needsUpdate = true;
-              }
-              obj.geometry.computeBoundingBox();
-              obj.geometry.computeBoundingSphere();
-            }
-
-            const materials = Array.isArray(obj.material)
-              ? obj.material
-              : [obj.material];
-            for (const mat of materials) {
-              if (mat instanceof THREE.MeshStandardMaterial) {
-                mat.roughness = isRetro ? 0.9 : Math.max(mat.roughness, 0.78);
-                mat.metalness = isRetro ? 0.0 : Math.min(mat.metalness, 0.1);
-                if (key === 'fence') {
-                  mat.side = THREE.DoubleSide;
-                  mat.alphaTest = 0.35;
-                }
-                if (key === 'cloud') {
-                  mat.color.setHex(0x283252);
-                  mat.roughness = 1.0;
-                }
-                if (mat.map) {
-                  mat.map.colorSpace = THREE.SRGBColorSpace;
-                  mat.map.anisotropy = Math.min(8, maxAnisotropy);
-                  if (isRetro) {
-                    mat.map.magFilter = THREE.NearestFilter;
-                    mat.map.minFilter = THREE.LinearMipmapLinearFilter;
-                    mat.map.needsUpdate = true;
-                  }
-                }
               }
             }
-          }
-        });
-        this.templates.set(key, gltf.scene);
+          });
+          this.templates.set(key, gltf.scene);
+        } catch (err) {
+          console.warn(`Asset fallback for ${key}:`, err);
+          this.templates.set(key, new THREE.Group());
+        }
         loaded += 1;
         onProgress?.(loaded, total);
-      }),
-    );
+      }
+    };
+
+    await Promise.all(Array.from({ length: concurrency }, () => worker()));
   }
 
   clone(key: ModelKey): THREE.Group {
