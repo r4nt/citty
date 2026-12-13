@@ -1697,3 +1697,126 @@ body,
   color: #8fffdc;
   font-weight: 600;
 }
+
+/* ====== Interactive SVG Directed Skill Graph ====== */
+.skill-graph-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.graph-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.graph-legend-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.graph-legend-inline span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.graph-legend-inline i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.graph-zoom-controls {
+  display: flex;
+  gap: 5px;
+}
+
+.graph-zoom-controls .mini-btn {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+}
+
+.skill-graph-viewport {
+  width: 100%;
+  max-height: 430px;
+  overflow: auto;
+  border-radius: 14px;
+  background: radial-gradient(circle at 30% 20%, rgba(28, 38, 68, 0.85), rgba(8, 12, 26, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 6px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.skill-graph-svg {
+  display: block;
+}
+
+.svg-graph-node:hover rect {
+  filter: brightness(1.18);
+}
+
+.graph-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(18, 26, 48, 0.86);
+  border: 1px solid rgba(98, 255, 208, 0.3);
+}
+
+.graph-inspector-hint {
+  font-size: 0.84rem;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.graph-inspector-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 260px;
+}
+
+.graph-inspector-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  font-size: 1rem;
+  color: #fff;
+}
+
+.graph-inspector-topic {
+  font-size: 0.82rem;
+  color: #cbd5e1;
+}
+
+.graph-inspector-edges {
+  font-size: 0.76rem;
+  color: #a5b4fc;
+  font-weight: 700;
+}
+
+.graph-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.graph-inspector-actions .mini-btn {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+}
