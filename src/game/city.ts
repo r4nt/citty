@@ -67,27 +67,27 @@ export interface BuiltCity {
  */
 const CITY_MAP: readonly string[] = [
   'ttstgttgttggRggttgttgsttt',
-  'tgsBRRRAg..RLRRBgARRBsgtt',
-  'tgARRRRRL..RRRRRLRRRRAtgt',
-  'tBRbRBARRPRPPPR..RABRbRBt',
-  'tgRRCPRRRLRPPPR..RPCRRgst',
-  'tARRRRBRRRRRRRRRRBRRRRAgt',
+  'tgsBRRRA...RLRRBgARRBsgtt',
+  'tgARRRRR...RRRRRLRRRRAtgt',
+  'tBRbRBARRPRPPPR...ABRbRBt',
+  'tgRRCPRRRLRPPPR...PCRRgst',
+  'tARRRRBRRRRRRRRRRRRRRRAgt',
   'tgRRRRRRRRRLRLRRRRRRRRRgt',
   'tBRbRBRTWWWWGWWWWTbRBRRBt',
-  'tgRCRRRW..APRPRCKWRRRCRgt',
-  'tA..RRLW..RPPPRRRWLRRR~~t',
-  'tB..RRRWRRPPPPPRbWRR~==~t',
-  'tgRSRRRWPPPPMPPPPWRb===~t',
+  'tgRCRRRW...PRPRCKWRRRCRgt',
+  'tA..RRLW...PPPRRRWLRRR~~t',
+  'tB..RRRWRRPPPPRRbWRR~==~t',
+  'tg..RRRWPPPPMPPPPWRb===~t',
   'RRRLRRRGPPPPPPPPPGRL===~t',
   'tgRSRRRWbRRRRRRRCWRb===~t',
   'tCRKRRRWAR~~=~~RBWRRR==~t',
-  'tARRRRLWRR~~=~~RRWL..R~~t',
-  'tgRBRRRWKbPRRRPRAWR..BRgt',
+  'tARRRRLWRR~~=~~RRW...R~~t',
+  'tgRBRRRWKbPRRRPRAW...BRgt',
   'tBRbRARTWWWWGWWWWTRARbRBt',
   'tgRRRRRRRRRLRLRRRRRRRRRgt',
   'tARRRfRRRRRRRR..RRfRRRAgt',
   'tgRBRfrrurRPRR..urfRBRgst',
-  'tBRRRfRLrrRURRrrLRfRRRBgt',
+  'tBRRRfRLrrRURR..LRfRRRBgt',
   'tgARRRfrrrRRRRrrrfRRRAtgt',
   'tgsBRRffffRRRRffffRRBsgtt',
   'tttsttgttggRRggttgttstttt',
@@ -95,10 +95,10 @@ const CITY_MAP: readonly string[] = [
 
 const ENTERABLE_BUILDINGS: readonly EnterableBuildingSpec[] = [
   { name: 'The Black Cat Tavern', theme: 'tavern', row: 8, col: 8, facing: 'south' },
-  { name: 'Potion Apothecary', theme: 'apothecary', row: 1, col: 9, facing: 'south' },
+  { name: 'Potion Apothecary', theme: 'apothecary', row: 1, col: 8, facing: 'south' },
   { name: "Witch's Cottage", theme: 'witch', row: 3, col: 15, facing: 'south' },
   { name: 'Old Curiosity Shop', theme: 'curiosity', row: 9, col: 2, facing: 'east' },
-  { name: 'Harbor Fishmonger', theme: 'fishmonger', row: 15, col: 19, facing: 'north' },
+  { name: 'Harbor Fishmonger', theme: 'fishmonger', row: 15, col: 18, facing: 'north' },
   { name: "Caretaker's House", theme: 'caretaker', row: 19, col: 14, facing: 'west' },
 ];
 
@@ -571,9 +571,12 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
     }
   }
 
-  // Build the 6 enterable 2x2 spooky shops & houses
+  // Build the 6 spacious 3x2 enterable spooky shops & houses
   for (const spec of ENTERABLE_BUILDINGS) {
-    const [cx, cz] = cellToWorld(spec.row + 0.5, spec.col + 0.5);
+    const isHorizontal = spec.facing === 'south' || spec.facing === 'north';
+    const centerRow = spec.row + (isHorizontal ? 0.5 : 1);
+    const centerCol = spec.col + (isHorizontal ? 1 : 0.5);
+    const [cx, cz] = cellToWorld(centerRow, centerCol);
     const building = buildEnterableBuilding(
       spec,
       cx,

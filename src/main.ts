@@ -18,13 +18,27 @@ async function bootstrap(): Promise<void> {
   const touchSprint = document.getElementById('touch-sprint') as HTMLButtonElement;
   const touchMeow = document.getElementById('touch-meow') as HTMLButtonElement;
   const districtName = document.getElementById('district-name')!;
+  const keeperToast = document.getElementById('keeper-toast')!;
+  const keeperSpeaker = document.getElementById('keeper-speaker')!;
+  const keeperText = document.getElementById('keeper-text')!;
   const btnMeow = document.getElementById('btn-meow')!;
   const btnMute = document.getElementById('btn-mute')!;
   const btnHome = document.getElementById('btn-home')!;
 
+  let speechTimer = 0;
+
   const game = new CittyGame(canvas, {
     onDistrictChanged(district) {
       districtName.textContent = district;
+    },
+    onKeeperSpeech(speaker, text) {
+      keeperSpeaker.textContent = speaker;
+      keeperText.textContent = `“${text}”`;
+      keeperToast.classList.add('visible');
+      window.clearTimeout(speechTimer);
+      speechTimer = window.setTimeout(() => {
+        keeperToast.classList.remove('visible');
+      }, 4600);
     },
   });
 

@@ -6,6 +6,7 @@ import { KittyCharacter } from './kitty';
 
 export interface HudCallbacks {
   onDistrictChanged: (district: string) => void;
+  onKeeperSpeech?: (speaker: string, text: string) => void;
 }
 
 export class CittyGame {
@@ -44,6 +45,7 @@ export class CittyGame {
   private effectiveCamPitch = 0.52;
   private effectiveCamDistance = 10.5;
   private isInsideBuilding = false;
+  private activeBuildingIndex = -1;
   private readonly canvasPointers = new Map<number, { x: number; y: number }>();
   private lastPinchDist: number | null = null;
   private lastPinchMid: { x: number; y: number } | null = null;
@@ -261,6 +263,13 @@ export class CittyGame {
   meow(): void {
     this.kitty.triggerMeow();
     this.sound.playMeow();
+    if (this.activeBuildingIndex >= 0 && this.city) {
+      const keeper = this.city.buildings[this.activeBuildingIndex].shopkeeper;
+      const line = keeper.triggerGreeting();
+      keeper.markGreeted();
+      this.sound.playKeeperChime();
+      this.hud.onKeeperSpeech?.(line.speaker, line.text);
+    }
   }
 
   toggleMute(): boolean {
@@ -427,20 +436,25 @@ export class CittyGame {
   private updateBuildings(dt: number): void {
     const pos = this.kitty.root.position;
     const t = this.elapsedTime;
-    let insideAny = false;
+    let insideIndex = -1;
 
-    for (const b of this.city.buildings) {
+    for (let i = 0; i < this.city.buildings.length; i++) {
+      const b = this.city.buildings[i];
       const inside =
         pos.x >= b.bounds.minX &&
         pos.x <= b.bounds.maxX &&
         pos.z >= b.bounds.minZ &&
         pos.z <= b.bounds.maxZ;
-      if (inside) insideAny = true;
+      if (inside) {
+        insideIndex = i;
+      } else {
+        b.shopkeeper.resetVisitGreeting();
+      }
 
       // Smoothly lift & hide roof when kitty steps inside
       const targetLift = inside ? 1 : 0;
       b.roofLift = THREE.MathUtils.lerp(b.roofLift, targetLift, Math.min(1, dt * 10));
-      b.roofGroup.position.y = b.roofBaseY + b.roofLift * 2.4;
+      b.roofGroup.position.y = b.roofBaseY + b.roofLift * 2.6;
       b.roofGroup.visible = b.roofLift < 0.72;
 
       const dx = pos.x - b.center.x;
@@ -448,7 +462,7 @@ export class CittyGame {
       const distSq = dx * dx + dz * dz;
 
       // Keep only nearby interior point lights active for smooth mobile performance
-      const lightNearby = distSq < 26 * 26;
+      const lightNearby = distSq < 28 * 28;
       b.interiorLight.visible = lightNearby;
       if (lightNearby) {
         const flicker = Math.sin(t * 6.4 + b.center.x) * 0.08 + Math.sin(t * 11.2 + b.center.z) * 0.05;
@@ -456,7 +470,16 @@ export class CittyGame {
         b.interiorLight.intensity = b.baseLightIntensity * boost * (1 + flicker);
       }
 
-      if (distSq < 28 * 28) {
+      if (distSq < 30 * 30) {
+        // Animate the spooky shopkeeper & trigger a welcome greeting on entering
+        b.shopkeeper.update(dt, t, pos, inside);
+        if (inside && !b.shopkeeper.hasGreetedThisVisit()) {
+          b.shopkeeper.markGreeted();
+          const line = b.shopkeeper.triggerGreeting();
+          this.sound.playKeeperChime();
+          this.hud.onKeeperSpeech?.(line.speaker, line.text);
+        }
+
         for (const prop of b.animatedProps) {
           if (prop.kind === 'candle') {
             const f = Math.sin(t * 8.5 + prop.phase) * 0.16;
@@ -479,7 +502,8 @@ export class CittyGame {
       }
     }
 
-    this.isInsideBuilding = insideAny;
+    this.activeBuildingIndex = insideIndex;
+    this.isInsideBuilding = insideIndex >= 0;
   }
 
   private updateLanterns(): void {
@@ -531,10 +555,10 @@ export class CittyGame {
     this.camTarget.lerp(desiredTarget, Math.min(1, dt * 8));
 
     const desiredDistance = this.isInsideBuilding
-      ? Math.min(this.camDistance, 7.6)
+      ? Math.min(this.camDistance, 9.2)
       : this.camDistance;
     const desiredPitch = this.isInsideBuilding
-      ? Math.max(this.camPitch, 0.72)
+      ? Math.max(this.camPitch, 0.7)
       : this.camPitch;
     this.effectiveCamDistance = THREE.MathUtils.lerp(
       this.effectiveCamDistance,
