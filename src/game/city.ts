@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { AssetLibrary, ModelKey } from './assets';
+import {
+  buildEnterableBuilding,
+  EnterableBuilding,
+  EnterableBuildingSpec,
+} from './interiors';
 
 export const TILE_SIZE = 4;
 export const GROUND_Y = 0.2;
@@ -40,6 +45,7 @@ export interface BuiltCity {
   clouds: CloudEntity[];
   lanterns: LanternEntity[];
   wisps: WispEntity[];
+  buildings: EnterableBuilding[];
   spawnPoint: THREE.Vector3;
   worldHalfSize: number;
   getDistrictName: (x: number, z: number) => string;
@@ -61,30 +67,39 @@ export interface BuiltCity {
  */
 const CITY_MAP: readonly string[] = [
   'ttstgttgttggRggttgttgsttt',
-  'tgsBRRRAgBRRLRRBgARRBsgtt',
-  'tgARRRRRLRRRRRRRLRRRRAtgt',
-  'tBRbRBARRCRPPPRCRRABRbRBt',
-  'tgRRCPRRRLRPPPRLRRPCRRgst',
+  'tgsBRRRAg..RLRRBgARRBsgtt',
+  'tgARRRRRL..RRRRRLRRRRAtgt',
+  'tBRbRBARRPRPPPR..RABRbRBt',
+  'tgRRCPRRRLRPPPR..RPCRRgst',
   'tARRRRBRRRRRRRRRRBRRRRAgt',
   'tgRRRRRRRRRLRLRRRRRRRRRgt',
   'tBRbRBRTWWWWGWWWWTbRBRRBt',
-  'tgRCRRRWBRAPRPRCKWRRRCRgt',
-  'tARRRRLWRRRPPPRRRWLRRR~~t',
-  'tBRARRRWARPPPPPRbWRR~==~t',
+  'tgRCRRRW..APRPRCKWRRRCRgt',
+  'tA..RRLW..RPPPRRRWLRRR~~t',
+  'tB..RRRWRRPPPPPRbWRR~==~t',
   'tgRSRRRWPPPPMPPPPWRb===~t',
   'RRRLRRRGPPPPPPPPPGRL===~t',
   'tgRSRRRWbRRRRRRRCWRb===~t',
-  'tCRKRRRWAR~~=~~RBWRR~==~t',
-  'tARRRRLWRR~~=~~RRWLRRR~~t',
-  'tgRBRRRWKbPRRRPRAWRRRBRgt',
+  'tCRKRRRWAR~~=~~RBWRRR==~t',
+  'tARRRRLWRR~~=~~RRWL..R~~t',
+  'tgRBRRRWKbPRRRPRAWR..BRgt',
   'tBRbRARTWWWWGWWWWTRARbRBt',
   'tgRRRRRRRRRLRLRRRRRRRRRgt',
-  'tARRRfRRRRRRRRRRRRfRRRAgt',
-  'tgRBRfrrurRPRRRrurfRBRgst',
+  'tARRRfRRRRRRRR..RRfRRRAgt',
+  'tgRBRfrrurRPRR..urfRBRgst',
   'tBRRRfRLrrRURRrrLRfRRRBgt',
   'tgARRRfrrrRRRRrrrfRRRAtgt',
   'tgsBRRffffRRRRffffRRBsgtt',
   'tttsttgttggRRggttgttstttt',
+];
+
+const ENTERABLE_BUILDINGS: readonly EnterableBuildingSpec[] = [
+  { name: 'The Black Cat Tavern', theme: 'tavern', row: 8, col: 8, facing: 'south' },
+  { name: 'Potion Apothecary', theme: 'apothecary', row: 1, col: 9, facing: 'south' },
+  { name: "Witch's Cottage", theme: 'witch', row: 3, col: 15, facing: 'south' },
+  { name: 'Old Curiosity Shop', theme: 'curiosity', row: 9, col: 2, facing: 'east' },
+  { name: 'Harbor Fishmonger', theme: 'fishmonger', row: 15, col: 19, facing: 'north' },
+  { name: "Caretaker's House", theme: 'caretaker', row: 19, col: 14, facing: 'west' },
 ];
 
 function cellAt(row: number, col: number): string {
@@ -168,6 +183,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
   const clouds: CloudEntity[] = [];
   const lanterns: LanternEntity[] = [];
   const wisps: WispEntity[] = [];
+  const buildings: EnterableBuilding[] = [];
 
   const rows = CITY_MAP.length;
   const cols = CITY_MAP[0].length;
@@ -310,6 +326,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const ch = CITY_MAP[row][col];
+      if (ch === '.') continue;
       const [wx, wz] = cellToWorld(row, col);
 
       const insideCitadel = row >= 7 && row <= 17 && col >= 7 && col <= 17;
@@ -554,6 +571,22 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
     }
   }
 
+  // Build the 6 enterable 2x2 spooky shops & houses
+  for (const spec of ENTERABLE_BUILDINGS) {
+    const [cx, cz] = cellToWorld(spec.row + 0.5, spec.col + 0.5);
+    const building = buildEnterableBuilding(
+      spec,
+      cx,
+      cz,
+      TILE_SIZE,
+      GROUND_Y,
+      assets,
+      group,
+      colliders,
+    );
+    buildings.push(building);
+  }
+
   // Dense outer haunted forest ring beyond the playable map boundary
   for (let i = 0; i < 44; i++) {
     const angle = (i / 44) * Math.PI * 2;
@@ -693,6 +726,16 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
   const spawnPoint = new THREE.Vector3(spawnX, GROUND_Y, spawnZ);
 
   const getDistrictName = (x: number, z: number): string => {
+    for (const b of buildings) {
+      if (
+        x >= b.bounds.minX &&
+        x <= b.bounds.maxX &&
+        z >= b.bounds.minZ &&
+        z <= b.bounds.maxZ
+      ) {
+        return b.name;
+      }
+    }
     const col = Math.round(x / TILE_SIZE + halfCols);
     const row = Math.round(z / TILE_SIZE + halfRows);
     if (row >= 7 && row <= 17 && col >= 7 && col <= 17) {
@@ -719,6 +762,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
     clouds,
     lanterns,
     wisps,
+    buildings,
     spawnPoint,
     worldHalfSize: (Math.max(rows, cols) * TILE_SIZE) / 2 - 0.5,
     getDistrictName,

@@ -18,8 +18,17 @@ export type ModelKey =
   | 'wall-fortified-door'
   | 'wall-fortified-window'
   | 'wall-fortified-gate'
+  | 'wall-flat-gate'
   | 'wall-gate'
   | 'wall-low'
+  | 'wall-pane'
+  | 'wall-pane-window'
+  | 'wall-pane-paint'
+  | 'wall-pane-paint-window'
+  | 'wall-pane-wood'
+  | 'wall-pane-wood-window'
+  | 'wall-pane-painted-wood'
+  | 'wall-pane-painted-wood-window'
   | 'roof'
   | 'roof-edge'
   | 'roof-high-side'
@@ -70,8 +79,17 @@ const MODEL_PATHS: Record<ModelKey, string> = {
   'wall-fortified-door': `${RF}/wall-fortified-door.glb`,
   'wall-fortified-window': `${RF}/wall-fortified-window.glb`,
   'wall-fortified-gate': `${RF}/wall-fortified-gate.glb`,
+  'wall-flat-gate': `${RF}/wall-flat-gate.glb`,
   'wall-gate': `${RF}/wall-gate.glb`,
   'wall-low': `${RF}/wall-low.glb`,
+  'wall-pane': `${RF}/wall-pane.glb`,
+  'wall-pane-window': `${RF}/wall-pane-window.glb`,
+  'wall-pane-paint': `${RF}/wall-pane-paint.glb`,
+  'wall-pane-paint-window': `${RF}/wall-pane-paint-window.glb`,
+  'wall-pane-wood': `${RF}/wall-pane-wood.glb`,
+  'wall-pane-wood-window': `${RF}/wall-pane-wood-window.glb`,
+  'wall-pane-painted-wood': `${RF}/wall-pane-painted-wood.glb`,
+  'wall-pane-painted-wood-window': `${RF}/wall-pane-painted-wood-window.glb`,
   roof: `${RF}/roof.glb`,
   'roof-edge': `${RF}/roof-edge.glb`,
   'roof-high-side': `${RF}/roof-high-side.glb`,

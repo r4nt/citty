@@ -41,6 +41,9 @@ export class CittyGame {
   private camYaw = 0;
   private camPitch = 0.52;
   private camDistance = 10.5;
+  private effectiveCamPitch = 0.52;
+  private effectiveCamDistance = 10.5;
+  private isInsideBuilding = false;
   private readonly canvasPointers = new Map<number, { x: number; y: number }>();
   private lastPinchDist: number | null = null;
   private lastPinchMid: { x: number; y: number } | null = null;
@@ -291,6 +294,7 @@ export class CittyGame {
     this.elapsedTime += dt;
 
     this.updateKitty(dt);
+    this.updateBuildings(dt);
     this.updateLanterns();
     this.updateWisps(dt);
     this.updateClouds(dt);
@@ -420,6 +424,64 @@ export class CittyGame {
     this.updateDistrict();
   }
 
+  private updateBuildings(dt: number): void {
+    const pos = this.kitty.root.position;
+    const t = this.elapsedTime;
+    let insideAny = false;
+
+    for (const b of this.city.buildings) {
+      const inside =
+        pos.x >= b.bounds.minX &&
+        pos.x <= b.bounds.maxX &&
+        pos.z >= b.bounds.minZ &&
+        pos.z <= b.bounds.maxZ;
+      if (inside) insideAny = true;
+
+      // Smoothly lift & hide roof when kitty steps inside
+      const targetLift = inside ? 1 : 0;
+      b.roofLift = THREE.MathUtils.lerp(b.roofLift, targetLift, Math.min(1, dt * 10));
+      b.roofGroup.position.y = b.roofBaseY + b.roofLift * 2.4;
+      b.roofGroup.visible = b.roofLift < 0.72;
+
+      const dx = pos.x - b.center.x;
+      const dz = pos.z - b.center.z;
+      const distSq = dx * dx + dz * dz;
+
+      // Keep only nearby interior point lights active for smooth mobile performance
+      const lightNearby = distSq < 26 * 26;
+      b.interiorLight.visible = lightNearby;
+      if (lightNearby) {
+        const flicker = Math.sin(t * 6.4 + b.center.x) * 0.08 + Math.sin(t * 11.2 + b.center.z) * 0.05;
+        const boost = inside ? 1.25 : 0.85;
+        b.interiorLight.intensity = b.baseLightIntensity * boost * (1 + flicker);
+      }
+
+      if (distSq < 28 * 28) {
+        for (const prop of b.animatedProps) {
+          if (prop.kind === 'candle') {
+            const f = Math.sin(t * 8.5 + prop.phase) * 0.16;
+            prop.mesh.scale.set(1 + f * 0.6, 1 + f, 1 + f * 0.6);
+            prop.mesh.position.y = prop.baseY + f * 0.04;
+          } else if (prop.kind === 'ember') {
+            const f = Math.sin(t * 7.2 + prop.phase) * 0.14;
+            prop.mesh.scale.set(1 + f * 0.4, 1 + f * 0.9, 1 + f * 0.4);
+          } else if (prop.kind === 'bubble') {
+            const cycle = ((t * 0.65 + prop.phase) % 1 + 1) % 1;
+            prop.mesh.position.y = prop.baseY + cycle * 0.68;
+            const s = Math.sin(cycle * Math.PI);
+            prop.mesh.scale.setScalar(Math.max(0.01, s * 1.15));
+          } else if (prop.kind === 'crystal') {
+            prop.mesh.position.y = prop.baseY + Math.sin(t * 2.2 + prop.phase) * 0.12;
+            prop.mesh.rotation.y += dt * 1.1;
+            prop.mesh.rotation.x = Math.sin(t * 1.3 + prop.phase) * 0.25;
+          }
+        }
+      }
+    }
+
+    this.isInsideBuilding = insideAny;
+  }
+
   private updateLanterns(): void {
     const t = this.elapsedTime;
     for (const lantern of this.city.lanterns) {
@@ -468,8 +530,25 @@ export class CittyGame {
     );
     this.camTarget.lerp(desiredTarget, Math.min(1, dt * 8));
 
-    const horiz = Math.cos(this.camPitch) * this.camDistance;
-    const vert = Math.sin(this.camPitch) * this.camDistance;
+    const desiredDistance = this.isInsideBuilding
+      ? Math.min(this.camDistance, 7.6)
+      : this.camDistance;
+    const desiredPitch = this.isInsideBuilding
+      ? Math.max(this.camPitch, 0.72)
+      : this.camPitch;
+    this.effectiveCamDistance = THREE.MathUtils.lerp(
+      this.effectiveCamDistance,
+      desiredDistance,
+      Math.min(1, dt * 6),
+    );
+    this.effectiveCamPitch = THREE.MathUtils.lerp(
+      this.effectiveCamPitch,
+      desiredPitch,
+      Math.min(1, dt * 6),
+    );
+
+    const horiz = Math.cos(this.effectiveCamPitch) * this.effectiveCamDistance;
+    const vert = Math.sin(this.effectiveCamPitch) * this.effectiveCamDistance;
     const camPos = new THREE.Vector3(
       this.camTarget.x + Math.sin(this.camYaw) * horiz,
       this.camTarget.y + vert,
