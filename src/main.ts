@@ -1,5 +1,6 @@
 import './style.css';
 import type * as THREE from 'three';
+import { startAutoUpdateChecker } from './game/autoUpdate';
 import { CittyGame, InteractableTarget } from './game/game';
 import type { CodeLockId, ShardId } from './game/creatures';
 import { TouchControls } from './game/touch';
@@ -41,6 +42,34 @@ async function bootstrap(): Promise<void> {
   let cityReady = false;
   let story!: StoryModalUI;
   let grimoire!: CurriculumPreviewUI;
+
+  // Auto-update checker: detects fresh deployments via `./version.json` and cache-busts mobile browsers!
+  let updateBanner: HTMLButtonElement | null = null;
+  const showUpdateBanner = (applyUpdate: () => void, autoApplying: boolean) => {
+    if (!updateBanner) {
+      updateBanner = document.createElement('button');
+      updateBanner.type = 'button';
+      updateBanner.className = 'update-banner-btn';
+      appRoot.appendChild(updateBanner);
+    }
+    const lang = getLang();
+    updateBanner.textContent = autoApplying
+      ? lang === 'de'
+        ? '✨ Neue Version gefunden — aktualisiere…'
+        : '✨ New version found — updating…'
+      : lang === 'de'
+        ? '✨ Neue Version verfügbar — Tippen zum Aktualisieren!'
+        : '✨ New version available — Tap to update!';
+    updateBanner.onclick = () => applyUpdate();
+  };
+
+  startAutoUpdateChecker({
+    currentVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev',
+    isBusy: () => Boolean(story?.isOpen() || grimoire?.isOpened()),
+    onUpdateReady: (_ver, applyUpdate, autoApplying) => {
+      showUpdateBanner(applyUpdate, autoApplying);
+    },
+  });
 
   const updateInteractButton = () => {
     if (!activeInteractable || story?.isOpen() || grimoire?.isOpened()) {

@@ -286,9 +286,12 @@ export class CurriculumPreviewUI {
 
     this.titleEl.textContent = pick(UI_STRINGS.previewTitle, lang);
     this.langBtn.textContent = lang === 'de' ? 'DE / EN' : 'EN / DE';
+    const shortVer =
+      typeof __APP_VERSION__ === 'string' ? __APP_VERSION__.slice(-7) : 'dev';
     this.metaEl.innerHTML = `
       <span class="grimoire-badge">${pick(UI_STRINGS.collarLabel, lang)} Lv. ${this.pacing.collarLevel}</span>
       <span class="grimoire-badge grimoire-badge-gold">✦ ${this.pacing.starlightSparks} ${pick(UI_STRINGS.sparksLabel, lang)}</span>
+      <span class="grimoire-badge grimoire-badge-ver" title="Build version">v${shortVer}</span>
     `;
 
     // Tabs
