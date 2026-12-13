@@ -2,12 +2,6 @@ import './style.css';
 import { CittyGame } from './game/game';
 import { TouchControls } from './game/touch';
 
-function formatTime(totalSeconds: number): string {
-  const mins = Math.floor(totalSeconds / 60);
-  const secs = Math.floor(totalSeconds % 60);
-  return `${mins}:${secs.toString().padStart(2, '0')}`;
-}
-
 async function bootstrap(): Promise<void> {
   const appRoot = document.getElementById('app')!;
   const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -23,32 +17,18 @@ async function bootstrap(): Promise<void> {
   const touchJump = document.getElementById('touch-jump') as HTMLButtonElement;
   const touchSprint = document.getElementById('touch-sprint') as HTMLButtonElement;
   const touchMeow = document.getElementById('touch-meow') as HTMLButtonElement;
-  const coinCount = document.getElementById('coin-count')!;
-  const timerDisplay = document.getElementById('timer-display')!;
-  const winOverlay = document.getElementById('win-overlay')!;
-  const winSummary = document.getElementById('win-summary')!;
+  const districtName = document.getElementById('district-name')!;
   const btnMeow = document.getElementById('btn-meow')!;
   const btnMute = document.getElementById('btn-mute')!;
-  const btnReset = document.getElementById('btn-reset')!;
-  const btnPlayAgain = document.getElementById('btn-play-again')!;
-
-  let touchControls: TouchControls | null = null;
+  const btnHome = document.getElementById('btn-home')!;
 
   const game = new CittyGame(canvas, {
-    onCoinsChanged(collected, total) {
-      coinCount.textContent = `${collected} / ${total}`;
-    },
-    onTimerChanged(seconds) {
-      timerDisplay.textContent = formatTime(seconds);
-    },
-    onVictory(seconds, totalCoins) {
-      touchControls?.reset();
-      winSummary.textContent = `You collected all ${totalCoins} coins in ${formatTime(seconds)}!`;
-      winOverlay.classList.remove('hidden');
+    onDistrictChanged(district) {
+      districtName.textContent = district;
     },
   });
 
-  touchControls = new TouchControls(
+  const touchControls = new TouchControls(
     {
       appRoot,
       joystickZone,
@@ -72,22 +52,16 @@ async function bootstrap(): Promise<void> {
     const muted = game.toggleMute();
     btnMute.textContent = muted ? 'Sound: Off' : 'Sound: On';
   });
-  btnReset.addEventListener('click', () => {
-    winOverlay.classList.add('hidden');
-    touchControls?.reset();
-    game.resetRun();
-  });
-  btnPlayAgain.addEventListener('click', () => {
-    winOverlay.classList.add('hidden');
-    touchControls?.reset();
-    game.resetRun();
+  btnHome.addEventListener('click', () => {
+    touchControls.reset();
+    game.resetPosition();
   });
 
   try {
     await game.init((loaded, total) => {
       const pct = Math.round((loaded / total) * 100);
       loadingBar.style.width = `${pct}%`;
-      loadingStatus.textContent = `Loading Kenney models (${loaded}/${total})...`;
+      loadingStatus.textContent = `Loading Retro Fantasy models (${loaded}/${total})...`;
     });
     loadingOverlay.classList.add('hidden');
     hud.classList.remove('hidden');

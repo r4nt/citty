@@ -15,6 +15,8 @@ export type ModelKey =
   | 'wall-paint-door'
   | 'wall-paint-window'
   | 'wall-fortified'
+  | 'wall-fortified-door'
+  | 'wall-fortified-window'
   | 'wall-fortified-gate'
   | 'wall-gate'
   | 'wall-low'
@@ -30,19 +32,23 @@ export type ModelKey =
   | 'tower-paint-base'
   | 'tower-paint'
   | 'column'
+  | 'column-damaged'
+  | 'column-paint-damaged'
   | 'column-wood'
   | 'overhang'
   | 'overhang-round'
+  | 'overhang-round-railing'
+  | 'structure'
   | 'stairs-stone'
   | 'tree-large'
   | 'tree-shrub'
+  | 'fence'
   | 'fence-wood'
   | 'detail-barrel'
   | 'barrels'
   | 'detail-crate'
   | 'detail-crate-small'
   | 'pulley-crate'
-  | 'coin'
   | 'cloud';
 
 const RF = 'assets/kenney/retro-fantasy';
@@ -61,6 +67,8 @@ const MODEL_PATHS: Record<ModelKey, string> = {
   'wall-paint-door': `${RF}/wall-paint-door.glb`,
   'wall-paint-window': `${RF}/wall-paint-window.glb`,
   'wall-fortified': `${RF}/wall-fortified.glb`,
+  'wall-fortified-door': `${RF}/wall-fortified-door.glb`,
+  'wall-fortified-window': `${RF}/wall-fortified-window.glb`,
   'wall-fortified-gate': `${RF}/wall-fortified-gate.glb`,
   'wall-gate': `${RF}/wall-gate.glb`,
   'wall-low': `${RF}/wall-low.glb`,
@@ -76,19 +84,23 @@ const MODEL_PATHS: Record<ModelKey, string> = {
   'tower-paint-base': `${RF}/tower-paint-base.glb`,
   'tower-paint': `${RF}/tower-paint.glb`,
   column: `${RF}/column.glb`,
+  'column-damaged': `${RF}/column-damaged.glb`,
+  'column-paint-damaged': `${RF}/column-paint-damaged.glb`,
   'column-wood': `${RF}/column-wood.glb`,
   overhang: `${RF}/overhang.glb`,
   'overhang-round': `${RF}/overhang-round.glb`,
+  'overhang-round-railing': `${RF}/overhang-round-railing.glb`,
+  structure: `${RF}/structure.glb`,
   'stairs-stone': `${RF}/stairs-stone.glb`,
   'tree-large': `${RF}/tree-large.glb`,
   'tree-shrub': `${RF}/tree-shrub.glb`,
+  fence: `${RF}/fence.glb`,
   'fence-wood': `${RF}/fence-wood.glb`,
   'detail-barrel': `${RF}/detail-barrel.glb`,
   barrels: `${RF}/barrels.glb`,
   'detail-crate': `${RF}/detail-crate.glb`,
   'detail-crate-small': `${RF}/detail-crate-small.glb`,
   'pulley-crate': `${RF}/pulley-crate.glb`,
-  coin: 'assets/kenney/platformer/coin.glb',
   cloud: 'assets/kenney/platformer/cloud.glb',
 };
 
@@ -118,8 +130,16 @@ export class AssetLibrary {
               : [obj.material];
             for (const mat of materials) {
               if (mat instanceof THREE.MeshStandardMaterial) {
-                mat.roughness = isRetro ? 0.88 : Math.max(mat.roughness, 0.72);
+                mat.roughness = isRetro ? 0.9 : Math.max(mat.roughness, 0.78);
                 mat.metalness = isRetro ? 0.0 : Math.min(mat.metalness, 0.1);
+                if (key === 'fence') {
+                  mat.side = THREE.DoubleSide;
+                  mat.alphaTest = 0.35;
+                }
+                if (key === 'cloud') {
+                  mat.color.setHex(0x283252);
+                  mat.roughness = 1.0;
+                }
                 if (mat.map) {
                   mat.map.colorSpace = THREE.SRGBColorSpace;
                   if (isRetro) {

@@ -37,6 +37,12 @@ export class KittyCharacter {
       color: 0x1e2430,
       roughness: 0.4,
     });
+    const eyeGlow = new THREE.MeshStandardMaterial({
+      color: 0xffe49e,
+      emissive: 0xffbf47,
+      emissiveIntensity: 0.75,
+      roughness: 0.3,
+    });
     const collarMat = new THREE.MeshStandardMaterial({
       color: 0xe84158,
       roughness: 0.55,
@@ -109,8 +115,8 @@ export class KittyCharacter {
       eye.position.set(side * 0.14, 0.04, 0.24);
       this.head.add(eye);
 
-      const glint = makeBox(0.035, 0.035, 0.02, cream);
-      glint.position.set(side * 0.155, 0.065, 0.27);
+      const glint = makeBox(0.042, 0.042, 0.025, eyeGlow);
+      glint.position.set(side * 0.15, 0.06, 0.27);
       this.head.add(glint);
 
       // Pointy ears

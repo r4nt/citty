@@ -5,15 +5,7 @@ import { buildCity, BuiltCity, GROUND_Y } from './city';
 import { KittyCharacter } from './kitty';
 
 export interface HudCallbacks {
-  onCoinsChanged: (collected: number, total: number) => void;
-  onTimerChanged: (seconds: number) => void;
-  onVictory: (seconds: number, totalCoins: number) => void;
-}
-
-interface SparkleParticle {
-  mesh: THREE.Mesh;
-  vel: THREE.Vector3;
-  life: number;
+  onDistrictChanged: (district: string) => void;
 }
 
 export class CittyGame {
@@ -23,17 +15,14 @@ export class CittyGame {
   private readonly kitty = new KittyCharacter();
   private readonly sound = new SoundFX();
   private readonly keys = new Set<string>();
-  private readonly sparkles: SparkleParticle[] = [];
-  private readonly sparkleGeo = new THREE.OctahedronGeometry(0.14, 0);
-  private readonly sparkleMat = new THREE.MeshBasicMaterial({ color: 0xffd32a });
 
+  private moonLight!: THREE.DirectionalLight;
+  private kittyGlow!: THREE.PointLight;
   private city!: BuiltCity;
   private rafId = 0;
   private lastTime = 0;
   private elapsedTime = 0;
-  private runTimer = 0;
-  private runFinished = false;
-  private collectedCount = 0;
+  private currentDistrict = '';
 
   // Kitty physics
   private readonly velocity = new THREE.Vector3();
@@ -67,17 +56,18 @@ export class CittyGame {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.05;
 
+    // Dark spooky midnight twilight sky & creeping exponential fog
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x9bc8e8);
-    this.scene.fog = new THREE.Fog(0x9bc8e8, 42, 118);
+    this.scene.background = new THREE.Color(0x0b1020);
+    this.scene.fog = new THREE.FogExp2(0x0b1020, 0.025);
 
     this.camera = new THREE.PerspectiveCamera(
       52,
       window.innerWidth / window.innerHeight,
       0.1,
-      200,
+      220,
     );
 
     this.setupLighting();
@@ -85,22 +75,29 @@ export class CittyGame {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight(0xdff2ff, 0x567247, 1.0);
+    // Low moody midnight sky / shadow ground ambient fill
+    const hemi = new THREE.HemisphereLight(0x314473, 0x0d1419, 0.62);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xffeed0, 1.65);
-    sun.position.set(28, 40, 22);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.near = 4;
-    sun.shadow.camera.far = 110;
-    const d = 36;
-    sun.shadow.camera.left = -d;
-    sun.shadow.camera.right = d;
-    sun.shadow.camera.top = d;
-    sun.shadow.camera.bottom = -d;
-    sun.shadow.bias = -0.0008;
-    this.scene.add(sun);
+    // Pale silvery moonlight casting long eerie shadows (follows kitty across the 100x100 world)
+    this.moonLight = new THREE.DirectionalLight(0x8faae0, 0.95);
+    this.moonLight.position.set(-22, 34, -30);
+    this.moonLight.castShadow = true;
+    this.moonLight.shadow.mapSize.set(2048, 2048);
+    this.moonLight.shadow.camera.near = 4;
+    this.moonLight.shadow.camera.far = 110;
+    const d = 34;
+    this.moonLight.shadow.camera.left = -d;
+    this.moonLight.shadow.camera.right = d;
+    this.moonLight.shadow.camera.top = d;
+    this.moonLight.shadow.camera.bottom = -d;
+    this.moonLight.shadow.bias = -0.0008;
+    this.scene.add(this.moonLight);
+    this.scene.add(this.moonLight.target);
+
+    // Subtle warm lantern-like personal light around kitty so she stays clearly visible in dark alleys
+    this.kittyGlow = new THREE.PointLight(0xffcf8a, 1.45, 13.5, 1.6);
+    this.scene.add(this.kittyGlow);
   }
 
   private bindEvents(): void {
@@ -118,7 +115,7 @@ export class CittyGame {
       if (!this.keys.has(e.code)) {
         if (e.code === 'Space') this.triggerJump();
         if (e.code === 'KeyM') this.meow();
-        if (e.code === 'KeyR') this.resetRun();
+        if (e.code === 'KeyR') this.resetPosition();
       }
       this.keys.add(e.code);
     });
@@ -225,7 +222,7 @@ export class CittyGame {
     this.scene.add(this.city.group);
     this.scene.add(this.kitty.root);
 
-    this.resetRun();
+    this.resetPosition();
     this.lastTime = performance.now();
     this.loop(this.lastTime);
   }
@@ -267,7 +264,7 @@ export class CittyGame {
     return this.sound.toggleMute();
   }
 
-  resetRun(): void {
+  resetPosition(): void {
     this.kitty.root.position.copy(this.city.spawnPoint);
     this.velocity.set(0, 0, 0);
     this.isGrounded = true;
@@ -275,33 +272,15 @@ export class CittyGame {
     this.kitty.root.rotation.y = this.facingYaw;
     this.camYaw = 0;
     this.camTarget.copy(this.city.spawnPoint);
-
-    this.collectedCount = 0;
-    this.runTimer = 0;
-    this.runFinished = false;
-
-    for (const coin of this.city.coins) {
-      coin.collected = false;
-      coin.mesh.visible = true;
-    }
-
-    this.hud.onCoinsChanged(0, this.city.coins.length);
-    this.hud.onTimerChanged(0);
+    this.updateDistrict();
   }
 
-  private spawnSparkles(origin: THREE.Vector3): void {
-    for (let i = 0; i < 10; i++) {
-      const mesh = new THREE.Mesh(this.sparkleGeo, this.sparkleMat);
-      mesh.position.copy(origin);
-      const angle = (i / 10) * Math.PI * 2;
-      const speed = 2.2 + Math.random() * 2.2;
-      const vel = new THREE.Vector3(
-        Math.cos(angle) * speed,
-        2.6 + Math.random() * 2.4,
-        Math.sin(angle) * speed,
-      );
-      this.scene.add(mesh);
-      this.sparkles.push({ mesh, vel, life: 0.6 });
+  private updateDistrict(): void {
+    const pos = this.kitty.root.position;
+    const district = this.city.getDistrictName(pos.x, pos.z);
+    if (district !== this.currentDistrict) {
+      this.currentDistrict = district;
+      this.hud.onDistrictChanged(district);
     }
   }
 
@@ -312,15 +291,10 @@ export class CittyGame {
     this.elapsedTime += dt;
 
     this.updateKitty(dt);
-    this.updateCoins(dt);
+    this.updateLanterns();
+    this.updateWisps(dt);
     this.updateClouds(dt);
-    this.updateSparkles(dt);
     this.updateCamera(dt);
-
-    if (!this.runFinished) {
-      this.runTimer += dt;
-      this.hud.onTimerChanged(this.runTimer);
-    }
 
     this.renderer.render(this.scene, this.camera);
   };
@@ -350,7 +324,7 @@ export class CittyGame {
 
     const sprinting =
       this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touchSprint;
-    const maxSpeed = sprinting ? 10.5 : 6.5;
+    const maxSpeed = sprinting ? 11.2 : 6.8;
 
     const moveDir = new THREE.Vector3();
     if (inputMag > 0.001) {
@@ -394,7 +368,7 @@ export class CittyGame {
     pos.z += this.velocity.z * dt;
     pos.y += this.velocity.y * dt;
 
-    // Clamp to city bounds
+    // Clamp to world bounds
     const limit = this.city.worldHalfSize;
     pos.x = THREE.MathUtils.clamp(pos.x, -limit, limit);
     pos.z = THREE.MathUtils.clamp(pos.z, -limit, limit);
@@ -408,7 +382,6 @@ export class CittyGame {
       const dz = pos.z - closestZ;
       const distSq = dx * dx + dz * dz;
       if (distSq < this.kittyRadius * this.kittyRadius) {
-        // Climbable platform (crates, barrels, town fountain): stand on top if above rim
         if (
           box.topY < Infinity &&
           (prevY >= box.topY - 0.25 || (this.velocity.y <= 0 && pos.y >= box.topY - 0.22))
@@ -422,7 +395,6 @@ export class CittyGame {
           pos.x += (dx / dist) * push;
           pos.z += (dz / dist) * push;
         } else {
-          // Center inside box fallback
           pos.z = box.maxZ + this.kittyRadius;
         }
       }
@@ -439,61 +411,52 @@ export class CittyGame {
     this.kitty.root.rotation.y = this.facingYaw;
     const horizontalSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     this.kitty.update(dt, horizontalSpeed, this.isGrounded, this.elapsedTime);
+
+    // Keep kitty's personal night aura and moonlight shadow frustum centered on kitty
+    this.kittyGlow.position.set(pos.x, pos.y + 1.85, pos.z);
+    this.moonLight.position.set(pos.x - 22, 36, pos.z - 30);
+    this.moonLight.target.position.set(pos.x, 0, pos.z);
+
+    this.updateDistrict();
   }
 
-  private updateCoins(dt: number): void {
-    const kittyPos = this.kitty.root.position;
-    for (const coin of this.city.coins) {
-      if (coin.collected) continue;
-      coin.mesh.rotation.y += dt * 2.4;
-      coin.mesh.position.y =
-        coin.baseY + Math.sin(this.elapsedTime * 3.1 + coin.phase) * 0.18;
-
-      const dx = kittyPos.x - coin.position.x;
-      const dz = kittyPos.z - coin.position.z;
-      const dy = kittyPos.y + 0.5 - coin.mesh.position.y;
-      if (dx * dx + dz * dz + dy * dy < 1.25 * 1.25) {
-        coin.collected = true;
-        coin.mesh.visible = false;
-        this.collectedCount += 1;
-        this.spawnSparkles(coin.mesh.position);
-        this.sound.playCoin();
-        this.hud.onCoinsChanged(this.collectedCount, this.city.coins.length);
-
-        if (this.collectedCount === this.city.coins.length && !this.runFinished) {
-          this.runFinished = true;
-          this.sound.playVictory();
-          this.hud.onVictory(this.runTimer, this.city.coins.length);
-        }
+  private updateLanterns(): void {
+    const t = this.elapsedTime;
+    for (const lantern of this.city.lanterns) {
+      const flicker =
+        Math.sin(t * 7.3 + lantern.phase) * 0.1 +
+        Math.sin(t * 13.7 + lantern.phase * 2.1) * 0.06;
+      const scale = 1 + flicker * 0.45;
+      lantern.flame.scale.set(scale, 1 + flicker * 0.7, scale);
+      if (lantern.light) {
+        lantern.light.intensity = lantern.baseIntensity * (1 + flicker);
       }
+    }
+  }
+
+  private updateWisps(dt: number): void {
+    const t = this.elapsedTime;
+    for (const wisp of this.city.wisps) {
+      const a = t * wisp.speed + wisp.phase;
+      wisp.mesh.position.set(
+        wisp.origin.x + Math.cos(a) * wisp.radius,
+        wisp.origin.y + Math.sin(a * 1.4) * 0.45,
+        wisp.origin.z + Math.sin(a * 0.85) * wisp.radius,
+      );
+      wisp.mesh.rotation.y += dt * 2.2;
+      const pulse = 0.8 + Math.sin(t * 3.8 + wisp.phase) * 0.3;
+      wisp.mesh.scale.setScalar(pulse);
     }
   }
 
   private updateClouds(dt: number): void {
     for (const cloud of this.city.clouds) {
       cloud.mesh.position.x += cloud.speed * dt;
-      if (cloud.mesh.position.x > 44) {
-        cloud.mesh.position.x = -44;
+      if (cloud.mesh.position.x > 64) {
+        cloud.mesh.position.x = -64;
       }
       cloud.mesh.position.y =
-        cloud.baseY + Math.sin(this.elapsedTime * 0.6 + cloud.mesh.position.z) * 0.25;
-    }
-  }
-
-  private updateSparkles(dt: number): void {
-    for (let i = this.sparkles.length - 1; i >= 0; i--) {
-      const p = this.sparkles[i];
-      p.life -= dt;
-      if (p.life <= 0) {
-        this.scene.remove(p.mesh);
-        this.sparkles.splice(i, 1);
-        continue;
-      }
-      p.vel.y -= 9.5 * dt;
-      p.mesh.position.addScaledVector(p.vel, dt);
-      p.mesh.rotation.x += dt * 8;
-      p.mesh.rotation.y += dt * 6;
-      p.mesh.scale.setScalar(Math.max(0.01, p.life / 0.6));
+        cloud.baseY + Math.sin(this.elapsedTime * 0.45 + cloud.mesh.position.z) * 0.35;
     }
   }
 

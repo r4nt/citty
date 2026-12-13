@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <title>Citty — Kitty in the City</title>
+    <title>Citty — Spooky Kitty in the City</title>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -20,7 +20,7 @@
       <div id="loading-overlay" class="overlay">
         <div class="card loading-card">
           <h1>CITTY</h1>
-          <p id="loading-status">Loading Kenney city models...</p>
+          <p id="loading-status">Loading spooky Retro Fantasy town...</p>
           <div class="progress-track">
             <div id="loading-bar" class="progress-bar"></div>
           </div>
@@ -31,17 +31,14 @@
         <div class="hud-left">
           <div class="brand-pill">
             <span class="brand-title">CITTY</span>
-            <span class="brand-sub">Kitty in the City</span>
+            <span class="brand-sub">Midnight Town</span>
           </div>
         </div>
 
         <div class="hud-center">
-          <div class="stat-pill" aria-label="Coins collected">
-            <span class="stat-icon">★</span>
-            <span id="coin-count">0 / 0</span>
-          </div>
-          <div class="stat-pill" aria-label="Elapsed time">
-            <span id="timer-display">0:00</span>
+          <div class="stat-pill district-pill" aria-label="Current district">
+            <span class="district-dot" aria-hidden="true"></span>
+            <span id="district-name">Citadel Square</span>
           </div>
         </div>
 
@@ -52,8 +49,8 @@
           <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound">
             Sound: On
           </button>
-          <button id="btn-reset" class="icon-btn" type="button" title="Reset Run (R)">
-            Reset
+          <button id="btn-home" class="icon-btn" type="button" title="Return to Square (R)">
+            Home
           </button>
         </div>
       </header>
@@ -63,6 +60,7 @@
         <span><kbd>Space</kbd> Pounce</span>
         <span><kbd>Shift</kbd> Sprint</span>
         <span><kbd>M</kbd> Meow</span>
+        <span><kbd>R</kbd> Home</span>
         <span>Drag / Scroll: Camera</span>
       </footer>
 
@@ -100,16 +98,6 @@
             aria-label="Pounce"
           >
             Pounce
-          </button>
-        </div>
-      </div>
-
-      <div id="win-overlay" class="overlay hidden">
-        <div class="card win-card">
-          <h2>Purr-fect Run!</h2>
-          <p id="win-summary">You collected every coin in Citty!</p>
-          <button id="btn-play-again" class="primary-btn" type="button">
-            Play Again
           </button>
         </div>
       </div>

@@ -13,62 +13,78 @@ export interface BoxCollider {
   topY: number;
 }
 
-export interface CoinEntity {
-  mesh: THREE.Group;
-  position: THREE.Vector3;
-  baseY: number;
-  collected: boolean;
-  phase: number;
-}
-
 export interface CloudEntity {
   mesh: THREE.Group;
   speed: number;
   baseY: number;
 }
 
+export interface LanternEntity {
+  light?: THREE.PointLight;
+  flame: THREE.Mesh;
+  baseIntensity: number;
+  phase: number;
+}
+
+export interface WispEntity {
+  mesh: THREE.Mesh;
+  origin: THREE.Vector3;
+  phase: number;
+  speed: number;
+  radius: number;
+}
+
 export interface BuiltCity {
   group: THREE.Group;
   colliders: BoxCollider[];
-  coins: CoinEntity[];
   clouds: CloudEntity[];
+  lanterns: LanternEntity[];
+  wisps: WispEntity[];
   spawnPoint: THREE.Vector3;
   worldHalfSize: number;
+  getDistrictName: (x: number, z: number) => string;
 }
 
 /**
- * 13x13 Retro Fantasy Walled Town ("Citty"):
- *   T = corner castle tower
- *   W = fortified castle wall with battlements
- *   G = walkable castle gatehouse archway
- *   A = stone cottage with gable roof
- *   B = painted 2-story timber townhouse
- *   C = tall inn with hanging pulley crate
- *   K = painted round keep tower
- *   R = cobblestone street
- *   P = market square plaza
- *   M = central town fountain gazebo
- *   ~ = canal water
- *   = = wooden bridge over canal
- *   b = climbable market crates & barrels
- *   g = meadow grass
- *   t = large tree
- *   s = woodland shrub
+ * 25x25 Dark & Spooky Retro Fantasy World:
+ *   Inner Citadel (rows 7..17, cols 7..17):
+ *     T = corner castle tower, W = fortified wall, G = walkable gatehouse
+ *     M = central haunted fountain gazebo, P = plaza, R = street
+ *     A/B/C/K = stone cottage / timber townhouse / tavern inn / painted keep
+ *   Outer Spooky Town (surrounding all 4 sides):
+ *     North Hamlet (rows 1..6) — cottages, townhouses, market square
+ *     Whispering Docks (cols 18..23) — dark canal (~), wooden piers (=), crates (b)
+ *     Old Graveyard & Ruined Chapel (rows 18..23) — iron fences (f), ruins (r/u/U)
+ *     West Old Town (cols 1..6) — cramped medieval alleys, watchtower, timber arches (S)
+ *     Shadow Woods (outer border) — dark trees (t), shrubs (s), grass (g)
+ *   L = street cobblestone with flickering medieval lantern post
  */
 const CITY_MAP: readonly string[] = [
-  'tggtggRggtgst',
-  'gTWWWWGWWWWTg',
-  'gWBRAPRPRCKWg',
-  'gWRRRPPPRRRWg',
-  'gWARPPPPPRbWg',
-  'gWPPPPMppppWg',
-  'RGRRPPPPPRRGR',
-  'gWbRRRRRRRCWg',
-  'gWAR~~=~~RBWg',
-  'gWRR~~=~~RRWg',
-  'gWKbPRRRPRAWg',
-  'gTWWWWGWWWWTg',
-  'tgstggRggtsgt',
+  'ttstgttgttggRggttgttgsttt',
+  'tgsBRRRAgBRRLRRBgARRBsgtt',
+  'tgARRRRRLRRRRRRRLRRRRAtgt',
+  'tBRbRBARRCRPPPRCRRABRbRBt',
+  'tgRRCPRRRLRPPPRLRRPCRRgst',
+  'tARRRRBRRRRRRRRRRBRRRRAgt',
+  'tgRRRRRRRRRLRLRRRRRRRRRgt',
+  'tBRbRBRTWWWWGWWWWTbRBRRBt',
+  'tgRCRRRWBRAPRPRCKWRRRCRgt',
+  'tARRRRLWRRRPPPRRRWLRRR~~t',
+  'tBRARRRWARPPPPPRbWRR~==~t',
+  'tgRSRRRWPPPPMPPPPWRb===~t',
+  'RRRLRRRGPPPPPPPPPGRL===~t',
+  'tgRSRRRWbRRRRRRRCWRb===~t',
+  'tCRKRRRWAR~~=~~RBWRR~==~t',
+  'tARRRRLWRR~~=~~RRWLRRR~~t',
+  'tgRBRRRWKbPRRRPRAWRRRBRgt',
+  'tBRbRARTWWWWGWWWWTRARbRBt',
+  'tgRRRRRRRRRLRLRRRRRRRRRgt',
+  'tARRRfRRRRRRRRRRRRfRRRAgt',
+  'tgRBRfrrurRPRRRrurfRBRgst',
+  'tBRRRfRLrrRURRrrLRfRRRBgt',
+  'tgARRRfrrrRRRRrrrfRRRAtgt',
+  'tgsBRRffffRRRRffffRRBsgtt',
+  'tttsttgttggRRggttgttstttt',
 ];
 
 function cellAt(row: number, col: number): string {
@@ -80,7 +96,7 @@ function cellAt(row: number, col: number): string {
 
 function isWalkablePath(row: number, col: number): boolean {
   const ch = cellAt(row, col);
-  return ch === 'R' || ch === 'P' || ch === 'p' || ch === 'G' || ch === '=';
+  return ch === 'R' || ch === 'P' || ch === 'G' || ch === '=' || ch === 'L';
 }
 
 /**
@@ -95,17 +111,16 @@ function faceNearestPath(row: number, col: number): number {
   return ((row * 3 + col * 5) % 4) * (Math.PI / 2);
 }
 
-/** Creates a crisp 32x32 pixel-art grass texture harmonizing with Kenney's Retro Fantasy palette. */
-function createRetroGrassTexture(): THREE.CanvasTexture {
+/** Crisp 32x32 dark moonlit mossy grass texture matching Kenney's Retro Fantasy palette. */
+function createSpookyGrassTexture(): THREE.CanvasTexture {
   const size = 32;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  const palette = ['#567247', '#5d7b4d', '#648353', '#4e6940', '#6c8b59'];
-  // Deterministic retro pixel noise with subtle grass tufts
-  let seed = 1337;
+  const palette = ['#213025', '#27382b', '#1c2920', '#2c3e30', '#19241d'];
+  let seed = 4099;
   const rand = (): number => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
@@ -113,65 +128,46 @@ function createRetroGrassTexture(): THREE.CanvasTexture {
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const idx = Math.floor(rand() * palette.length);
-      ctx.fillStyle = palette[idx];
+      ctx.fillStyle = palette[Math.floor(rand() * palette.length)];
       ctx.fillRect(x, y, 1, 1);
     }
   }
-  // A few darker pixel grass blades & tiny wildflower specks
-  for (let i = 0; i < 28; i++) {
+  // Subtle shadowy blades and occasional pale moonlit moss specks
+  for (let i = 0; i < 30; i++) {
     const x = Math.floor(rand() * size);
     const y = Math.floor(rand() * size);
-    ctx.fillStyle = i % 7 === 0 ? '#d8cf8e' : '#3f5934';
+    ctx.fillStyle = i % 9 === 0 ? '#4e6958' : '#121b15';
     ctx.fillRect(x, y, 1, 1);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(42, 42);
+  tex.repeat.set(70, 70);
   tex.magFilter = THREE.NearestFilter;
   tex.minFilter = THREE.NearestMipmapLinearFilter;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-interface CoinPlacement {
-  row: number;
-  col: number;
-  extraY?: number;
-}
-
-const COIN_PLACEMENTS: readonly CoinPlacement[] = [
-  // Market square & fountain
-  { row: 5, col: 6, extraY: 0.95 }, // Above the central town fountain!
-  { row: 3, col: 5 },
-  { row: 3, col: 7 },
-  // Climbable crate clusters
-  { row: 4, col: 10, extraY: 1.25 },
-  { row: 7, col: 2, extraY: 1.25 },
-  { row: 10, col: 3, extraY: 1.25 },
-  // Streets & corners inside the walls
-  { row: 2, col: 3 },
-  { row: 2, col: 8 },
-  { row: 7, col: 5 },
-  { row: 7, col: 8 },
-  // Wooden canal bridge
-  { row: 8, col: 6, extraY: 0.45 },
-  // South quay
-  { row: 10, col: 6 },
-  // Walkable gatehouses & outer woodland clearings
-  { row: 0, col: 6 },
-  { row: 6, col: 0 },
-  { row: 6, col: 12 },
-  { row: 12, col: 6 },
-];
+/** Hero lantern coordinates that receive real warm dynamic PointLights (budgeted for 60fps). */
+const HERO_LANTERN_CELLS = new Set<string>([
+  '1,12', // North Hamlet square
+  '4,9', // North Village west
+  '6,11', // North Gate outside
+  '12,3', // West Old Town main street
+  '12,19', // Whispering Docks entrance
+  '18,13', // South Gate outside
+  '21,7', // Old Graveyard west
+  '21,17', // Old Graveyard east
+]);
 
 export function buildCity(assets: AssetLibrary): BuiltCity {
   const group = new THREE.Group();
   const colliders: BoxCollider[] = [];
-  const coins: CoinEntity[] = [];
   const clouds: CloudEntity[] = [];
+  const lanterns: LanternEntity[] = [];
+  const wisps: WispEntity[] = [];
 
   const rows = CITY_MAP.length;
   const cols = CITY_MAP[0].length;
@@ -215,13 +211,88 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
     });
   };
 
-  // Outer lush retro pixel-textured meadow
-  const grassTex = createRetroGrassTexture();
+  // Shared materials for medieval lanterns & ghostly wisps
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: 0x1b1e26,
+    roughness: 0.7,
+    metalness: 0.35,
+  });
+  const warmFlameMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+  const warmGlowMat = new THREE.MeshBasicMaterial({
+    color: 0xff9f38,
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
+  });
+  const eerieFlameMat = new THREE.MeshBasicMaterial({ color: 0x6bffc6 });
+  const eerieGlowMat = new THREE.MeshBasicMaterial({
+    color: 0x4de8b0,
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false,
+  });
+
+  const postGeo = new THREE.BoxGeometry(0.18, 2.5, 0.18);
+  const armGeo = new THREE.BoxGeometry(0.65, 0.12, 0.12);
+  const capGeo = new THREE.ConeGeometry(0.28, 0.24, 4);
+  const flameGeo = new THREE.BoxGeometry(0.28, 0.38, 0.28);
+  const glowGeo = new THREE.SphereGeometry(0.62, 10, 10);
+
+  const addLanternPost = (
+    lx: number,
+    lz: number,
+    withLight: boolean,
+    eerie = false,
+  ): void => {
+    const postGroup = new THREE.Group();
+    postGroup.position.set(lx, GROUND_Y, lz);
+
+    const post = new THREE.Mesh(postGeo, ironMat);
+    post.position.y = 1.25;
+    post.castShadow = true;
+    postGroup.add(post);
+
+    const arm = new THREE.Mesh(armGeo, ironMat);
+    arm.position.set(0.24, 2.42, 0);
+    postGroup.add(arm);
+
+    const cap = new THREE.Mesh(capGeo, ironMat);
+    cap.position.set(0.46, 2.32, 0);
+    cap.rotation.y = Math.PI / 4;
+    postGroup.add(cap);
+
+    const flame = new THREE.Mesh(flameGeo, eerie ? eerieFlameMat : warmFlameMat);
+    flame.position.set(0.46, 2.02, 0);
+    postGroup.add(flame);
+
+    const halo = new THREE.Mesh(glowGeo, eerie ? eerieGlowMat : warmGlowMat);
+    halo.position.copy(flame.position);
+    postGroup.add(halo);
+
+    let light: THREE.PointLight | undefined;
+    if (withLight) {
+      const baseIntensity = eerie ? 3.2 : 4.2;
+      light = new THREE.PointLight(eerie ? 0x5effc4 : 0xff9b3d, baseIntensity, 24, 1.6);
+      light.position.set(0.46, 2.02, 0);
+      postGroup.add(light);
+    }
+
+    group.add(postGroup);
+    lanterns.push({
+      light,
+      flame,
+      baseIntensity: eerie ? 3.2 : 4.2,
+      phase: (lx * 0.37 + lz * 0.71) % (Math.PI * 2),
+    });
+  };
+
+  // Outer dark mossy midnight meadow
+  const grassTex = createSpookyGrassTexture();
   const meadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(210, 210),
+    new THREE.PlaneGeometry(340, 340),
     new THREE.MeshStandardMaterial({
       map: grassTex,
-      roughness: 0.95,
+      roughness: 0.96,
       metalness: 0,
     }),
   );
@@ -233,33 +304,46 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
   const half = TILE_SIZE * 0.5;
   const solidPad = TILE_SIZE * 0.48;
 
+  // Tiles that get cobblestone flooring beneath them
+  const cobbledSet = new Set(['R', 'P', 'L', 'G', 'M', 'b', 'S', 'T', 'W', 'A', 'B', 'C', 'K']);
+
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
-      const rawCh = CITY_MAP[row][col];
-      const ch = rawCh === 'p' ? 'P' : rawCh;
+      const ch = CITY_MAP[row][col];
       const [wx, wz] = cellToWorld(row, col);
 
-      // Lay cobblestone beneath town interior tiles (rows 1..11, cols 1..11) except canal
-      const insideTown = row >= 1 && row <= rows - 2 && col >= 1 && col <= cols - 2;
-      if ((insideTown && ch !== '~' && ch !== '=') || ch === 'R') {
+      const insideCitadel = row >= 7 && row <= 17 && col >= 7 && col <= 17;
+      const shouldCobble =
+        ch !== '~' &&
+        ch !== '=' &&
+        ch !== 'g' &&
+        ch !== 't' &&
+        ch !== 's' &&
+        ch !== 'f' &&
+        ch !== 'r' &&
+        ch !== 'u' &&
+        ch !== 'U' &&
+        (insideCitadel || cobbledSet.has(ch));
+
+      if (shouldCobble) {
         const floorKey: ModelKey =
-          ch === 'P' || ch === 'M' ? 'floor' : ch === 'R' ? 'floor' : 'floor-flat';
+          ch === 'P' || ch === 'M' || ch === 'R' || ch === 'L' ? 'floor' : 'floor-flat';
         const floorRot = ((row + col) % 4) * (Math.PI / 2);
         place(floorKey, wx, 0, wz, floorRot);
       }
 
       if (ch === 'T') {
-        // Corner castle watchtower (2.3 stories tall)
+        // Towering dark castle corner watchtower
         place('tower-base', wx, 0, wz);
         place('tower', wx, TILE_SIZE, wz);
-        place('tower-top', wx, TILE_SIZE * 2, wz);
+        place('overhang-round-railing', wx, TILE_SIZE * 1.95, wz);
+        place('tower-top', wx, TILE_SIZE * 2.1, wz);
         addBox(wx, wz, solidPad, solidPad);
       } else if (ch === 'W') {
-        // Fortified castle perimeter wall + outward battlements
-        const isNorth = row === 1;
-        const isSouth = row === rows - 2;
-        const isWest = col === 1;
-        const isEast = col === cols - 2;
+        // Fortified castle perimeter wall + battlements
+        const isNorth = row === 7;
+        const isSouth = row === 17;
+        const isWest = col === 7;
         const wallRot = isNorth
           ? 0
           : isSouth
@@ -269,22 +353,17 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
               : -Math.PI / 2;
         place('wall-fortified', wx, 0, wz, wallRot);
         place('battlement', wx, TILE_SIZE, wz, wallRot);
-        // Add subtle second battlement on the inner side for a chunky castle parapet
-        if (isNorth || isSouth || isWest || isEast) {
-          place('battlement', wx, TILE_SIZE, wz, wallRot + Math.PI);
-        }
+        place('battlement', wx, TILE_SIZE, wz, wallRot + Math.PI);
         addBox(wx, wz, solidPad, solidPad);
       } else if (ch === 'G') {
-        // Walkable castle gatehouse archway!
-        // Open tunnel runs along local Z; rotate 90deg for East/West gates.
-        const eastWest = col === 1 || col === cols - 2;
+        // Walkable castle gatehouse archway
+        const eastWest = col === 7 || col === 17;
         const gateRot = eastWest ? Math.PI / 2 : 0;
         place('wall-fortified-gate', wx, 0, wz, gateRot);
-        place('wall-window', wx, TILE_SIZE, wz, gateRot);
+        place('wall-fortified-window', wx, TILE_SIZE, wz, gateRot);
         place('battlement', wx, TILE_SIZE * 2, wz, gateRot);
         place('battlement', wx, TILE_SIZE * 2, wz, gateRot + Math.PI);
 
-        // Colliders ONLY on the two side pillars so kitty can sprint straight through!
         const pillarHalfThick = TILE_SIZE * 0.13;
         const pillarOffset = TILE_SIZE * 0.37;
         if (eastWest) {
@@ -295,18 +374,17 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
           addBox(wx + pillarOffset, wz, pillarHalfThick, half);
         }
       } else if (ch === 'A') {
-        // Cozy 1-story stone cottage with pitched gable roof
+        // Spooky 1-story stone cottage with gable roof
         const rot = faceNearestPath(row, col);
         place('wall-door', wx, 0, wz, rot);
         place('roof', wx, TILE_SIZE, wz, rot);
         addBox(wx, wz, solidPad, solidPad);
       } else if (ch === 'B') {
-        // 2-story painted timber townhouse with wooden awning + gable roof
+        // 2-story painted medieval townhouse with overhang
         const rot = faceNearestPath(row, col);
         place('wall-paint-door', wx, 0, wz, rot);
         place('wall-paint-window', wx, TILE_SIZE, wz, rot);
         place('roof', wx, TILE_SIZE * 2, wz, rot);
-        // Cute wooden overhang above the front door (local -Z face)
         const fwdX = -Math.sin(rot);
         const fwdZ = -Math.cos(rot);
         place(
@@ -318,9 +396,9 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
         );
         addBox(wx, wz, solidPad, solidPad);
       } else if (ch === 'C') {
-        // 2-story guildhall / tavern inn with hanging pulley crate
+        // Tall gothic tavern / guildhall with pulley crate
         const rot = faceNearestPath(row, col);
-        place('wall-door', wx, 0, wz, rot);
+        place('wall-fortified-door', wx, 0, wz, rot);
         place('wall-paint-window', wx, TILE_SIZE, wz, rot);
         place('roof', wx, TILE_SIZE * 2, wz, rot);
         const fwdX = -Math.sin(rot);
@@ -335,20 +413,26 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
         );
         addBox(wx, wz, solidPad, solidPad);
       } else if (ch === 'K') {
-        // Tall painted round keep tower with wooden parapet overhang
+        // Dark keep watchtower
         place('tower-paint-base', wx, 0, wz);
         place('tower-paint', wx, TILE_SIZE, wz);
         place('overhang-round', wx, TILE_SIZE * 1.95, wz);
         place('tower-top', wx, TILE_SIZE * 2.08, wz);
         addBox(wx, wz, solidPad, solidPad);
+      } else if (ch === 'S') {
+        // Open timber frame / archway over West Old Town alley
+        place('structure', wx, 0, wz, 0);
+      } else if (ch === 'L') {
+        // Flickering medieval street lantern post placed neatly toward cell edge
+        const isGraveyard = row >= 19;
+        const withLight = HERO_LANTERN_CELLS.has(`${row},${col}`);
+        addLanternPost(wx - 1.15, wz - 1.15, withLight, isGraveyard);
+        addBox(wx - 1.15, wz - 1.15, 0.24, 0.24);
       } else if (ch === 'M') {
-        // Central town fountain gazebo — climbable stone rim!
-        // wall-low maxY=0.5; scale 2.16 => top at 1.08 (= GROUND_Y + 0.88)
+        // Central haunted citadel fountain gazebo — climbable stone basin + eerie emerald lantern light!
         place('wall-low', wx, 0, wz, 0, 2.16);
-        // Sparkling water surface nestled inside the rim (water.glb maxY=0.2)
         const wScale = 1.88;
         place('water', wx + wScale * 0.5, 1.04 - 0.2 * wScale, wz - wScale * 0.5, 0, wScale);
-        // 4 corner stone columns supporting a round timber gazebo roof
         const colOff = 0.86;
         for (const sx of [-1, 1]) {
           for (const sz of [-1, 1]) {
@@ -356,98 +440,243 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
           }
         }
         place('overhang-round', wx, 3.6, wz, 0, 2.75);
-        // Climbable stone basin platform!
+        // Hanging glowing lantern inside the central gazebo
+        const gazeboLight = new THREE.PointLight(0xffaa44, 5.0, 28, 1.5);
+        gazeboLight.position.set(wx, 3.15, wz);
+        group.add(gazeboLight);
+        const gFlame = new THREE.Mesh(flameGeo, warmFlameMat);
+        gFlame.position.set(wx, 3.15, wz);
+        group.add(gFlame);
+        const gHalo = new THREE.Mesh(glowGeo, warmGlowMat);
+        gHalo.position.set(wx, 3.15, wz);
+        group.add(gHalo);
+        lanterns.push({ light: gazeboLight, flame: gFlame, baseIntensity: 5.0, phase: 0.4 });
+
         addBox(wx, wz, 1.08, 1.08, GROUND_Y + 0.88);
       } else if (ch === '~') {
-        // Canal water (pivot is [-1..0, 0..1], maxY=0.2 => at y=-0.78 top sits at +0.02 inside stone curbs)
+        // Dark misty canal / harbor water
         place('water', wx + half, -0.78, wz - half);
-        // Timber canal safety fences along north/south cobblestone banks
         if (cellAt(row - 1, col) !== '~' && cellAt(row - 1, col) !== '=') {
           place('fence-wood', wx, GROUND_Y, wz - half + 0.2, 0);
         }
         if (cellAt(row + 1, col) !== '~' && cellAt(row + 1, col) !== '=') {
           place('fence-wood', wx, GROUND_Y, wz + half - 0.2, 0);
         }
-        // Keep kitty dry on the embankments & bridges
         addBox(wx, wz, half, half);
       } else if (ch === '=') {
-        // Wooden bridge over the canal!
+        // Wooden bridge / harbor pier over dark water
         place('water', wx + half, -0.78, wz - half);
-        // wood-floor maxY=0.13 => at y = GROUND_Y - 0.13*TILE_SIZE (-0.32) deck is flush at GROUND_Y
         place('wood-floor', wx, GROUND_Y - 0.13 * TILE_SIZE, wz, 0);
-        // Side timber railings on the West & East bridge edges
-        place('fence-wood', wx - half + 0.2, GROUND_Y, wz, Math.PI / 2);
-        place('fence-wood', wx + half - 0.2, GROUND_Y, wz, Math.PI / 2);
-        // Narrow railing colliders so kitty stays on the bridge
-        addBox(wx - half + 0.15, wz, 0.18, half);
-        addBox(wx + half - 0.15, wz, 0.18, half);
+        // Add railings only along sides adjacent to water
+        const waterW = cellAt(row, col - 1) === '~';
+        const waterE = cellAt(row, col + 1) === '~';
+        const waterN = cellAt(row - 1, col) === '~';
+        const waterS = cellAt(row + 1, col) === '~';
+        if (waterW) {
+          place('fence-wood', wx - half + 0.2, GROUND_Y, wz, Math.PI / 2);
+          addBox(wx - half + 0.15, wz, 0.18, half);
+        }
+        if (waterE) {
+          place('fence-wood', wx + half - 0.2, GROUND_Y, wz, Math.PI / 2);
+          addBox(wx + half - 0.15, wz, 0.18, half);
+        }
+        if (waterN) {
+          place('fence-wood', wx, GROUND_Y, wz - half + 0.2, 0);
+          addBox(wx, wz - half + 0.15, half, 0.18);
+        }
+        if (waterS) {
+          place('fence-wood', wx, GROUND_Y, wz + half - 0.2, 0);
+          addBox(wx, wz + half - 0.15, half, 0.18);
+        }
       } else if (ch === 'b') {
-        // Climbable market crates & barrel stack! (crate top at GROUND_Y + 1.2)
+        // Climbable market & dock crates/barrels!
         place('detail-crate', wx - 0.55, GROUND_Y, wz - 0.35, 0.2, TILE_SIZE);
         place('detail-crate-small', wx + 0.55, GROUND_Y, wz + 0.45, -0.3, TILE_SIZE);
         place('barrels', wx + 0.45, GROUND_Y, wz - 0.5, 0.4, TILE_SIZE * 0.65);
         place('detail-barrel', wx - 0.65, GROUND_Y, wz + 0.55, 0, TILE_SIZE);
-        // Single clean climbable platform box (top at GROUND_Y + 1.2)
         addBox(wx, wz, TILE_SIZE * 0.34, TILE_SIZE * 0.34, GROUND_Y + 1.2);
+      } else if (ch === 'f') {
+        // Spooky wrought-iron graveyard fence
+        const horiz = cellAt(row, col - 1) === 'f' || cellAt(row, col + 1) === 'f';
+        const fenceRot = horiz ? 0 : Math.PI / 2;
+        place('fence', wx, GROUND_Y - 0.18, wz, fenceRot, TILE_SIZE);
+        if (horiz) {
+          addBox(wx, wz, half, 0.25);
+        } else {
+          addBox(wx, wz, 0.25, half);
+        }
+      } else if (ch === 'r') {
+        // Crumbling tombstones & crooked ancient pillars
+        const seed = row * 17 + col * 31;
+        const colKey: ModelKey = seed % 2 === 0 ? 'column-damaged' : 'column-paint-damaged';
+        const pillar = place(colKey, wx - 0.5, GROUND_Y - 0.18, wz + 0.3, seed * 0.5, 2.2);
+        pillar.rotation.z = ((seed % 5) - 2) * 0.06;
+        if (seed % 3 === 0) {
+          place('tree-shrub', wx + 0.7, GROUND_Y - 0.18, wz - 0.5, seed, 2.2);
+        }
+        addBox(wx - 0.5, wz + 0.3, 0.35, 0.35, GROUND_Y + 1.1);
+      } else if (ch === 'u') {
+        // Ruined chapel side walls & crumbling arches
+        place('floor-flat', wx, 0, wz, 0);
+        place('column-damaged', wx - 1.2, GROUND_Y, wz - 1.2, 0.2, 3.6);
+        place('column-paint-damaged', wx + 1.2, GROUND_Y, wz + 1.1, 1.1, 3.1);
+        addBox(wx - 1.2, wz - 1.2, 0.4, 0.4);
+        addBox(wx + 1.2, wz + 1.1, 0.4, 0.4);
+      } else if (ch === 'U') {
+        // Ruined Chapel Centerpiece — walkable gothic archway + eerie ghostly beacon!
+        place('floor', wx, 0, wz, 0);
+        place('wall-gate', wx, 0, wz, 0);
+        const eerieLight = new THREE.PointLight(0x5effc4, 4.6, 26, 1.5);
+        eerieLight.position.set(wx, 2.4, wz);
+        group.add(eerieLight);
+        const rFlame = new THREE.Mesh(flameGeo, eerieFlameMat);
+        rFlame.position.set(wx, 2.4, wz);
+        group.add(rFlame);
+        const rHalo = new THREE.Mesh(glowGeo, eerieGlowMat);
+        rHalo.position.set(wx, 2.4, wz);
+        group.add(rHalo);
+        lanterns.push({ light: eerieLight, flame: rFlame, baseIntensity: 4.6, phase: 2.1 });
+
+        const pillarHalfThick = TILE_SIZE * 0.13;
+        const pillarOffset = TILE_SIZE * 0.37;
+        addBox(wx - pillarOffset, wz, pillarHalfThick, half);
+        addBox(wx + pillarOffset, wz, pillarHalfThick, half);
       } else if (ch === 't') {
-        // Large retro fantasy tree
+        // Tall dark woodland tree
         const rot = ((row * 7 + col * 3) % 8) * (Math.PI / 4);
-        place('tree-large', wx, GROUND_Y - 0.18, wz, rot, TILE_SIZE * 0.95);
+        place('tree-large', wx, GROUND_Y - 0.18, wz, rot, TILE_SIZE * 1.05);
         addBox(wx, wz, 0.65, 0.65);
       } else if (ch === 's') {
-        // Woodland shrub
+        // Spooky woodland shrub
         const rot = ((row * 5 + col * 2) % 8) * (Math.PI / 4);
-        place('tree-shrub', wx, GROUND_Y - 0.18, wz, rot, TILE_SIZE * 0.85);
+        place('tree-shrub', wx, GROUND_Y - 0.18, wz, rot, TILE_SIZE * 0.9);
       }
     }
   }
 
-  // Extra decorative trees framing the outer meadow horizon so the town feels nestled in a valley
-  const outerTrees: [number, number, number][] = [
-    [-32, -26, 4.4],
-    [-20, -32, 4.0],
-    [16, -33, 4.6],
-    [32, -24, 4.1],
-    [34, 8, 4.5],
-    [31, 28, 4.2],
-    [14, 34, 4.0],
-    [-18, 33, 4.4],
-    [-33, 22, 4.6],
-    [-34, -8, 3.9],
-  ];
-  for (const [tx, tz, sc] of outerTrees) {
-    place('tree-large', tx, GROUND_Y - 0.18, tz, (tx + tz) * 0.3, sc);
+  // Dense outer haunted forest ring beyond the playable map boundary
+  for (let i = 0; i < 44; i++) {
+    const angle = (i / 44) * Math.PI * 2;
+    const dist = 56 + (i % 4) * 5.5;
+    const tx = Math.cos(angle) * dist;
+    const tz = Math.sin(angle) * dist;
+    const sc = 4.2 + (i % 3) * 0.65;
+    place('tree-large', tx, GROUND_Y - 0.18, tz, angle * 2.1, sc);
   }
 
-  // Spinning golden coins around Citty (ground, bridge, fountain, and crate tops!)
-  COIN_PLACEMENTS.forEach((p, index) => {
-    const [wx, wz] = cellToWorld(p.row, p.col);
-    const coinMesh = assets.clone('coin');
-    coinMesh.scale.setScalar(2.1);
-    const baseY = GROUND_Y + 0.68 + (p.extraY ?? 0);
-    coinMesh.position.set(wx, baseY, wz);
-    group.add(coinMesh);
+  // Floating ghostly wisps & fireflies drifting over the graveyard, canal, plaza & woods
+  const wispGeo = new THREE.OctahedronGeometry(0.14, 0);
+  const wispEmeraldMat = new THREE.MeshBasicMaterial({ color: 0x72ffd0 });
+  const wispAmberMat = new THREE.MeshBasicMaterial({ color: 0xffcc66 });
+  const wispCoords: [number, number, number, boolean][] = [
+    // Graveyard & Ruined Chapel (eerie emerald wisps)
+    [0, 1.8, 36, true],
+    [-12, 1.5, 34, true],
+    [12, 1.6, 35, true],
+    [-8, 2.2, 40, true],
+    [9, 2.0, 41, true],
+    [-16, 1.7, 38, true],
+    [16, 1.9, 39, true],
+    // Whispering Docks & Canal (pale emerald mist wisps)
+    [34, 1.4, -4, true],
+    [38, 1.8, 4, true],
+    [36, 1.5, 10, true],
+    [40, 2.1, 0, true],
+    // Citadel & inner canal
+    [0, 2.3, -4, false],
+    [-6, 1.6, 8, true],
+    [6, 1.6, 8, true],
+    // North Hamlet & West Old Town (warm fireflies)
+    [0, 2.0, -34, false],
+    [-14, 1.8, -32, false],
+    [14, 1.9, -32, false],
+    [-34, 1.8, 0, false],
+    [-32, 2.1, -12, false],
+    [-32, 1.7, 14, false],
+    // Outer shadow woods
+    [-40, 2.4, -36, true],
+    [40, 2.2, -36, true],
+    [-40, 2.1, 36, true],
+    [40, 2.5, 36, true],
+  ];
 
-    coins.push({
-      mesh: coinMesh,
-      position: new THREE.Vector3(wx, baseY, wz),
-      baseY,
-      collected: false,
-      phase: index * 0.55,
+  wispCoords.forEach(([x, y, z, eerie], idx) => {
+    const mesh = new THREE.Mesh(wispGeo, eerie ? wispEmeraldMat : wispAmberMat);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    wisps.push({
+      mesh,
+      origin: new THREE.Vector3(x, y, z),
+      phase: idx * 0.9,
+      speed: 0.9 + (idx % 5) * 0.22,
+      radius: 1.0 + (idx % 3) * 0.55,
     });
   });
 
-  // Fluffy drifting clouds high above the castle towers
+  // Full Moon & starry night sky
+  const moonGroup = new THREE.Group();
+  moonGroup.position.set(-46, 52, -78);
+  const moon = new THREE.Mesh(
+    new THREE.SphereGeometry(6.8, 20, 20),
+    new THREE.MeshBasicMaterial({ color: 0xeaf2ff, fog: false }),
+  );
+  moonGroup.add(moon);
+  const moonHalo = new THREE.Mesh(
+    new THREE.SphereGeometry(10.5, 16, 16),
+    new THREE.MeshBasicMaterial({
+      color: 0x7c9ed6,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+      fog: false,
+    }),
+  );
+  moonGroup.add(moonHalo);
+  group.add(moonGroup);
+
+  // Subtle twinkling starfield high overhead
+  const starCount = 260;
+  const starPositions = new Float32Array(starCount * 3);
+  let starSeed = 7919;
+  const starRand = (): number => {
+    starSeed = (starSeed * 16807) % 2147483647;
+    return (starSeed - 1) / 2147483646;
+  };
+  for (let i = 0; i < starCount; i++) {
+    const theta = starRand() * Math.PI * 2;
+    const phi = 0.18 + starRand() * 0.95;
+    const r = 130;
+    starPositions[i * 3] = Math.cos(theta) * Math.sin(phi) * r;
+    starPositions[i * 3 + 1] = Math.cos(phi) * r + 15;
+    starPositions[i * 3 + 2] = Math.sin(theta) * Math.sin(phi) * r;
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+  const stars = new THREE.Points(
+    starGeo,
+    new THREE.PointsMaterial({
+      color: 0xd9e8ff,
+      size: 0.9,
+      sizeAttenuation: true,
+      transparent: true,
+      opacity: 0.75,
+      fog: false,
+    }),
+  );
+  group.add(stars);
+
+  // Moody moonlit clouds drifting slowly across the night sky
   const cloudConfigs: [number, number, number, number, number][] = [
-    [-22, 19, -18, 4.0, 0.52],
-    [6, 21, -22, 4.5, 0.4],
-    [24, 18.5, -5, 3.6, 0.62],
-    [-16, 20, 16, 4.1, 0.46],
-    [14, 22, 20, 4.8, 0.34],
+    [-42, 26, -38, 5.0, 0.35],
+    [10, 29, -46, 5.8, 0.26],
+    [40, 25, -10, 4.4, 0.42],
+    [-30, 27, 28, 5.2, 0.31],
+    [22, 30, 36, 5.6, 0.24],
+    [-8, 28, 4, 4.6, 0.38],
   ];
   for (const [cx, cy, cz, scale, speed] of cloudConfigs) {
     const cloudMesh = assets.clone('cloud');
-    cloudMesh.scale.set(scale * 1.4, scale * 0.75, scale);
+    cloudMesh.scale.set(scale * 1.5, scale * 0.72, scale);
     cloudMesh.position.set(cx, cy, cz);
     cloudMesh.traverse((o) => {
       if (o instanceof THREE.Mesh) {
@@ -459,16 +688,39 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
     clouds.push({ mesh: cloudMesh, speed, baseY: cy });
   }
 
-  // Spawn kitty on the main cobblestone street just south of the town fountain facing North
-  const [spawnX, spawnZ] = cellToWorld(6, 6);
+  // Spawn kitty in the center of Citadel Square facing North toward the Haunted Fountain
+  const [spawnX, spawnZ] = cellToWorld(12, 12);
   const spawnPoint = new THREE.Vector3(spawnX, GROUND_Y, spawnZ);
+
+  const getDistrictName = (x: number, z: number): string => {
+    const col = Math.round(x / TILE_SIZE + halfCols);
+    const row = Math.round(z / TILE_SIZE + halfRows);
+    if (row >= 7 && row <= 17 && col >= 7 && col <= 17) {
+      return 'Citadel Square';
+    }
+    if (row <= 0 || row >= rows - 1 || col <= 0 || col >= cols - 1) {
+      return 'Shadow Woods';
+    }
+    if (row <= 6) {
+      return 'North Hamlet';
+    }
+    if (row >= 18) {
+      return col >= 5 && col <= 19 ? 'Old Graveyard' : 'South Outskirts';
+    }
+    if (col >= 18) {
+      return 'Whispering Docks';
+    }
+    return 'West Old Town';
+  };
 
   return {
     group,
     colliders,
-    coins,
     clouds,
+    lanterns,
+    wisps,
     spawnPoint,
     worldHalfSize: (Math.max(rows, cols) * TILE_SIZE) / 2 - 0.5,
+    getDistrictName,
   };
 }
