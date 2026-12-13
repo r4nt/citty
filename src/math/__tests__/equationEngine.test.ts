@@ -6,10 +6,13 @@ import {
   combineTwoTiles,
   createEquationState,
   formatTile,
+  getCombineChallenge,
   getEquationStepHint,
+  getSingleTileChallenge,
   isEquationSolved,
   parseAndValidateUserEquation,
   undoEquationStep,
+  verifyAndResolveChallenge,
 } from '../equationEngine';
 
 describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', () => {
@@ -146,6 +149,52 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     clickSingleTile(s, 'left', s.left[0].id);
     clickSingleTile(s, 'right', s.right[0].id);
     expect(isEquationSolved(s)).toBe(true);
+  });
+
+  it('requires entering exact mental-math results when cancelling (0), combining (11-3=8), dividing (8:2=4), and expanding brackets (3(x+5) -> 3x+15)', () => {
+    const st = createEquationState({
+      left: [{ kind: 'bracket', mult: 3, xCoeff: 1, constVal: 5 }],
+      right: [{ kind: 'const', value: 27 }],
+      targetX: 4,
+    });
+
+    // 1. Bracket 3(x + 5) -> must enter xCoeff=3 AND constVal=15!
+    const brCh = getSingleTileChallenge(st, 'left', st.left[0].id);
+    expect(brCh.ok).toBe(true);
+    if (!brCh.ok) throw new Error('expected bracket challenge');
+    // Wrong constant (3*5 != 8) must be rejected without mutating!
+    expect(verifyAndResolveChallenge(st, brCh.challenge, { xCoeff: 3, constVal: 8 }).ok).toBe(false);
+    expect(st.left[0].kind).toBe('bracket');
+    // Correct (3x + 15) expands cleanly!
+    expect(verifyAndResolveChallenge(st, brCh.challenge, { xCoeff: 3, constVal: 15 }).outcome).toBe('expanded');
+    expect(st.left.length).toBe(2);
+
+    // 2. Subtract 15 from both sides -> +15 and -15 must enter 0 to cancel!
+    expect(applyOperationToBothSides(st, 'sub', 15, false).ok).toBe(true);
+    const cancelCh = getCombineChallenge(st, 'left', st.left[1].id, st.left[2].id);
+    expect(cancelCh.ok && 'challenge' in cancelCh).toBe(true);
+    if (!cancelCh.ok || !('challenge' in cancelCh)) throw new Error('expected combine challenge');
+    expect(verifyAndResolveChallenge(st, cancelCh.challenge, { val: 30 }).ok).toBe(false);
+    expect(verifyAndResolveChallenge(st, cancelCh.challenge, { val: 0 }).outcome).toBe('cancelled');
+
+    // 3. Right side 27 - 15 -> must enter 12!
+    const rhsCh = getCombineChallenge(st, 'right', st.right[0].id, st.right[1].id);
+    expect(rhsCh.ok && 'challenge' in rhsCh).toBe(true);
+    if (!rhsCh.ok || !('challenge' in rhsCh)) throw new Error('expected rhs combine');
+    expect(verifyAndResolveChallenge(st, rhsCh.challenge, { val: 11 }).ok).toBe(false);
+    expect(verifyAndResolveChallenge(st, rhsCh.challenge, { val: 12 }).outcome).toBe('combined');
+
+    // 4. Divide both sides by 3 -> must enter 1 for 3x:3 and 4 for 12:3!
+    expect(applyOperationToBothSides(st, 'div', 3, false).ok).toBe(true);
+    const divL = getSingleTileChallenge(st, 'left', st.left[0].id);
+    const divR = getSingleTileChallenge(st, 'right', st.right[0].id);
+    expect(divL.ok && divR.ok).toBe(true);
+    if (!divL.ok || !divR.ok) throw new Error('expected div challenges');
+    expect(verifyAndResolveChallenge(st, divL.challenge, { val: 3 }).ok).toBe(false);
+    expect(verifyAndResolveChallenge(st, divL.challenge, { val: 1 }).outcome).toBe('simplified');
+    expect(verifyAndResolveChallenge(st, divR.challenge, { val: 5 }).ok).toBe(false);
+    expect(verifyAndResolveChallenge(st, divR.challenge, { val: 4 }).outcome).toBe('simplified');
+    expect(isEquationSolved(st)).toBe(true);
   });
 
   it('guarantees strict monotonic difficulty scaling on g7-equations & 2-phase modeling on g7-word-equations', () => {

@@ -2,16 +2,20 @@ import { Lang, pick } from '../i18n/strings';
 import {
   applyOperationToBothSides,
   BalanceOp,
-  clickSingleTile,
   combineTwoTiles,
   createEquationState,
   EqSide,
   EquationState,
   formatTile,
+  getCombineChallenge,
   getEquationStepHint,
+  getSingleTileChallenge,
   isEquationSolved,
   parseAndValidateUserEquation,
+  TileResolutionChallenge,
+  TileResolutionInput,
   undoEquationStep,
+  verifyAndResolveChallenge,
 } from '../math/equationEngine';
 import type { EquationSpec } from '../math/types';
 import type { StructuredUserAnswer } from '../math/validator';
@@ -40,8 +44,70 @@ export function createEquationSolverWidget(
   let opValueText = '';
   let opIsX = false;
   let feedback: { kind: 'error' | 'info' | 'success'; text: string } | null = null;
+  let pendingChallenge: TileResolutionChallenge | null = null;
+  let resSlot1 = '';
+  let resSlot2 = '';
+  let resActiveSlot: 1 | 2 = 1;
   let solvedReady = false;
   let submitted = false;
+
+  const clearPendingChallenge = () => {
+    pendingChallenge = null;
+    resSlot1 = '';
+    resSlot2 = '';
+    resActiveSlot = 1;
+  };
+
+  const openChallenge = (ch: TileResolutionChallenge) => {
+    pendingChallenge = ch;
+    resSlot1 = '';
+    resSlot2 = '';
+    resActiveSlot = 1;
+    selectedTile = null;
+    feedback = null;
+    render();
+  };
+
+  const parseStrictInt = (raw: string): number | undefined => {
+    const cleaned = raw.trim().replace('−', '-');
+    if (cleaned === '' || cleaned === '-') return undefined;
+    const n = Number(cleaned);
+    return Number.isFinite(n) && Number.isInteger(n) ? n : undefined;
+  };
+
+  const isTwoSlotChallenge = (ch: TileResolutionChallenge | null): boolean =>
+    Boolean(ch && ch.kind === 'bracket' && ch.needsX && ch.needsConst);
+
+  const handleResolveSubmit = () => {
+    if (!pendingChallenge || submitted) return;
+    const input: TileResolutionInput = {};
+    if (pendingChallenge.kind === 'combine' || pendingChallenge.kind === 'div') {
+      input.val = parseStrictInt(resSlot1);
+    } else if (pendingChallenge.needsX && pendingChallenge.needsConst) {
+      input.xCoeff = parseStrictInt(resSlot1);
+      input.constVal = parseStrictInt(resSlot2);
+    } else if (pendingChallenge.needsX) {
+      input.xCoeff = parseStrictInt(resSlot1);
+    } else {
+      input.constVal = parseStrictInt(resSlot1);
+    }
+
+    const res = verifyAndResolveChallenge(state, pendingChallenge, input);
+    if (res.ok) {
+      clearPendingChallenge();
+      feedback = res.message
+        ? {
+            kind: res.outcome === 'cancelled' || res.outcome === 'expanded' || res.outcome === 'simplified' ? 'success' : 'info',
+            text: pick(res.message, lang),
+          }
+        : null;
+      render();
+      triggerSolvedIfDone();
+    } else {
+      feedback = res.message ? { kind: 'error', text: pick(res.message, lang) } : null;
+      render();
+    }
+  };
 
   const confirmSolved = () => {
     if (submitted || !isEquationSolved(state)) return;
@@ -138,14 +204,16 @@ export function createEquationSolverWidget(
     const tile = state[side].find((t) => t.id === tileId);
     if (!tile) return;
 
-    // 1. Single-click expands brackets or simplifies divisions immediately!
+    // Clicking any tile while a resolution prompt is open resets the prompt cleanly
+    if (pendingChallenge) {
+      clearPendingChallenge();
+    }
+
+    // 1. Clicking a bracket or division tile asks the student to enter the computed result!
     if (tile.kind === 'bracket' || tile.kind === 'div') {
-      const res = clickSingleTile(state, side, tileId);
-      selectedTile = null;
-      if (res.ok) {
-        feedback = res.message ? { kind: 'success', text: pick(res.message, lang) } : null;
-        render();
-        triggerSolvedIfDone();
+      const chRes = getSingleTileChallenge(state, side, tileId);
+      if (chRes.ok) {
+        openChallenge(chRes.challenge);
       }
       return;
     }
@@ -157,8 +225,8 @@ export function createEquationSolverWidget(
         kind: 'info',
         text:
           lang === 'de'
-            ? 'Klicke eine zweite passende Kachel auf derselben Seite zum Wegkürzen oder Zusammenfassen!'
-            : 'Click a second matching tile on the same side to cancel out or combine!',
+            ? 'Klicke eine zweite passende Kachel auf derselben Seite — dann gib das Ergebnis ein!'
+            : 'Click a second matching tile on the same side — then enter the result!',
       };
       render();
       return;
@@ -171,17 +239,23 @@ export function createEquationSolverWidget(
       return;
     }
 
-    const res = combineTwoTiles(state, side, selectedTile.id, tileId);
-    selectedTile = null;
-    if (res.ok) {
-      feedback = res.message
-        ? { kind: res.outcome === 'cancelled' ? 'success' : 'info', text: pick(res.message, lang) }
-        : null;
+    const combRes = getCombineChallenge(state, side, selectedTile.id, tileId);
+    if (!combRes.ok) {
+      selectedTile = null;
+      feedback = combRes.message ? { kind: 'error', text: pick(combRes.message, lang) } : null;
+      render();
+      return;
+    }
+    if ('autoDropZero' in combRes && combRes.autoDropZero) {
+      const drop = combineTwoTiles(state, side, selectedTile.id, tileId);
+      selectedTile = null;
+      feedback = drop.message ? { kind: 'success', text: pick(drop.message, lang) } : null;
       render();
       triggerSolvedIfDone();
-    } else {
-      feedback = res.message ? { kind: 'error', text: pick(res.message, lang) } : null;
-      render();
+      return;
+    }
+    if ('challenge' in combRes) {
+      openChallenge(combRes.challenge);
     }
   };
 
@@ -201,6 +275,55 @@ export function createEquationSolverWidget(
         e.preventDefault();
         e.stopPropagation();
         writeText += e.key.toLowerCase();
+        render();
+      }
+      return;
+    }
+
+    // Resolution card keyboard handling when entering a tile computation!
+    if (pendingChallenge) {
+      const twoSlot = isTwoSlotChallenge(pendingChallenge);
+      const getSlot = () => (resActiveSlot === 2 && twoSlot ? resSlot2 : resSlot1);
+      const setSlot = (val: string) => {
+        if (resActiveSlot === 2 && twoSlot) resSlot2 = val;
+        else resSlot1 = val;
+      };
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        clearPendingChallenge();
+        feedback = null;
+        render();
+      } else if (e.key === 'Tab' && twoSlot) {
+        e.preventDefault();
+        e.stopPropagation();
+        resActiveSlot = resActiveSlot === 1 ? 2 : 1;
+        render();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (twoSlot && resActiveSlot === 1 && resSlot2 === '') {
+          resActiveSlot = 2;
+          render();
+        } else {
+          handleResolveSubmit();
+        }
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        e.stopPropagation();
+        setSlot(getSlot().slice(0, -1));
+        render();
+      } else if (e.key === '-') {
+        e.preventDefault();
+        e.stopPropagation();
+        const cur = getSlot();
+        setSlot(cur.startsWith('-') ? cur.slice(1) : `-${cur}`);
+        render();
+      } else if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const cur = getSlot();
+        if (cur.length < 5) setSlot(cur + e.key);
         render();
       }
       return;
@@ -370,7 +493,12 @@ export function createEquationSolverWidget(
       state[side].forEach((tile, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        const isSel = selectedTile?.side === side && selectedTile.id === tile.id;
+        const isSel =
+          (selectedTile?.side === side && selectedTile.id === tile.id) ||
+          (pendingChallenge?.side === side &&
+            (pendingChallenge.kind === 'combine'
+              ? pendingChallenge.idA === tile.id || pendingChallenge.idB === tile.id
+              : pendingChallenge.tileId === tile.id));
         btn.className = `eq-tile eq-tile-${tile.kind} ${isSel ? 'selected' : ''}`;
         btn.textContent = formatTile(tile, idx === 0);
         btn.title =
@@ -436,6 +564,129 @@ export function createEquationSolverWidget(
 
       confirmRow.append(undoSolvedBtn, confirmBtn);
       wrap.appendChild(confirmRow);
+      return;
+    }
+
+    // Inline Mental-Math Resolution Panel when simplifying/cancelling/expanding clicked tile(s)!
+    if (pendingChallenge) {
+      const ch = pendingChallenge;
+      const twoSlot = isTwoSlotChallenge(ch);
+      const resCard = document.createElement('div');
+      resCard.className = 'eq-resolve-panel';
+
+      const resHeader = document.createElement('div');
+      resHeader.className = 'eq-resolve-header';
+      resHeader.textContent =
+        ch.kind === 'bracket'
+          ? lang === 'de'
+            ? '🧮 Multipliziere die Klammer selbst aus:'
+            : '🧮 Expand the brackets yourself:'
+          : ch.kind === 'div'
+            ? lang === 'de'
+              ? '🧮 Rechne die Division aus:'
+              : '🧮 Compute the division:'
+            : lang === 'de'
+              ? '🧮 Rechne aus (gib 0 ein, wenn sie sich wegkürzen!):'
+              : '🧮 Compute the result (enter 0 if they cancel out!):';
+      resCard.appendChild(resHeader);
+
+      const exprRow = document.createElement('div');
+      exprRow.className = 'eq-resolve-expr-row';
+
+      const lhsSpan = document.createElement('span');
+      lhsSpan.className = 'eq-resolve-lhs';
+      lhsSpan.textContent = `${ch.promptExpr}  =`;
+      exprRow.appendChild(lhsSpan);
+
+      const makeSlotBtn = (slotIdx: 1 | 2, val: string, suffix?: string) => {
+        const group = document.createElement('span');
+        group.className = 'eq-resolve-slot-group';
+        const sBtn = document.createElement('button');
+        sBtn.type = 'button';
+        const isActive = twoSlot ? resActiveSlot === slotIdx : true;
+        sBtn.className = `eq-resolve-slot ${isActive ? 'active' : ''} ${val === '' ? 'placeholder' : ''}`;
+        sBtn.textContent = val || '?';
+        sBtn.addEventListener('click', () => {
+          resActiveSlot = slotIdx;
+          render();
+        });
+        group.appendChild(sBtn);
+        if (suffix) {
+          const suf = document.createElement('span');
+          suf.className = 'eq-resolve-suffix';
+          suf.textContent = suffix;
+          group.appendChild(suf);
+        }
+        return group;
+      };
+
+      if (ch.kind === 'bracket' && ch.needsX && ch.needsConst) {
+        exprRow.appendChild(makeSlotBtn(1, resSlot1, 'x'));
+        const plusSep = document.createElement('span');
+        plusSep.className = 'eq-resolve-plus';
+        plusSep.textContent = '+';
+        exprRow.appendChild(plusSep);
+        exprRow.appendChild(makeSlotBtn(2, resSlot2));
+      } else {
+        const isXResult =
+          (ch.kind === 'combine' && ch.termKind === 'x') ||
+          (ch.kind === 'div' && ch.termKind === 'x') ||
+          (ch.kind === 'bracket' && ch.needsX);
+        exprRow.appendChild(makeSlotBtn(1, resSlot1, isXResult ? 'x' : undefined));
+      }
+      resCard.appendChild(exprRow);
+
+      // Compact touch digit strip for entering the computed value(s)
+      const digitRow = document.createElement('div');
+      digitRow.className = 'eq-digit-strip';
+      const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '±', '⌫'];
+      for (const d of digits) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `eq-digit-key ${d === '⌫' ? 'action' : ''}`;
+        btn.textContent = d;
+        btn.addEventListener('click', () => {
+          const getSlot = () => (resActiveSlot === 2 && twoSlot ? resSlot2 : resSlot1);
+          const setSlot = (v: string) => {
+            if (resActiveSlot === 2 && twoSlot) resSlot2 = v;
+            else resSlot1 = v;
+          };
+          const cur = getSlot();
+          if (d === '⌫') {
+            setSlot(cur.slice(0, -1));
+          } else if (d === '±') {
+            setSlot(cur.startsWith('-') ? cur.slice(1) : `-${cur}`);
+          } else if (cur.length < 5) {
+            setSlot(cur + d);
+          }
+          render();
+        });
+        digitRow.appendChild(btn);
+      }
+      resCard.appendChild(digitRow);
+
+      const actionRow = document.createElement('div');
+      actionRow.className = 'eq-confirm-row';
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'mini-btn';
+      cancelBtn.textContent = lang === 'de' ? '✕ Abbrechen' : '✕ Cancel';
+      cancelBtn.addEventListener('click', () => {
+        clearPendingChallenge();
+        feedback = null;
+        render();
+      });
+
+      const okBtn = document.createElement('button');
+      okBtn.type = 'button';
+      okBtn.className = 'primary-btn eq-confirm-btn';
+      okBtn.textContent = lang === 'de' ? '✓ Auflösen' : '✓ Resolve';
+      okBtn.addEventListener('click', handleResolveSubmit);
+
+      actionRow.append(cancelBtn, okBtn);
+      resCard.appendChild(actionRow);
+      wrap.appendChild(resCard);
       return;
     }
 

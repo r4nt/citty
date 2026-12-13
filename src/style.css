@@ -1882,6 +1882,75 @@ body,
   font-size: 1rem;
 }
 
+.eq-resolve-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(30, 41, 78, 0.94), rgba(15, 23, 42, 0.96));
+  border: 2px solid rgba(251, 191, 36, 0.65);
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.22);
+}
+
+.eq-resolve-header {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #fde68a;
+  text-align: center;
+}
+
+.eq-resolve-expr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 4px;
+}
+
+.eq-resolve-lhs {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.eq-resolve-slot-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.eq-resolve-slot {
+  appearance: none;
+  min-width: 58px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: rgba(9, 13, 26, 0.95);
+  border: 2px solid rgba(148, 163, 184, 0.45);
+  color: #62ffd0;
+  font-size: 1.25rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.eq-resolve-slot.active {
+  border-color: #fde047;
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.35);
+}
+
+.eq-resolve-slot.placeholder {
+  color: rgba(148, 163, 184, 0.7);
+}
+
+.eq-resolve-suffix,
+.eq-resolve-plus {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: #e9d5ff;
+}
+
 .eq-pan {
   flex: 1 1 130px;
   display: flex;

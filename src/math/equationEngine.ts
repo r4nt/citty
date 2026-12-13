@@ -23,6 +23,44 @@ export interface StepActionResult {
   message?: BiText;
 }
 
+export type TileResolutionChallenge =
+  | {
+      kind: 'combine';
+      side: EqSide;
+      idA: string;
+      idB: string;
+      termKind: 'const' | 'x';
+      promptExpr: string;
+      expectedVal: number;
+    }
+  | {
+      kind: 'div';
+      side: EqSide;
+      tileId: string;
+      termKind: 'const' | 'x';
+      promptExpr: string;
+      expectedVal: number;
+    }
+  | {
+      kind: 'bracket';
+      side: EqSide;
+      tileId: string;
+      promptExpr: string;
+      needsX: boolean;
+      needsConst: boolean;
+      expectedX: number;
+      expectedConst: number;
+    };
+
+export interface TileResolutionInput {
+  /** Entered result for combine ('const' or 'x' coeff) or division ('const' or 'x' coeff). */
+  val?: number;
+  /** Entered x-coefficient when expanding a bracket with x. */
+  xCoeff?: number;
+  /** Entered constant when expanding a bracket with a constant. */
+  constVal?: number;
+}
+
 let nextTileSeq = 1;
 function makeId(): string {
   return `t${nextTileSeq++}`;
@@ -413,6 +451,230 @@ export function combineTwoTiles(
       en: 'You can’t mix x-terms with plain numbers — only combine like terms!',
     },
   };
+}
+
+/**
+ * Builds the mental-math resolution challenge when a student clicks a bracket or division tile,
+ * requiring them to enter the computed result (e.g. 3(x + 5) -> 3x + 15, or 8 : 2 -> 4).
+ */
+export function getSingleTileChallenge(
+  state: EquationState,
+  side: EqSide,
+  tileId: string,
+): { ok: true; challenge: TileResolutionChallenge } | { ok: false } {
+  const tile = state[side].find((t) => t.id === tileId);
+  if (!tile) return { ok: false };
+
+  if (tile.kind === 'div') {
+    const expectedVal = tile.innerVal / tile.divisor;
+    return {
+      ok: true,
+      challenge: {
+        kind: 'div',
+        side,
+        tileId,
+        termKind: tile.innerKind,
+        promptExpr: formatTile(tile, true),
+        expectedVal,
+      },
+    };
+  }
+
+  if (tile.kind === 'bracket') {
+    const expectedX = tile.mult * tile.xCoeff;
+    const expectedConst = tile.mult * tile.constVal;
+    return {
+      ok: true,
+      challenge: {
+        kind: 'bracket',
+        side,
+        tileId,
+        promptExpr: formatTile(tile, true),
+        needsX: expectedX !== 0,
+        needsConst: expectedConst !== 0 || expectedX === 0,
+        expectedX,
+        expectedConst,
+      },
+    };
+  }
+
+  return { ok: false };
+}
+
+/**
+ * Builds the mental-math resolution challenge when a student clicks two tiles on the same side
+ * (e.g. +3 and -3 -> enter 0 to cancel; 11 and -3 -> enter 8; 5x and -2x -> enter 3 for 3x).
+ */
+export function getCombineChallenge(
+  state: EquationState,
+  side: EqSide,
+  idA: string,
+  idB: string,
+):
+  | { ok: true; challenge: TileResolutionChallenge }
+  | { ok: true; autoDropZero: true }
+  | { ok: false; message?: BiText } {
+  if (idA === idB) return { ok: false };
+  const list = state[side];
+  const a = list.find((t) => t.id === idA);
+  const b = list.find((t) => t.id === idB);
+  if (!a || !b) return { ok: false };
+
+  if (a.kind === 'const' && b.kind === 'const') {
+    const expr = `${formatTile(a, true)} ${formatTile(b, false)}`;
+    return {
+      ok: true,
+      challenge: {
+        kind: 'combine',
+        side,
+        idA,
+        idB,
+        termKind: 'const',
+        promptExpr: expr,
+        expectedVal: a.value + b.value,
+      },
+    };
+  }
+
+  if (a.kind === 'x' && b.kind === 'x') {
+    const expr = `${formatTile(a, true)} ${formatTile(b, false)}`;
+    return {
+      ok: true,
+      challenge: {
+        kind: 'combine',
+        side,
+        idA,
+        idB,
+        termKind: 'x',
+        promptExpr: expr,
+        expectedVal: a.coeff + b.coeff,
+      },
+    };
+  }
+
+  // Dropping a trivial +0 next to an x-term doesn't need extra arithmetic entry
+  if (
+    (a.kind === 'const' && a.value === 0 && b.kind === 'x') ||
+    (b.kind === 'const' && b.value === 0 && a.kind === 'x')
+  ) {
+    return { ok: true, autoDropZero: true };
+  }
+
+  return {
+    ok: false,
+    message: {
+      de: 'x-Kisten und reine Zahlen darf man nicht mischen — fasse nur gleichartige Kacheln zusammen!',
+      en: 'You can’t mix x-terms with plain numbers — only combine like terms!',
+    },
+  };
+}
+
+/**
+ * Validates the student's entered numeric result(s) for a tile resolution challenge
+ * and ONLY mutates the equation state when the calculation is exact!
+ */
+export function verifyAndResolveChallenge(
+  state: EquationState,
+  challenge: TileResolutionChallenge,
+  input: TileResolutionInput,
+): StepActionResult {
+  if (challenge.kind === 'combine') {
+    if (typeof input.val !== 'number' || !Number.isFinite(input.val)) {
+      return {
+        ok: false,
+        message: {
+          de: 'Gib das Ergebnis ein (0, wenn sie sich wegkürzen)!',
+          en: 'Enter the result (0 if they cancel out)!',
+        },
+      };
+    }
+    if (input.val !== challenge.expectedVal) {
+      return {
+        ok: false,
+        message:
+          challenge.expectedVal === 0
+            ? {
+                de: `Noch nicht ganz — rechne nochmal: ${challenge.promptExpr}. Wenn sich Gegenzahlen aufheben, gib 0 ein!`,
+                en: `Not quite — check ${challenge.promptExpr} again! When opposites cancel out, enter 0!`,
+              }
+            : {
+                de: `Noch nicht ganz — rechne nochmal genau: ${challenge.promptExpr}!`,
+                en: `Not quite — double-check ${challenge.promptExpr}!`,
+              },
+      };
+    }
+    return combineTwoTiles(state, challenge.side, challenge.idA, challenge.idB);
+  }
+
+  if (challenge.kind === 'div') {
+    if (typeof input.val !== 'number' || !Number.isFinite(input.val)) {
+      return {
+        ok: false,
+        message: {
+          de: 'Gib das Ergebnis der Division ein!',
+          en: 'Enter the division result!',
+        },
+      };
+    }
+    if (input.val !== challenge.expectedVal) {
+      return {
+        ok: false,
+        message: {
+          de: `Rechne die Division nochmal nach: ${challenge.promptExpr}!`,
+          en: `Double-check that division: ${challenge.promptExpr}!`,
+        },
+      };
+    }
+    return clickSingleTile(state, challenge.side, challenge.tileId);
+  }
+
+  // Bracket expansion check!
+  if (challenge.needsX) {
+    if (typeof input.xCoeff !== 'number' || !Number.isFinite(input.xCoeff)) {
+      return {
+        ok: false,
+        message: {
+          de: 'Gib erst ein, wie viele x beim Ausmultiplizieren entstehen!',
+          en: 'Enter how many x-terms you get when expanding!',
+        },
+      };
+    }
+  }
+  if (challenge.needsConst) {
+    if (typeof input.constVal !== 'number' || !Number.isFinite(input.constVal)) {
+      return {
+        ok: false,
+        message: {
+          de: 'Gib auch die ausmultiplizierte Zahl ein (z.B. 3 · 5 = 15)!',
+          en: 'Also enter the expanded number part (e.g. 3 × 5 = 15)!',
+        },
+      };
+    }
+  }
+
+  const xOk = !challenge.needsX || input.xCoeff === challenge.expectedX;
+  const cOk = !challenge.needsConst || input.constVal === challenge.expectedConst;
+  if (!xOk || !cOk) {
+    return {
+      ok: false,
+      message: !xOk && cOk
+        ? {
+            de: `Die Zahl stimmt schon! Prüfe nochmal den x-Teil von ${challenge.promptExpr}!`,
+            en: `The number part is right! Double-check the x-part of ${challenge.promptExpr}!`,
+          }
+        : xOk && !cOk
+          ? {
+              de: `Der x-Teil stimmt schon! Multipliziere auch die Zahl in ${challenge.promptExpr} aus!`,
+              en: `The x-part is right! Also multiply the number inside ${challenge.promptExpr}!`,
+            }
+          : {
+              de: `Multipliziere JEDEN Teil in der Klammer aus: ${challenge.promptExpr}!`,
+              en: `Multiply EVERY term inside the brackets: ${challenge.promptExpr}!`,
+            },
+    };
+  }
+
+  return clickSingleTile(state, challenge.side, challenge.tileId);
 }
 
 /** True when x is cleanly isolated (x = targetX OR targetX = x)! */
