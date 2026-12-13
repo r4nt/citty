@@ -12,6 +12,7 @@ import {
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { renderDiagramSVG } from './diagrams';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
+import type { ChapterJumpPreset } from './storyModal';
 
 type PreviewTab = 'adaptive' | 'browser' | 'battle' | 'map';
 type LessonStage = 'lesson' | 'dummy' | 'rate';
@@ -101,6 +102,7 @@ export interface CurriculumPreviewCallbacks {
   onSoundSuccess?: () => void;
   onSoundClick?: () => void;
   onRestartStory?: () => void;
+  onJumpChapter?: (preset: ChapterJumpPreset) => void;
   getMapSnapshot?: () => TownMapSnapshot | null;
 }
 
@@ -404,6 +406,10 @@ export class CurriculumPreviewUI {
     paceBar.querySelector('.pace-banner-top')!.appendChild(btnGroup);
     this.bodyEl.appendChild(paceBar);
 
+    if (this.callbacks.onJumpChapter) {
+      this.bodyEl.appendChild(this.renderChapterJumpBar());
+    }
+
     // Quick 4-tier Spell Switcher so players/parents can jump across difficulty tiers anytime!
     const offers = this.pacing.getSpellChoices(CURRICULUM_SPELLS);
     if (offers.length > 0) {
@@ -663,6 +669,39 @@ export class CurriculumPreviewUI {
     container.appendChild(skullRow);
   }
 
+  private renderChapterJumpBar(): HTMLElement {
+    const lang = getLang();
+    const box = document.createElement('div');
+    box.className = 'pace-banner';
+    const head = document.createElement('div');
+    head.className = 'pace-banner-top';
+    head.innerHTML = `<strong>${lang === 'de' ? '⚡ Kapitel-Sprung (Testen)' : '⚡ Chapter Jump (Test Mode)'}</strong>`;
+    box.appendChild(head);
+
+    const row = document.createElement('div');
+    row.className = 'preview-tier-row';
+    const presets: { id: ChapterJumpPreset; label: { de: string; en: string } }[] = [
+      { id: 'ch1_start', label: { de: '🌲 Kap. 1 Start', en: '🌲 Ch. 1 Start' } },
+      { id: 'ch1_boss', label: { de: '🌿 Kap. 1 Boss', en: '🌿 Ch. 1 Boss' } },
+      { id: 'ch2_start', label: { de: '🔐 Kap. 2: Rettet Lumia!', en: '🔐 Ch. 2: Rescue Lumia!' } },
+      { id: 'ch2_boss', label: { de: '🧙 Kap. 2 Boss (Umbra)', en: '🧙 Ch. 2 Boss (Umbra)' } },
+    ];
+    for (const p of presets) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mini-btn ${p.id === 'ch2_start' ? 'mini-btn-primary' : ''}`;
+      btn.textContent = pick(p.label, lang);
+      btn.addEventListener('click', () => {
+        this.callbacks.onSoundClick?.();
+        this.close();
+        this.callbacks.onJumpChapter?.(p.id);
+      });
+      row.appendChild(btn);
+    }
+    box.appendChild(row);
+    return box;
+  }
+
   private renderMapTab(): void {
     const lang = getLang();
     const snap = this.callbacks.getMapSnapshot?.();
@@ -804,6 +843,9 @@ export class CurriculumPreviewUI {
       </div>
     `;
     this.bodyEl.appendChild(wrap);
+    if (this.callbacks.onJumpChapter) {
+      this.bodyEl.appendChild(this.renderChapterJumpBar());
+    }
   }
 
   private renderBrowserTab(): void {

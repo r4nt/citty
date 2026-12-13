@@ -175,6 +175,9 @@ async function bootstrap(): Promise<void> {
         }, 350);
       }
     },
+    onJumpChapter(preset) {
+      story.jumpToChapter(preset);
+    },
     getMapSnapshot() {
       return cityReady ? game.getMapSnapshot(story.currentChapter) : null;
     },
@@ -264,6 +267,26 @@ async function bootstrap(): Promise<void> {
     },
     onStoryReset() {
       if (cityReady) game.spawnAtPrologue();
+    },
+    onChapterJumped(preset) {
+      if (!cityReady) return;
+      if (preset === 'ch1_start') {
+        game.spawnAtPrologue();
+        window.setTimeout(() => {
+          if (story.phase === 'prologue_woods' && !story.isOpen()) story.openPrologue();
+        }, 350);
+      } else if (preset === 'ch1_boss') {
+        game.spawnAtPrologue();
+        game.enchantCollar(Math.max(1, grimoire.pacing.collarLevel));
+        game.setKittyAppearance(grimoire.pacing.getAppearance());
+        game.syncSavedDefeats(story.collectedShards, false);
+        game.resetPosition();
+      } else {
+        // ch2_start or ch2_boss -> teleport to Citadel Square with Chapter 2 active!
+        game.resetPosition();
+        game.setKittyAppearance(grimoire.pacing.getAppearance());
+      }
+      syncQuestBanner();
     },
     onStoryUpdated() {
       syncQuestBanner();

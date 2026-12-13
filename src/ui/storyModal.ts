@@ -54,6 +54,8 @@ interface SavedStoryState {
   ch2MonstersDefeated?: number;
 }
 
+export type ChapterJumpPreset = 'ch1_start' | 'ch1_boss' | 'ch2_start' | 'ch2_boss';
+
 export interface StoryCallbacks {
   onOpenChanged: (isOpen: boolean) => void;
   onCollarEnchanted: (level: number) => void;
@@ -69,6 +71,7 @@ export interface StoryCallbacks {
   onChapter2BossHitVisual: () => void;
   onChapter2BossDefeated: () => void;
   onStoryReset: () => void;
+  onChapterJumped?: (preset: ChapterJumpPreset) => void;
   onStoryUpdated: () => void;
   onSoundSuccess: () => void;
   onSoundClick: () => void;
@@ -370,6 +373,79 @@ export class StoryModalUI {
     this.callbacks.onChapter2Started();
     this.callbacks.onStoryUpdated();
     this.openMode({ kind: 'ch2_intro', step: 0 });
+  }
+
+  /** Quick chapter switcher for testing any chapter or boss encounter immediately! */
+  jumpToChapter(preset: ChapterJumpPreset): void {
+    if (preset === 'ch1_start') {
+      this.resetStory();
+      this.callbacks.onChapterJumped?.(preset);
+      return;
+    }
+
+    // Ensure player has at least 2 starter spells so battles & code-locks work immediately!
+    if (this.pacing.learnedSpellIds.size === 0) {
+      this.pacing.learnedSpellIds.add('g1-add-10');
+      this.pacing.learnedSpellIds.add('g1-bridge-10');
+    } else if (this.pacing.learnedSpellIds.size === 1) {
+      const next = CURRICULUM_SPELLS.find((s) => !this.pacing.learnedSpellIds.has(s.id));
+      if (next) this.pacing.learnedSpellIds.add(next.id);
+    }
+    if (this.pacing.starlightSparks < 8) {
+      this.pacing.starlightSparks = 8;
+    }
+
+    if (preset === 'ch1_boss') {
+      this.pacing.collarLevel = Math.max(1, this.pacing.collarLevel);
+      this.pacing.save();
+      this.collectedShards.add('hamlet');
+      this.collectedShards.add('docks');
+      this.collectedShards.add('west');
+      this.brokenCodeLocks.clear();
+      this.ch2MonstersDefeated = 0;
+      this.lumiaCoached = true;
+      this.phase = 'boss_ready';
+      this.saveStory();
+      this.close();
+      this.callbacks.onCollarEnchanted(this.pacing.collarLevel);
+      this.callbacks.onChapterJumped?.(preset);
+      this.callbacks.onStoryUpdated();
+      return;
+    }
+
+    // Chapter 2 presets
+    this.pacing.collarLevel = Math.max(2, this.pacing.collarLevel);
+    this.pacing.save();
+    this.collectedShards.add('hamlet');
+    this.collectedShards.add('docks');
+    this.collectedShards.add('west');
+    this.lumiaCoached = true;
+
+    if (preset === 'ch2_start') {
+      this.brokenCodeLocks.clear();
+      this.ch2MonstersDefeated = 0;
+      this.phase = 'ch2_intro';
+      this.saveStory();
+      this.callbacks.onCollarEnchanted(this.pacing.collarLevel);
+      this.callbacks.onChapter2Started();
+      this.callbacks.onChapterJumped?.(preset);
+      this.callbacks.onStoryUpdated();
+      this.openMode({ kind: 'ch2_intro', step: 0 });
+      return;
+    }
+
+    // ch2_boss: All 3 Code-Locks cracked + 3 monsters done -> ready to battle Lord Umbra & free Lumia!
+    this.brokenCodeLocks.add('north');
+    this.brokenCodeLocks.add('docks');
+    this.brokenCodeLocks.add('west');
+    this.ch2MonstersDefeated = 3;
+    this.phase = 'ch2_boss_ready';
+    this.saveStory();
+    this.close();
+    this.callbacks.onCollarEnchanted(this.pacing.collarLevel);
+    this.callbacks.onChapter2Started();
+    this.callbacks.onChapterJumped?.(preset);
+    this.callbacks.onStoryUpdated();
   }
 
   getObjectiveText(): BiText {
