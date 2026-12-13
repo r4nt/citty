@@ -55,7 +55,7 @@ npm run setup:jj
 ## Licenses & Credits
 
 - **Game Code:** MIT License ([LICENSE](./LICENSE))
-- **3D Models:** Kenney (`KenneyNL/Starter-Kit-City-Builder` & `KenneyNL/Starter-Kit-3D-Platformer`) — see [public/assets/kenney/LICENSE.md](./public/assets/kenney/LICENSE.md)
+- **3D Models & Textures:** Kenney (`Retro Fantasy Kit` under CC0 1.0 Universal, plus `KenneyNL/Starter-Kit-3D-Platformer` coins & clouds) — see [public/assets/kenney/retro-fantasy/LICENSE.txt](./public/assets/kenney/retro-fantasy/LICENSE.txt) and [public/assets/kenney/LICENSE.md](./public/assets/kenney/LICENSE.md)
 - **Fonts:**
   - *Lilita One* (SIL Open Font License 1.1) — see [src/assets/fonts/license.txt](./src/assets/fonts/license.txt)
   - *Nunito* via `@fontsource/nunito` (SIL Open Font License 1.1)

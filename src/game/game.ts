@@ -70,8 +70,8 @@ export class CittyGame {
     this.renderer.toneMappingExposure = 1.08;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x8fd3ff);
-    this.scene.fog = new THREE.Fog(0x8fd3ff, 34, 95);
+    this.scene.background = new THREE.Color(0x9bc8e8);
+    this.scene.fog = new THREE.Fog(0x9bc8e8, 42, 118);
 
     this.camera = new THREE.PerspectiveCamera(
       52,
@@ -85,16 +85,16 @@ export class CittyGame {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight(0xdff4ff, 0x6ab04c, 0.95);
+    const hemi = new THREE.HemisphereLight(0xdff2ff, 0x567247, 1.0);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff5dc, 1.55);
-    sun.position.set(22, 34, 18);
+    const sun = new THREE.DirectionalLight(0xffeed0, 1.65);
+    sun.position.set(28, 40, 22);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 4;
-    sun.shadow.camera.far = 90;
-    const d = 28;
+    sun.shadow.camera.far = 110;
+    const d = 36;
     sun.shadow.camera.left = -d;
     sun.shadow.camera.right = d;
     sun.shadow.camera.top = d;
@@ -389,22 +389,18 @@ export class CittyGame {
     this.velocity.y -= 23 * dt;
 
     const pos = this.kitty.root.position;
+    const prevY = pos.y;
     pos.x += this.velocity.x * dt;
     pos.z += this.velocity.z * dt;
     pos.y += this.velocity.y * dt;
-
-    if (pos.y <= GROUND_Y) {
-      pos.y = GROUND_Y;
-      this.velocity.y = 0;
-      this.isGrounded = true;
-    }
 
     // Clamp to city bounds
     const limit = this.city.worldHalfSize;
     pos.x = THREE.MathUtils.clamp(pos.x, -limit, limit);
     pos.z = THREE.MathUtils.clamp(pos.z, -limit, limit);
 
-    // Resolve circle-vs-AABB collisions against buildings & fountain
+    // Resolve circle-vs-AABB collisions against walls, buildings, and climbable platforms
+    let supportY = GROUND_Y;
     for (const box of this.city.colliders) {
       const closestX = THREE.MathUtils.clamp(pos.x, box.minX, box.maxX);
       const closestZ = THREE.MathUtils.clamp(pos.z, box.minZ, box.maxZ);
@@ -412,6 +408,14 @@ export class CittyGame {
       const dz = pos.z - closestZ;
       const distSq = dx * dx + dz * dz;
       if (distSq < this.kittyRadius * this.kittyRadius) {
+        // Climbable platform (crates, barrels, town fountain): stand on top if above rim
+        if (
+          box.topY < Infinity &&
+          (prevY >= box.topY - 0.25 || (this.velocity.y <= 0 && pos.y >= box.topY - 0.22))
+        ) {
+          supportY = Math.max(supportY, box.topY);
+          continue;
+        }
         const dist = Math.sqrt(distSq);
         if (dist > 0.0001) {
           const push = this.kittyRadius - dist;
@@ -422,6 +426,14 @@ export class CittyGame {
           pos.z = box.maxZ + this.kittyRadius;
         }
       }
+    }
+
+    if (pos.y <= supportY) {
+      pos.y = supportY;
+      if (this.velocity.y < 0) this.velocity.y = 0;
+      this.isGrounded = true;
+    } else {
+      this.isGrounded = false;
     }
 
     this.kitty.root.rotation.y = this.facingYaw;
@@ -460,8 +472,8 @@ export class CittyGame {
   private updateClouds(dt: number): void {
     for (const cloud of this.city.clouds) {
       cloud.mesh.position.x += cloud.speed * dt;
-      if (cloud.mesh.position.x > 36) {
-        cloud.mesh.position.x = -36;
+      if (cloud.mesh.position.x > 44) {
+        cloud.mesh.position.x = -44;
       }
       cloud.mesh.position.y =
         cloud.baseY + Math.sin(this.elapsedTime * 0.6 + cloud.mesh.position.z) * 0.25;
