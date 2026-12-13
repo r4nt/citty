@@ -7,6 +7,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     grade: 6,
     branch: 'fractions',
     lehrplanRef: 'M6 LB 1.1',
+    requires: ['g2-mult', 'g2-div-rem'],
     name: { de: 'Bruch-Spiegel', en: 'Fraction Mirror' },
     topic: { de: 'Kl. 6 · Brüche erweitern & kürzen', en: 'Gr. 6 · Equivalent & Simplified Fractions' },
     teacherName: TEACHERS.morganna.name,
@@ -68,6 +69,8 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     grade: 6,
     branch: 'fractions',
     lehrplanRef: 'M6 LB 1.3',
+    requires: ['g6-equiv-frac'],
+    trains: ['g6-equiv-frac'],
     name: { de: 'Trank-Mischung', en: 'Potion Blend' },
     topic: { de: 'Kl. 6 · Brüche addieren & subtrahieren', en: 'Gr. 6 · Adding & Subtracting Fractions' },
     teacherName: TEACHERS.morganna.name,
@@ -188,6 +191,8 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     grade: 6,
     branch: 'fractions',
     lehrplanRef: 'M6 LB 1.4',
+    requires: ['g6-equiv-frac', 'g2-mult'],
+    trains: ['g6-equiv-frac', 'g2-mult'],
     name: { de: 'Kehrwert-Strudel', en: 'Reciprocal Swirl' },
     topic: { de: 'Kl. 6 · Brüche multiplizieren & dividieren', en: 'Gr. 6 · Multiply & Divide Fractions' },
     teacherName: TEACHERS.mittens.name,
@@ -281,6 +286,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     branch: 'fractions',
     lehrplanRef: 'M6 LB 1.2',
     lehrplanSecondaryRefs: ['M6 LB 1.3'],
+    requires: ['g3-add-1000', 'g3-written-sub'],
     name: { de: 'Komma-Kristall', en: 'Decimal Crystal' },
     topic: { de: 'Kl. 6 · Rechnen mit Dezimalzahlen', en: 'Gr. 6 · Decimal Arithmetic' },
     teacherName: TEACHERS.morganna.name,
@@ -353,6 +359,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     grade: 6,
     branch: 'geometry',
     lehrplanRef: 'M6 LB 2.1',
+    requires: ['g4-area-perim'],
     name: { de: 'Dreiecks-Klinge', en: 'Triangle Blade' },
     topic: { de: 'Kl. 6 · Fläche von Dreieck & Parallelogramm', en: 'Gr. 6 · Triangle & Parallelogram Area' },
     teacherName: TEACHERS.silas.name,
@@ -409,6 +416,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     grade: 6,
     branch: 'geometry',
     lehrplanRef: 'M6 LB 2.2',
+    requires: ['g4-area-perim', 'g3-solids-3d'],
     name: { de: 'Quader-Tresor', en: 'Cuboid Vault' },
     topic: { de: 'Kl. 6 · Volumen von Würfel & Quader', en: 'Gr. 6 · Volume of Cubes & Cuboids' },
     teacherName: TEACHERS.silas.name,
@@ -464,6 +472,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     grade: 6,
     branch: 'fractions',
     lehrplanRef: 'M6 LB 3',
+    requires: ['g6-equiv-frac'],
     name: { de: 'Hundertstel-Glanz', en: 'Percent Gleam' },
     topic: { de: 'Kl. 6 · Prozentrechnung Grundlagen', en: 'Gr. 6 · Percentages (Out of 100)' },
     teacherName: TEACHERS.barnabas.name,
@@ -551,6 +560,8 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     grade: 6,
     branch: 'logic',
     lehrplanRef: 'M6 LB 3',
+    requires: ['g6-equiv-frac', 'g4-charts-chance'],
+    trains: ['g4-charts-chance'],
     name: { de: 'Häufigkeits-Kompass', en: 'Frequency Compass' },
     topic: { de: 'Kl. 6 · Relative Häufigkeit & Daten', en: 'Gr. 6 · Relative Frequency & Data' },
     teacherName: TEACHERS.vander.name,
@@ -610,6 +621,228 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           en: g > 1 ? `Divide both top and bottom by ${g}!` : `Already simplified: ${hits}/${total}.`,
         },
         expectedSeconds: 16,
+      };
+    },
+  },
+  {
+    id: 'g6-frac-decimal',
+    grade: 6,
+    branch: 'fractions',
+    lehrplanRef: 'M6 LB 1.2',
+    lehrplanSecondaryRefs: ['M6 LB 1.1', 'M6 LB 1.3'],
+    requires: ['g6-equiv-frac', 'g6-decimals', 'g5-integers'],
+    trains: ['g6-decimals'],
+    name: { de: 'Bruch-Komma-Brücke', en: 'Fraction-Decimal Bridge' },
+    topic: { de: 'Kl. 6 · Brüche ↔ Dezimalzahlen & negative Rationale', en: 'Gr. 6 · Fractions ↔ Decimals & Negative Rationals' },
+    teacherName: TEACHERS.morganna.name,
+    teacherShop: TEACHERS.morganna.shop,
+    basePower: 49,
+    accentColor: '#c578ff',
+    explanationCards: [
+      {
+        text: {
+          de: 'Brüche und Dezimalzahlen sind zwei Sprachen für dieselbe Zahl! Erweitere auf 10, 100 oder 1000: 1/2 = 0,5 · 1/4 = 0,25 · 3/4 = 0,75 · 1/5 = 0,2 · 1/8 = 0,125!',
+          en: 'Fractions and decimals are two languages for the same number! Scale to 10, 100, or 1000: 1/2 = 0.5 · 1/4 = 0.25 · 3/4 = 0.75 · 1/5 = 0.2 · 1/8 = 0.125!',
+        },
+      },
+      {
+        text: {
+          de: 'Und genau wie bei ganzen Zahlen gibt es auch negative Dezimalzahlen und Brüche: −0,5 + 1,25 = +0,75!',
+          en: 'Just like integers, decimals and fractions can be negative too: −0.5 + 1.25 = +0.75!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia lernt die Brücken auswendig: „1/4 = 0,25, 3/4 = 0,75, 1/8 = 0,125 — super praktisch!“',
+      en: 'Lumia memorizes the bridges: “1/4 = 0.25, 3/4 = 0.75, 1/8 = 0.125 — super handy!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity <= 0) {
+        const table: [string, number][] =
+          intensity === -1
+            ? [
+                ['1/2', 0.5],
+                ['1/4', 0.25],
+                ['3/4', 0.75],
+                ['1/5', 0.2],
+                ['3/5', 0.6],
+              ]
+            : [
+                ['2/5', 0.4],
+                ['4/5', 0.8],
+                ['1/8', 0.125],
+                ['3/8', 0.375],
+                ['7/20', 0.35],
+              ];
+        const [frac, dec] = pickOne(table);
+        return {
+          prompt: { de: 'Schreibe den Bruch als Dezimalzahl!', en: 'Write the fraction as a decimal!' },
+          expression: `${frac} = ?`,
+          expected: { kind: 'decimal', numberValue: dec },
+          hint: {
+            de: 'Erweitere auf Zehntel (10), Hundertstel (100) oder Tausendstel (1000)!',
+            en: 'Scale the denominator up to 10, 100, or 1000!',
+          },
+          expectedSeconds: 14,
+        };
+      }
+      // Negative rational decimal arithmetic!
+      const a = -pickOne([0.5, 1.5, 2.5, 1.25, 2.25]);
+      const b = pickOne([0.75, 1.25, 2.0, 3.5, 4.25]);
+      const ans = Math.round((a + b) * 100) / 100;
+      return {
+        prompt: { de: 'Rechne mit negativen Dezimalzahlen!', en: 'Calculate with negative decimals!' },
+        expression: `${a} + ${b} = ?`,
+        expected: { kind: 'decimal', numberValue: ans, allowNegative: true },
+        hint: {
+          de: `Starte bei ${a} auf der Zahlengeraden und geh ${b} nach rechts!`,
+          en: `Start at ${a} on the number line and move ${b} to the right!`,
+        },
+        expectedSeconds: 16,
+      };
+    },
+  },
+  {
+    id: 'g6-trapezoid-comp',
+    grade: 6,
+    branch: 'geometry',
+    lehrplanRef: 'M6 LB 2.1',
+    requires: ['g6-area-tri-para'],
+    trains: ['g6-area-tri-para', 'g4-area-perim'],
+    name: { de: 'Trapez-Baumeister', en: 'Trapezoid Builder' },
+    topic: { de: 'Kl. 6 · Trapez & zusammengesetzte Flächen', en: 'Gr. 6 · Trapezoid & Composite Areas' },
+    teacherName: TEACHERS.silas.name,
+    teacherShop: TEACHERS.silas.shop,
+    basePower: 51,
+    accentColor: '#ff9f43',
+    explanationCards: [
+      {
+        text: {
+          de: 'Ein TRAPEZ hat zwei parallele Seiten a und c im Abstand h. Nimm den Durchschnitt der beiden Seiten und mal die Höhe: A = ½ · (a + c) · h!',
+          en: 'A TRAPEZOID has two parallel sides a and c separated by height h. Average the two parallel sides and multiply by height: A = ½ × (a + c) × h!',
+        },
+      },
+      {
+        text: {
+          de: 'Zusammengesetzte Flächen (z.B. ein L-förmiger Raum) zerlegst du einfach in 2 Rechtecke — oder nimmst das große Rechteck minus die fehlende Ecke (Zerlegen & Ergänzen)!',
+          en: 'For composite L-shaped rooms, split into 2 rectangles — or take the big rectangle minus the cutout corner!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia zeichnet ein Trapez: „Die parallelen Seiten a + c addieren, mal Höhe h, und durch 2 teilen!“',
+      en: 'Lumia draws a trapezoid: “Add parallel sides a + c, multiply by height h, and divide by 2!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity <= 1) {
+        const a = randInt(5, 11);
+        const c = a % 2 === 0 ? randInt(2, 4) * 2 : randInt(1, 4) * 2 + 1; // ensure a+c is even!
+        const h = randInt(3, intensity === -1 ? 5 : 8);
+        const area = ((a + c) / 2) * h;
+        return {
+          prompt: {
+            de: 'Berechne den Flächeninhalt des Trapezes: A = ½ · (a + c) · h!',
+            en: 'Calculate the trapezoid area: A = ½ × (a + c) × h!',
+          },
+          expression: `a = ${a} cm, c = ${c} cm, h = ${h} cm → A = ?`,
+          expected: { kind: 'integer', numberValue: area, unit: 'cm²' },
+          hint: {
+            de: `Erst a + c = ${a + c}, halbieren = ${(a + c) / 2}, dann mal h (${h})!`,
+            en: `First a + c = ${a + c}, halve it = ${(a + c) / 2}, then multiply by h (${h})!`,
+          },
+          expectedSeconds: 17,
+        };
+      }
+      // Composite shape (big rectangle minus cutout!)
+      const bigW = randInt(8, 12);
+      const bigH = randInt(6, 10);
+      const cutW = randInt(2, 4);
+      const cutH = randInt(2, 4);
+      const area = bigW * bigH - cutW * cutH;
+      return {
+        prompt: {
+          de: `L-förmiger Burghof: Großes Rechteck (${bigW} m × ${bigH} m) minus eine Ecke (${cutW} m × ${cutH} m). Fläche?`,
+          en: `L-shaped courtyard: big rectangle (${bigW} m × ${bigH} m) minus a cutout corner (${cutW} m × ${cutH} m). Total area?`,
+        },
+        expression: `(${bigW} · ${bigH}) − (${cutW} · ${cutH}) = ? m²`,
+        expected: { kind: 'integer', numberValue: area, unit: 'm²' },
+        hint: {
+          de: `Großes Rechteck = ${bigW * bigH} m², Ecke = ${cutW * cutH} m². Jetzt abziehen!`,
+          en: `Big rectangle = ${bigW * bigH} m², cutout = ${cutW * cutH} m². Subtract!`,
+        },
+        expectedSeconds: 18,
+        riddleStyle: 'word-problem',
+      };
+    },
+  },
+  {
+    id: 'g6-volume-units',
+    grade: 6,
+    branch: 'measures',
+    lehrplanRef: 'M6 LB 2.2',
+    requires: ['g6-volume', 'g5-area-units'],
+    name: { de: 'Liter-Kessel', en: 'Liter Cauldron' },
+    topic: { de: 'Kl. 6 · Volumeneinheiten & Liter (m³, dm³ = L, cm³ = ml)', en: 'Gr. 6 · Volume Units & Liters (×1000)' },
+    teacherName: TEACHERS.morganna.name,
+    teacherShop: TEACHERS.morganna.shop,
+    basePower: 50,
+    accentColor: '#62ffd0',
+    explanationCards: [
+      {
+        text: {
+          de: 'Bei VOLUMEN ist die Hochzahl 3 — darum ist die Umrechnungszahl 10 · 10 · 10 = 1000 (3 Nullen pro Schritt)! 1 m³ = 1000 dm³, und 1 dm³ = 1000 cm³.',
+          en: 'For VOLUME the exponent is 3 — so the conversion factor is 10 × 10 × 10 = 1000 (3 zeros per step)! 1 m³ = 1000 dm³, and 1 dm³ = 1000 cm³.',
+        },
+      },
+      {
+        text: {
+          de: 'Der wichtigste Alltags-Zauber: 1 dm³ = genau 1 Liter (1 L)! Und 1 cm³ = 1 Milliliter (1 ml). Ein Aquarium von 5 dm × 3 dm × 4 dm fasst also 60 dm³ = 60 Liter!',
+          en: 'The best everyday rule: 1 dm³ = exactly 1 Liter (1 L)! And 1 cm³ = 1 milliliter (1 ml). A 5 dm × 3 dm × 4 dm aquarium holds 60 dm³ = 60 Liters!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia gießt Wasser in einen 1-dm-Würfel: „1 dm³ ist genau 1 Liter — und jede Stufe springt mal 1000!“',
+      en: 'Lumia pours water into a 1 dm cube: “1 dm³ is exactly 1 Liter — and every step jumps ×1000!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity === -1) {
+        const l = randInt(2, 9);
+        return {
+          prompt: { de: 'Wie viele Milliliter (cm³) passen in den Kessel?', en: 'How many milliliters (cm³) fit in the cauldron?' },
+          expression: `${l} L = ? ml`,
+          expected: { kind: 'integer', numberValue: l * 1000, unit: 'ml' },
+          hint: { de: '1 L = 1 dm³ = 1000 ml (3 Nullen anhängen)!', en: '1 L = 1 dm³ = 1000 ml (append 3 zeros)!' },
+          expectedSeconds: 11,
+        };
+      }
+      if (intensity === 0) {
+        const m3 = randInt(2, 7);
+        return {
+          prompt: { de: 'Wandle Kubikmeter in Liter (dm³) um!', en: 'Convert cubic meters (m³) into Liters (dm³)!' },
+          expression: `${m3} m³ = ? L`,
+          expected: { kind: 'integer', numberValue: m3 * 1000, unit: 'L' },
+          hint: { de: '1 m³ = 1000 dm³ = 1000 Liter!', en: '1 m³ = 1000 dm³ = 1000 Liters!' },
+          expectedSeconds: 12,
+        };
+      }
+      // Aquarium word problem: cm -> dm -> Liters!
+      const lDm = randInt(3, 8);
+      const wDm = randInt(2, 5);
+      const hDm = randInt(2, 5);
+      return {
+        prompt: {
+          de: `Ein Aquarium ist ${lDm * 10} cm lang, ${wDm * 10} cm breit und ${hDm * 10} cm hoch. Wie viele Liter Wasser passen hinein?`,
+          en: `An aquarium is ${lDm * 10} cm long, ${wDm * 10} cm wide, and ${hDm * 10} cm high. How many Liters of water fit inside?`,
+        },
+        expression: `${lDm} dm × ${wDm} dm × ${hDm} dm = ? L`,
+        expected: { kind: 'integer', numberValue: lDm * wDm * hDm, unit: 'L' },
+        hint: {
+          de: `Erst in dm umwandeln (${lDm} · ${wDm} · ${hDm} dm³), und 1 dm³ = 1 Liter!`,
+          en: `Convert to dm first (${lDm} × ${wDm} × ${hDm} dm³), and 1 dm³ = 1 Liter!`,
+        },
+        expectedSeconds: 18,
+        riddleStyle: 'word-problem',
       };
     },
   },

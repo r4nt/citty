@@ -57,6 +57,8 @@ export interface MathRiddle {
   hint: BiText;
   diagram?: VisualDiagram;
   expectedSeconds: number;
+  /** Optional style tag: 'word-problem' marks exam-style Sachaufgaben / text puzzles! */
+  riddleStyle?: 'standard' | 'word-problem';
 }
 
 export interface TeachingCard {
@@ -72,6 +74,13 @@ export interface SpellDef {
   lehrplanRef: string;
   /** Optional secondary LehrplanPLUS Bayern Lernbereich codes also covered by this spell. */
   lehrplanSecondaryRefs?: readonly string[];
+  /** Skill Graph DAG: conceptual prerequisite spell IDs recommended before this spell. */
+  requires?: readonly string[];
+  /**
+   * Skill Graph DAG: lower-level spell IDs that are automatically trained & implicitly proven
+   * whenever this spell is mastered (e.g. big division trains mult, add & sub — NOT fractions!).
+   */
+  trains?: readonly string[];
   name: BiText;
   topic: BiText;
   teacherName: BiText;

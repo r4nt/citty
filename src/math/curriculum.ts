@@ -9,5 +9,13 @@ export {
   GRADE7_SPELLS,
   LEHRPLAN_BY_CODE,
   LEHRPLAN_ITEMS,
+  computeSkillGraphState,
+  generateWordProblem,
+  getWordProblemSpellIds,
+  hasWordProblem,
+  validateSkillGraphDAG,
+  type GraphValidationResult,
   type LehrplanItem,
+  type NodeMasteryStatus,
+  type SkillGraphState,
 } from './curriculum/index';

@@ -1,5 +1,10 @@
 import { getLang, onLangChange, pick, toggleLang, UI_STRINGS } from '../i18n/strings';
-import { CURRICULUM_SPELLS } from '../math/curriculum';
+import {
+  computeSkillGraphState,
+  CURRICULUM_SPELLS,
+  generateWordProblem,
+  hasWordProblem,
+} from '../math/curriculum';
 import { AdaptivePacingEngine } from '../math/pacing';
 import {
   computeSpellPower,
@@ -14,7 +19,7 @@ import { renderDiagramSVG } from './diagrams';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
 import type { ChapterJumpPreset } from './storyModal';
 
-type PreviewTab = 'adaptive' | 'browser' | 'battle' | 'map';
+type PreviewTab = 'adaptive' | 'graph' | 'browser' | 'battle' | 'map';
 type LessonStage = 'lesson' | 'dummy' | 'rate';
 
 const BRANCH_ICON: Record<MathBranch, string> = {
@@ -290,6 +295,7 @@ export class CurriculumPreviewUI {
     this.tabsEl.innerHTML = '';
     const tabs: { id: PreviewTab; label: string }[] = [
       { id: 'map', label: `🗺️ ${pick(UI_STRINGS.tabMap, lang)}` },
+      { id: 'graph', label: `🕸️ ${pick(UI_STRINGS.tabGraph, lang)}` },
       { id: 'adaptive', label: pick(UI_STRINGS.tabAdaptive, lang) },
       { id: 'browser', label: pick(UI_STRINGS.tabBrowser, lang) },
       { id: 'battle', label: pick(UI_STRINGS.tabBattle, lang) },
@@ -313,6 +319,8 @@ export class CurriculumPreviewUI {
     this.bodyEl.innerHTML = '';
     if (this.activeTab === 'map') {
       this.renderMapTab();
+    } else if (this.activeTab === 'graph') {
+      this.renderGraphTab();
     } else if (this.activeTab === 'adaptive') {
       this.renderAdaptiveTab();
     } else if (this.activeTab === 'browser') {
@@ -554,6 +562,32 @@ export class CurriculumPreviewUI {
       }),
     );
 
+    if (hasWordProblem(spell.id)) {
+      const wpBtn = document.createElement('button');
+      wpBtn.type = 'button';
+      wpBtn.className = 'mini-btn mini-btn-primary';
+      wpBtn.style.alignSelf = 'center';
+      wpBtn.textContent = pick(UI_STRINGS.tryWordProblemBtn, lang);
+      wpBtn.addEventListener('click', () => {
+        const wp = generateWordProblem(spell.id, this.currentIntensity);
+        if (wp) {
+          this.currentRiddle = wp;
+          this.riddleStartMs = performance.now();
+          this.riddleRetries = 0;
+          this.lastFeedback = null;
+          this.render();
+        }
+      });
+      container.appendChild(wpBtn);
+    }
+
+    if (riddle.riddleStyle === 'word-problem') {
+      const wpTag = document.createElement('div');
+      wpTag.className = 'word-problem-badge';
+      wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
+      container.appendChild(wpTag);
+    }
+
     if (riddle.diagram) {
       const diagWrap = document.createElement('div');
       diagWrap.className = 'diagram-box';
@@ -667,6 +701,88 @@ export class CurriculumPreviewUI {
     }
 
     container.appendChild(skullRow);
+  }
+
+  private renderGraphTab(): void {
+    const lang = getLang();
+    const graph = computeSkillGraphState(
+      CURRICULUM_SPELLS,
+      this.pacing.learnedSpellIds,
+      this.pacing.spellRatings,
+    );
+    const byId = new Map(CURRICULUM_SPELLS.map((s) => [s.id, s]));
+
+    const summary = document.createElement('div');
+    summary.className = 'pace-banner';
+    const frontierCount = [...graph.statusById.values()].filter((s) => s === 'frontier').length;
+    summary.innerHTML = `
+      <div class="pace-banner-top">
+        <strong>🕸️ ${lang === 'de' ? 'LehrplanPLUS Wissensnetz (Kl. 1–7)' : 'LehrplanPLUS Skill Graph (Grades 1–7)'}</strong>
+        <span class="pace-pill">★ ${graph.masteredDirect.size} · ↪ ${graph.trainedImplicit.size} · ○ ${frontierCount} / ${CURRICULUM_SPELLS.length}</span>
+      </div>
+      <div class="pace-reason">${
+        lang === 'de'
+          ? 'Gold = Direkt gemeistert · Türkis = Automatisch mittrainiert (z.B. großes Dividieren trainiert Mal/Plus/Minus!) · Orange = Bereit als nächster Schritt · 📝 = mit Sachaufgaben!'
+          : 'Gold = Mastered directly · Teal = Trained along the way (e.g. big division trains mult/add/sub!) · Amber = Ready on frontier · 📝 = includes exam word puzzles!'
+      }</div>
+    `;
+    this.bodyEl.appendChild(summary);
+
+    const clusters: { branch: MathBranch; title: { de: string; en: string } }[] = [
+      { branch: 'arithmetic', title: { de: '➕ Zahlen & Rechenverfahren', en: '➕ Numbers & Written Algorithms' } },
+      { branch: 'fractions', title: { de: '🍕 Brüche, Dezimalzahlen & Prozent', en: '🍕 Fractions, Decimals & Percent' } },
+      { branch: 'logic', title: { de: '🔮 Algebra, Gleichungen, Logik & Daten', en: '🔮 Algebra, Equations, Logic & Data' } },
+      { branch: 'geometry', title: { de: '📐 Geometrie, Flächen, Volumen & Winkel', en: '📐 Geometry, Area, Volume & Angles' } },
+      { branch: 'measures', title: { de: '⏰ Größen, Einheiten, Zeit & Maßstab', en: '⏰ Measures, Units, Time & Scale' } },
+    ];
+
+    for (const c of clusters) {
+      const section = document.createElement('div');
+      section.className = 'graph-cluster';
+      const title = document.createElement('div');
+      title.className = 'graph-cluster-title';
+      title.textContent = pick(c.title, lang);
+      section.appendChild(title);
+
+      const row = document.createElement('div');
+      row.className = 'graph-node-row';
+
+      CURRICULUM_SPELLS.forEach((spell, idx) => {
+        if (spell.branch !== c.branch) return;
+        const status = graph.statusById.get(spell.id) ?? 'locked';
+        const viaId = graph.trainedImplicit.get(spell.id);
+        const viaName = viaId ? pick(byId.get(viaId)!.name, lang) : '';
+
+        const node = document.createElement('button');
+        node.type = 'button';
+        node.className = `graph-node graph-node-${status}`;
+        const statusIcon =
+          status === 'mastered' ? '★' : status === 'trained' ? '↪' : status === 'frontier' ? '●' : '○';
+        const wpMark = hasWordProblem(spell.id) ? ' 📝' : '';
+        node.innerHTML = `
+          <div class="graph-node-top">
+            <span>${statusIcon} ${lang === 'de' ? 'Kl.' : 'Gr.'} ${spell.grade} · ${spell.lehrplanRef}</span>
+            <span>⚡ ${spell.basePower}${wpMark}</span>
+          </div>
+          <div class="graph-node-name">${pick(spell.name, lang)}</div>
+          ${
+            viaName
+              ? `<div class="graph-node-sub">${lang === 'de' ? `Mittrainiert durch: ${viaName}` : `Trained via: ${viaName}`}</div>`
+              : spell.trains && spell.trains.length > 0
+                ? `<div class="graph-node-sub">${lang === 'de' ? `Trainiert ${spell.trains.length} Grundlagen mit` : `Implicitly trains ${spell.trains.length} lower skills`}</div>`
+                : ''
+          }
+        `;
+        node.addEventListener('click', () => {
+          this.activeTab = 'adaptive';
+          this.startLesson(idx, false);
+        });
+        row.appendChild(node);
+      });
+
+      section.appendChild(row);
+      this.bodyEl.appendChild(section);
+    }
   }
 
   private renderChapterJumpBar(): HTMLElement {

@@ -1,4 +1,5 @@
 import type { BiText } from '../i18n/strings';
+import { computeSkillGraphState } from './curriculum/graph';
 import type { IntensityLevel, MathBranch, SkullRating, SpellDef } from './types';
 import type { CosmeticSlot } from './wardrobe';
 
@@ -246,55 +247,84 @@ export class AdaptivePacingEngine {
   }
 
   /**
-   * Picks up to 4 unlearned spells at VERY DIFFERENT power/difficulty tiers
-   * relative to the player's current targetPower, so advanced logic learners
-   * can grab high-power algebra/fractions/negatives while keeping gentle options open!
+   * Skill-Graph-aware 4-Card Spell Picker:
+   * - Excludes both explicitly learned AND implicitly trained (`trains` DAG) spells
+   *   so mastering big division or algebra skips redundant basic drills automatically!
+   * - Mixes orthogonal branches (e.g. fractions vs. decimals vs. geometry vs. units)
+   *   across 4 very different difficulty/power tiers!
    */
   getSpellChoices(
     allSpells: readonly SpellDef[],
     preferredBranch?: MathBranch,
   ): SpellChoiceOffer[] {
-    const unlearned = allSpells
-      .map((spell, spellIndex) => ({ spell, spellIndex }))
-      .filter(({ spell }) => !this.learnedSpellIds.has(spell.id));
+    const graph = computeSkillGraphState(allSpells, this.learnedSpellIds, this.spellRatings);
 
-    if (unlearned.length === 0) return [];
+    // Primary pool: truly uncovered spells (neither explicitly learned nor implicitly trained!)
+    let candidates = allSpells
+      .map((spell, spellIndex) => ({
+        spell,
+        spellIndex,
+        status: graph.statusById.get(spell.id) ?? 'frontier',
+      }))
+      .filter(({ spell }) => !graph.coveredIds.has(spell.id));
 
-    // Sort by basePower ascending
-    const sorted = [...unlearned].sort((a, b) => a.spell.basePower - b.spell.basePower);
+    // Fallback if every single spell is covered directly or implicitly: show unlearned ones
+    if (candidates.length === 0) {
+      candidates = allSpells
+        .map((spell, spellIndex) => ({
+          spell,
+          spellIndex,
+          status: graph.statusById.get(spell.id) ?? 'frontier',
+        }))
+        .filter(({ spell }) => !this.learnedSpellIds.has(spell.id));
+    }
+
+    if (candidates.length === 0) return [];
+
+    const sorted = [...candidates].sort((a, b) => a.spell.basePower - b.spell.basePower);
     const used = new Set<number>();
+    const usedBranches = new Set<MathBranch>();
 
-    const pickClosest = (
+    const pickBest = (
       goalPower: number,
-      preferLogicBranch = false,
-      preferBranch?: MathBranch,
+      opts: { preferFrontier?: boolean; preferLogicOrFrac?: boolean; preferBranch?: MathBranch; diversify?: boolean } = {},
     ): { spell: SpellDef; spellIndex: number } | null => {
       let best: { spell: SpellDef; spellIndex: number } | null = null;
       let bestScore = Infinity;
       for (const item of sorted) {
         if (used.has(item.spellIndex)) continue;
-        let score = Math.abs(item.spell.basePower - goalPower);
-        if (preferBranch && item.spell.branch === preferBranch) score *= 0.65;
+        let score = Math.abs(item.spell.basePower - goalPower) + 0.5;
+        if (opts.preferBranch && item.spell.branch === opts.preferBranch) score *= 0.65;
+        if (opts.preferFrontier && item.status === 'frontier') score *= 0.72;
         if (
-          preferLogicBranch &&
+          opts.preferLogicOrFrac &&
           (item.spell.branch === 'logic' || item.spell.branch === 'fractions')
         ) {
-          score *= 0.72;
+          score *= 0.75;
+        }
+        if (opts.diversify && usedBranches.has(item.spell.branch)) {
+          score *= 1.45;
         }
         if (score < bestScore) {
           bestScore = score;
           best = item;
         }
       }
-      if (best) used.add(best.spellIndex);
+      if (best) {
+        used.add(best.spellIndex);
+        usedBranches.add(best.spell.branch);
+      }
       return best;
     };
 
     const p = this.targetPower;
     const offers: SpellChoiceOffer[] = [];
 
-    // 1. Gentle / Foundation tier (~0.55x targetPower or lowest available)
-    const gentle = pickClosest(Math.max(3, Math.round(p * 0.55)), false, preferredBranch);
+    // 1. Gentle / Orthogonal Foundation (~0.55x targetPower, frontier-friendly!)
+    const gentle = pickBest(Math.max(3, Math.round(p * 0.55)), {
+      preferFrontier: true,
+      preferBranch: preferredBranch,
+    });
     if (gentle) {
       offers.push({
         ...gentle,
@@ -303,8 +333,12 @@ export class AdaptivePacingEngine {
       });
     }
 
-    // 2. Steady Match tier (~1.05x targetPower)
-    const match = pickClosest(Math.max(4, Math.round(p * 1.15)), false, preferredBranch);
+    // 2. Steady Frontier Match (~1.15x targetPower, orthogonal branch!)
+    const match = pickBest(Math.max(4, Math.round(p * 1.15)), {
+      preferFrontier: true,
+      preferBranch: preferredBranch,
+      diversify: true,
+    });
     if (match) {
       offers.push({
         ...match,
@@ -313,8 +347,11 @@ export class AdaptivePacingEngine {
       });
     }
 
-    // 3. Bold Leap tier (~2.0x targetPower, favoring logic/fractions!)
-    const bold = pickClosest(Math.max(12, Math.round(p * 2.1)), true);
+    // 3. Bold Leap (~2.1x targetPower, favoring orthogonal logic/fractions!)
+    const bold = pickBest(Math.max(12, Math.round(p * 2.1)), {
+      preferLogicOrFrac: true,
+      diversify: true,
+    });
     if (bold) {
       offers.push({
         ...bold,
@@ -323,8 +360,11 @@ export class AdaptivePacingEngine {
       });
     }
 
-    // 4. Arcane Challenge tier (~3.8x targetPower, high-power logic/algebra/fractions!)
-    const arcane = pickClosest(Math.max(32, Math.round(p * 3.8)), true);
+    // 4. Master Challenge (~3.8x targetPower, high-power logic/fractions/geometry!)
+    const arcane = pickBest(Math.max(32, Math.round(p * 3.8)), {
+      preferLogicOrFrac: true,
+      diversify: true,
+    });
     if (arcane) {
       offers.push({
         ...arcane,
@@ -333,7 +373,6 @@ export class AdaptivePacingEngine {
       });
     }
 
-    // Sort displayed offers from lowest power to highest power for clear comparison
     offers.sort((a, b) => a.spell.basePower - b.spell.basePower);
     return offers;
   }

@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import {
+  computeSkillGraphState,
+  CURRICULUM_SPELLS,
+  generateWordProblem,
+  getWordProblemSpellIds,
+  validateSkillGraphDAG,
+} from '../curriculum';
+import { AdaptivePacingEngine } from '../pacing';
+import type { ExpectedAnswer, IntensityLevel, SkullRating } from '../types';
+import { StructuredUserAnswer, validateAnswer } from '../validator';
+
+function toCorrectUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
+  switch (expected.kind) {
+    case 'integer':
+    case 'decimal':
+      return { text: String(expected.numberValue) };
+    case 'remainder':
+      return { quotientText: String(expected.quotient), remainderText: String(expected.remainder) };
+    case 'compare':
+      return { compareOp: expected.compareOp };
+    case 'fraction':
+      return { numText: String(expected.num), denText: String(expected.den) };
+    case 'term':
+      return { text: expected.termExpr };
+  }
+}
+
+describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
+  it('is a strict Directed Acyclic Graph (zero cycles, zero dangling references)', () => {
+    const result = validateSkillGraphDAG(CURRICULUM_SPELLS);
+    expect(result.missingRefs, `Dangling refs: ${result.missingRefs.join(', ')}`).toEqual([]);
+    expect(result.cycles, `Cycles detected: ${JSON.stringify(result.cycles)}`).toEqual([]);
+    expect(result.valid).toBe(true);
+  });
+
+  it('propagates implicit training from Big Division to mult/add/sub WITHOUT touching orthogonal fractions or decimals', () => {
+    const learned = new Set<string>(['g4-big-div']);
+    const ratings = new Map<string, SkullRating>([['g4-big-div', 1]]);
+
+    const state = computeSkillGraphState(CURRICULUM_SPELLS, learned, ratings);
+
+    // Explicitly learned
+    expect(state.statusById.get('g4-big-div')).toBe('mastered');
+
+    // Implicitly trained transitively along `trains` edges!
+    expect(state.trainedImplicit.has('g2-mult')).toBe(true);
+    expect(state.trainedImplicit.has('g2-div-rem')).toBe(true);
+    expect(state.trainedImplicit.has('g3-add-1000')).toBe(true);
+    expect(state.trainedImplicit.has('g3-written-sub')).toBe(true);
+    expect(state.trainedImplicit.has('g1-add-10')).toBe(true); // transitive through g2-add-100 -> g1-bridge-10 -> g1-add-10!
+
+    // Orthogonal clusters remain UNCOVERED so the student still gets offered them!
+    expect(state.coveredIds.has('g6-fractions')).toBe(false);
+    expect(state.coveredIds.has('g6-decimals')).toBe(false);
+    expect(state.coveredIds.has('g5-area-units')).toBe(false);
+    expect(state.coveredIds.has('g7-angles')).toBe(false);
+    expect(state.coveredIds.has('g7-stats-median')).toBe(false);
+  });
+
+  it('does NOT auto-skip underlying fundamentals if the student rated the higher spell 2 Skulls (Hard)', () => {
+    const learned = new Set<string>(['g4-big-div']);
+    const ratings = new Map<string, SkullRating>([['g4-big-div', 2]]);
+
+    const state = computeSkillGraphState(CURRICULUM_SPELLS, learned, ratings);
+    expect(state.statusById.get('g4-big-div')).toBe('mastered');
+    expect(state.trainedImplicit.size).toBe(0);
+  });
+
+  it('4-card spell picker skips implicitly trained spells and surfaces orthogonal uncovered branches', () => {
+    const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
+    engine.reset();
+
+    const eqIdx = CURRICULUM_SPELLS.findIndex((s) => s.id === 'g7-equations');
+    const eqSpell = CURRICULUM_SPELLS[eqIdx];
+    engine.recordTrial(eqIdx, {
+      spellId: eqSpell.id,
+      branch: eqSpell.branch,
+      basePower: eqSpell.basePower,
+      rating: 0,
+      solveSeconds: 8,
+      expectedSeconds: 18,
+      retries: 0,
+    });
+
+    const offers = engine.getSpellChoices(CURRICULUM_SPELLS);
+    expect(offers.length).toBe(4);
+
+    // Should NOT offer g1-add-10, g2-mult, or g5-integers (all implicitly trained by g7-equations!)
+    const offerIds = offers.map((o) => o.spell.id);
+    expect(offerIds).not.toContain('g1-add-10');
+    expect(offerIds).not.toContain('g2-mult');
+    expect(offerIds).not.toContain('g5-integers');
+
+    // Should diversify across multiple distinct math branches!
+    const distinctBranches = new Set(offers.map((o) => o.spell.branch));
+    expect(distinctBranches.size).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () => {
+  it('generates valid, self-consistent bilingual word problems across all registered spells', () => {
+    const ids = getWordProblemSpellIds();
+    expect(ids.length).toBeGreaterThanOrEqual(18);
+    const intensities: IntensityLevel[] = [-1, 0, 1, 2];
+
+    for (const id of ids) {
+      expect(CURRICULUM_SPELLS.some((s) => s.id === id), `Unknown word problem spellId: ${id}`).toBe(true);
+      for (const intensity of intensities) {
+        for (let run = 0; run < 5; run++) {
+          const wp = generateWordProblem(id, intensity);
+          expect(wp).not.toBeNull();
+          expect(wp!.riddleStyle).toBe('word-problem');
+          expect(wp!.prompt.de.length).toBeGreaterThan(25);
+          expect(wp!.prompt.en.length).toBeGreaterThan(25);
+          expect(wp!.prompt.de).not.toContain('NaN');
+          expect(wp!.prompt.en).not.toContain('NaN');
+          expect(validateAnswer(wp!.expected, toCorrectUserAnswer(wp!.expected)).correct).toBe(true);
+        }
+      }
+    }
+  });
+});

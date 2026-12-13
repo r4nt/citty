@@ -7,6 +7,8 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     grade: 4,
     branch: 'arithmetic',
     lehrplanRef: 'M3/4 LB 1.1',
+    requires: ['g3-round-place', 'g3-add-1000'],
+    trains: ['g3-round-place', 'g3-add-1000'],
     name: { de: 'Millionen-Stern', en: 'Million Star' },
     topic: { de: 'Kl. 4 · Zahlen bis 1.000.000 & Überschlag', en: 'Gr. 4 · Numbers up to 1,000,000' },
     teacherName: TEACHERS.ollie.name,
@@ -83,6 +85,8 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     grade: 4,
     branch: 'geometry',
     lehrplanRef: 'M3/4 LB 2.5',
+    requires: ['g2-tiling-area', 'g2-mult'],
+    trains: ['g2-tiling-area'],
     name: { de: 'Schmiede-Quadrat', en: 'Forge Blueprint' },
     topic: { de: 'Kl. 4 · Fläche & Umfang von Rechtecken', en: 'Gr. 4 · Rectangle Area & Perimeter' },
     teacherName: TEACHERS.silas.name,
@@ -156,6 +160,8 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     grade: 4,
     branch: 'arithmetic',
     lehrplanRef: 'M3/4 LB 1.2',
+    requires: ['g2-div-rem', 'g3-semi-mult', 'g3-written-sub'],
+    trains: ['g2-div-rem', 'g2-mult', 'g3-written-sub', 'g3-add-1000'],
     name: { de: 'Tausender-Teiler', en: 'Grand Divider' },
     topic: { de: 'Kl. 4 · Schriftliches Dividieren & Umkehr-Logik', en: 'Gr. 4 · Multi-Digit Division & Inverse Logic' },
     teacherName: TEACHERS.vander.name,
@@ -209,6 +215,7 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     grade: 4,
     branch: 'logic',
     lehrplanRef: 'M3/4 LB 1.1',
+    requires: ['g2-div-rem'],
     name: { de: 'Quersummen-Spürhund', en: 'Divisibility Sleuth' },
     topic: { de: 'Kl. 4 · Teilbarkeitsregeln (2, 3, 5, 9, 10)', en: 'Gr. 4 · Divisibility Rules (2, 3, 5, 9, 10)' },
     teacherName: TEACHERS.vander.name,
@@ -276,6 +283,7 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     branch: 'measures',
     lehrplanRef: 'M3/4 LB 3.3',
     lehrplanSecondaryRefs: ['M3/4 LB 1.3'],
+    requires: ['g3-units', 'g2-mult'],
     name: { de: 'Karten-Maßstab', en: 'Map Scale' },
     topic: { de: 'Kl. 4 · Maßstab & Sachaufgaben', en: 'Gr. 4 · Map Scale (1 : n)' },
     teacherName: TEACHERS.vander.name,
@@ -344,6 +352,8 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     branch: 'logic',
     lehrplanRef: 'M3/4 LB 4.1',
     lehrplanSecondaryRefs: ['M3/4 LB 4.2'],
+    requires: ['g2-dice-tally'],
+    trains: ['g2-dice-tally'],
     name: { de: 'Glücksrad-Tabelle', en: 'Spinner & Table' },
     topic: { de: 'Kl. 4 · Diagramme, Tabellen & Gewinnchancen', en: 'Gr. 4 · Reading Charts & Spinners' },
     teacherName: TEACHERS.griselda.name,
@@ -413,6 +423,54 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
           en: `Numerator = winning slices (${good}), denominator = total slices (${total}).`,
         },
         expectedSeconds: 13,
+      };
+    },
+  },
+  {
+    id: 'g4-written-mult',
+    grade: 4,
+    branch: 'arithmetic',
+    lehrplanRef: 'M3/4 LB 1.2',
+    requires: ['g3-semi-mult', 'g3-add-1000'],
+    trains: ['g3-semi-mult', 'g3-add-1000', 'g2-mult'],
+    name: { de: 'Doppel-Schmiede', en: 'Two-Digit Forge' },
+    topic: { de: 'Kl. 4 · Schriftliches Multiplizieren (2-stellig)', en: 'Gr. 4 · Multi-Digit Written Multiplication' },
+    teacherName: TEACHERS.silas.name,
+    teacherShop: TEACHERS.silas.shop,
+    basePower: 23,
+    accentColor: '#ff70a6',
+    explanationCards: [
+      {
+        text: {
+          de: 'Bei 23 · 14 spalten wir die 14 in 10 + 4! Erst 23 · 10 = 230, dann 23 · 4 = 92.',
+          en: 'For 23 × 14, split 14 into 10 + 4! First 23 × 10 = 230, then 23 × 4 = 92.',
+        },
+      },
+      {
+        text: {
+          de: 'Jetzt beide Teilprodukte addieren: 230 + 92 = 322! So trainierst du gleichzeitig Malnehmen UND Addieren!',
+          en: 'Now add both partial products: 230 + 92 = 322! This trains multiplication AND addition together!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia rechnet mit: „Erst mal die Zehner, dann mal die Einer, dann sauber addieren!“',
+      en: 'Lumia works along: “Multiply by the tens first, then by the ones, then add cleanly!”',
+    },
+    generate(intensity: IntensityLevel) {
+      const a = intensity === -1 ? randInt(12, 24) : intensity === 0 ? randInt(14, 34) : intensity === 1 ? randInt(23, 56) : randInt(34, 84);
+      const b = intensity === -1 ? randInt(11, 15) : intensity === 0 ? randInt(12, 24) : intensity === 1 ? randInt(13, 35) : randInt(22, 48);
+      const bTens = Math.floor(b / 10) * 10;
+      const bOnes = b % 10;
+      return {
+        prompt: { de: 'Multipliziere schriftlich oder über Teilprodukte!', en: 'Multiply using partial products or written columns!' },
+        expression: `${a} · ${b} = ?`,
+        expected: { kind: 'integer', numberValue: a * b },
+        hint: {
+          de: `${a} · ${bTens} = ${a * bTens} und ${a} · ${bOnes} = ${a * bOnes}. Addiere beide!`,
+          en: `${a} × ${bTens} = ${a * bTens} and ${a} × ${bOnes} = ${a * bOnes}. Add both!`,
+        },
+        expectedSeconds: 22,
       };
     },
   },

@@ -60,6 +60,15 @@ export const LEHRPLAN_ITEMS: readonly LehrplanItem[] = [
     },
   },
   {
+    code: 'M1/2 LB 2.5',
+    school: 'Grundschule',
+    gradeBand: '1/2',
+    title: {
+      de: 'Flächeninhalte durch Auslegen mit Einheitsquadraten bestimmen',
+      en: 'Determine area informally by tiling unit squares',
+    },
+  },
+  {
     code: 'M1/2 LB 3.2',
     school: 'Grundschule',
     gradeBand: '1/2',
@@ -131,6 +140,15 @@ export const LEHRPLAN_ITEMS: readonly LehrplanItem[] = [
     title: {
       de: 'Sich im Raum orientieren (Pläne lesen, Gitternetze)',
       en: 'Spatial orientation (reading grid maps & plans)',
+    },
+  },
+  {
+    code: 'M3/4 LB 2.2',
+    school: 'Grundschule',
+    gradeBand: '3/4',
+    title: {
+      de: 'Geometrische Figuren & Körper (Würfel, Quader, Pyramide, Zylinder, Kegel)',
+      en: 'Geometric shapes & 3D solids (faces, edges, vertices)',
     },
   },
   {

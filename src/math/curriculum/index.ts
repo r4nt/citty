@@ -6,8 +6,21 @@ import { GRADE4_SPELLS } from './grade4';
 import { GRADE5_SPELLS } from './grade5';
 import { GRADE6_SPELLS } from './grade6';
 import { GRADE7_SPELLS } from './grade7';
+import { withWordProblemMix } from './wordProblems';
 
+export {
+  computeSkillGraphState,
+  validateSkillGraphDAG,
+  type GraphValidationResult,
+  type NodeMasteryStatus,
+  type SkillGraphState,
+} from './graph';
 export { LEHRPLAN_BY_CODE, LEHRPLAN_ITEMS, type LehrplanItem } from './lehrplan';
+export {
+  generateWordProblem,
+  getWordProblemSpellIds,
+  hasWordProblem,
+} from './wordProblems';
 export {
   GRADE1_SPELLS,
   GRADE2_SPELLS,
@@ -19,8 +32,8 @@ export {
 };
 
 /**
- * Full Bavarian LehrplanPLUS Grades 1–7 Curriculum (Grundschule M1/2, M3/4 & Gymnasium M5–M7):
- * 47 spells organized cleanly by grade and sorted by grade then basePower.
+ * Full Bavarian LehrplanPLUS Grades 1–7 Skill Graph Curriculum (Grundschule M1/2, M3/4 & Gymnasium M5–M7):
+ * 57 distinct, non-duplicative spells with explicit `requires` + `trains` DAG edges and exam text puzzles!
  */
 export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   ...GRADE1_SPELLS,
@@ -30,4 +43,6 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   ...GRADE5_SPELLS,
   ...GRADE6_SPELLS,
   ...GRADE7_SPELLS,
-].sort((a, b) => a.grade - b.grade || a.basePower - b.basePower);
+]
+  .map(withWordProblemMix)
+  .sort((a, b) => a.grade - b.grade || a.basePower - b.basePower);

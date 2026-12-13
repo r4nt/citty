@@ -56,6 +56,9 @@ export const UI_STRINGS = {
   tabBrowser: { de: 'Alle Zauber (Kl. 1–7)', en: 'All Spells (Gr. 1–7)' },
   tabBattle: { de: 'Kampf-Test', en: 'Battle Sandbox' },
   tabMap: { de: 'Stadtplan', en: 'Town Map' },
+  tabGraph: { de: 'Wissensnetz', en: 'Skill Graph' },
+  wordProblemBadge: { de: '📝 Sachaufgabe / Klassenarbeit', en: '📝 Exam Word Puzzle' },
+  tryWordProblemBtn: { de: '📝 Textaufgabe üben', en: '📝 Try Word Puzzle' },
   chooseSpellPrompt: {
     de: 'Wähle einen neuen Zauber — von sanft bis extrem mächtig:',
     en: 'Choose a new spell — from gentle to super powerful:',

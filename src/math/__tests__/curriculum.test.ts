@@ -53,15 +53,15 @@ function toWrongUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
 }
 
 describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
-  it('contains 47 unique spells organized cleanly across Grades 1–7 and all 5 branches', () => {
-    expect(CURRICULUM_SPELLS.length).toBe(47);
+  it('contains 57 unique spells organized cleanly across Grades 1–7 and all 5 branches', () => {
+    expect(CURRICULUM_SPELLS.length).toBe(57);
     expect(GRADE1_SPELLS.length).toBe(6);
-    expect(GRADE2_SPELLS.length).toBe(6);
-    expect(GRADE3_SPELLS.length).toBe(6);
-    expect(GRADE4_SPELLS.length).toBe(6);
-    expect(GRADE5_SPELLS.length).toBe(7);
-    expect(GRADE6_SPELLS.length).toBe(8);
-    expect(GRADE7_SPELLS.length).toBe(8);
+    expect(GRADE2_SPELLS.length).toBe(7);
+    expect(GRADE3_SPELLS.length).toBe(7);
+    expect(GRADE4_SPELLS.length).toBe(7);
+    expect(GRADE5_SPELLS.length).toBe(9);
+    expect(GRADE6_SPELLS.length).toBe(11);
+    expect(GRADE7_SPELLS.length).toBe(10);
 
     const ids = new Set(CURRICULUM_SPELLS.map((s) => s.id));
     expect(ids.size).toBe(CURRICULUM_SPELLS.length);

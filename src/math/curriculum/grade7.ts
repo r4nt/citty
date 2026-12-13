@@ -7,8 +7,10 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     grade: 7,
     branch: 'logic',
     lehrplanRef: 'M7 LB 1',
+    requires: ['g5-integers', 'g5-brackets'],
+    trains: ['g5-integers'],
     name: { de: 'Runen-Bündel', en: 'Rune Bundler' },
-    topic: { de: 'Kl. 7 · Terme mit Variablen zusammenfassen', en: 'Gr. 7 · Combining Algebraic Terms' },
+    topic: { de: 'Kl. 7 · Terme mit Variablen aufstellen & zusammenfassen', en: 'Gr. 7 · Combining & Evaluating Algebraic Terms' },
     teacherName: TEACHERS.griselda.name,
     teacherShop: TEACHERS.griselda.shop,
     basePower: 62,
@@ -16,14 +18,14 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Eine Variable wie x ist einfach eine Zauberkiste mit einer unbekannten Zahl darin! Gleichartige Kisten darfst du bündeln: 3x + 2x = 5x.',
-          en: 'A variable like x is just a mystery box holding a number! You can bundle matching boxes: 3x + 2x = 5x.',
+          de: 'Eine Variable wie x ist eine Zauberkiste mit einer unbekannten Zahl darin! Gleichartige Kisten darfst du bündeln: 3x + 2x = 5x.',
+          en: 'A variable like x is a mystery box holding a number! You can bundle matching boxes: 3x + 2x = 5x.',
         },
       },
       {
         text: {
-          de: 'Zahlen ohne x bleiben getrennt von x-Kisten! Beispiel: 4x + 5 + 2x − 1 = 6x + 4. Auch beim Ausmultiplizieren gilt: 2·(x + 3) = 2x + 6!',
-          en: 'Plain numbers stay separate from x-boxes! Example: 4x + 5 + 2x − 1 = 6x + 4. And expanding: 2(x + 3) = 2x + 6!',
+          de: 'Zahlen ohne x bleiben getrennt von x-Kisten! Beispiel: 4x + 5 + 2x − 1 = 6x + 4. Und wenn du x = 3 einsetzt, erhältst du den Termwert 6·3 + 4 = 22!',
+          en: 'Plain numbers stay separate from x-boxes! Example: 4x + 5 + 2x − 1 = 6x + 4. Plugging in x = 3 gives the term value 6×3 + 4 = 22!',
         },
       },
     ],
@@ -59,37 +61,41 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
             de: `Erst die x-Terme (${a}x + ${b}x), dann die Zahlen (${c1} + ${c2})!`,
             en: `First combine x-terms (${a}x + ${b}x), then plain numbers (${c1} + ${c2})!`,
           },
-          expectedSeconds: 16,
+          expectedSeconds: 15,
         };
       }
       if (intensity === 1) {
-        const k = randInt(2, 5);
-        const a = randInt(1, 4);
-        const b = randInt(2, 6);
+        const a = randInt(4, 9);
+        const b = randInt(1, a - 1);
+        const c1 = randInt(3, 9);
+        const c2 = randInt(1, c1);
         return {
-          prompt: { de: 'Multipliziere die Klammer aus!', en: 'Expand the parentheses!' },
-          expression: `${k} · (${a === 1 ? '' : a}x + ${b})`,
-          expected: { kind: 'term', termExpr: `${k * a}x + ${k * b}` },
+          prompt: { de: 'Fasse auch Minus-Terme sauber zusammen!', en: 'Combine positive and negative terms cleanly!' },
+          expression: `${a}x + ${c1} − ${b}x − ${c2}`,
+          expected: { kind: 'term', termExpr: `${a - b}x + ${c1 - c2}` },
           hint: {
-            de: `Multipliziere JEDEN Teil in der Klammer mit ${k}: ${k}·${a}x + ${k}·${b}!`,
-            en: `Multiply EVERY term inside by ${k}: ${k}×${a}x + ${k}×${b}!`,
+            de: `(${a} − ${b})x und (${c1} − ${c2}) getrennt rechnen!`,
+            en: `Compute (${a} − ${b})x and (${c1} − ${c2}) separately!`,
           },
-          expectedSeconds: 18,
+          expectedSeconds: 16,
         };
       }
-      const k = randInt(2, 4);
-      const a = randInt(2, 4);
-      const b = randInt(2, 5);
-      const sub = randInt(1, k * a - 1);
+      // Term evaluation with negative x!
+      const a = randInt(2, 5);
+      const b = randInt(3, 11);
+      const xVal = -randInt(2, 5);
       return {
-        prompt: { de: 'Ausmultiplizieren & zusammenfassen!', en: 'Expand and simplify!' },
-        expression: `${k} · (${a}x + ${b}) − ${sub}x`,
-        expected: { kind: 'term', termExpr: `${k * a - sub}x + ${k * b}` },
-        hint: {
-          de: `Erst Klammer: ${k * a}x + ${k * b}, dann − ${sub}x abziehen!`,
-          en: `First expand: ${k * a}x + ${k * b}, then subtract ${sub}x!`,
+        prompt: {
+          de: `Berechne den Termwert T(${xVal}) für x = ${xVal}!`,
+          en: `Evaluate the term T(${xVal}) when x = ${xVal}!`,
         },
-        expectedSeconds: 22,
+        expression: `T(x) = ${a}x + ${b}   für x = ${xVal}`,
+        expected: { kind: 'integer', numberValue: a * xVal + b, allowNegative: true },
+        hint: {
+          de: `Setze (${xVal}) ein: ${a} · (${xVal}) + ${b} = ${a * xVal} + ${b}!`,
+          en: `Plug in (${xVal}): ${a} × (${xVal}) + ${b} = ${a * xVal} + ${b}!`,
+        },
+        expectedSeconds: 16,
       };
     },
   },
@@ -98,8 +104,10 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     grade: 7,
     branch: 'logic',
     lehrplanRef: 'M7 LB 1',
-    name: { de: 'Klammer-Schmiede', en: 'Bracket Forge' },
-    topic: { de: 'Kl. 7 · Minusklammern & Ausmultiplizieren', en: 'Gr. 7 · Minus-Brackets & Term Values' },
+    requires: ['g7-terms', 'g5-int-mult-div'],
+    trains: ['g7-terms', 'g5-brackets'],
+    name: { de: 'Klammer-Schmiede', en: 'Bracket & Factor Forge' },
+    topic: { de: 'Kl. 7 · Minusklammern, Ausmultiplizieren & Ausklammern', en: 'Gr. 7 · Minus-Brackets, Expanding & Factoring' },
     teacherName: TEACHERS.bramble.name,
     teacherShop: TEACHERS.bramble.shop,
     basePower: 66,
@@ -107,20 +115,20 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Minus-Klammer-Regel: Steht ein MINUS vor einer Klammer, drehen sich ALLE Vorzeichen in der Klammer um! 8x − (3x + 2) = 8x − 3x − 2 = 5x − 2!',
-          en: 'Minus-bracket rule: a MINUS in front of parentheses flips EVERY sign inside! 8x − (3x + 2) = 8x − 3x − 2 = 5x − 2!',
+          de: '1) Ausmultiplizieren: k · (a + b) = k·a + k·b! 2) Minusklammer: Steht ein MINUS vor der Klammer, drehen sich ALLE Zeichen drinnen um: 7x − (2x + 3) = 5x − 3!',
+          en: '1) Expanding: k(a + b) = ka + kb! 2) Minus-brackets: a MINUS outside flips EVERY sign inside: 7x − (2x + 3) = 5x − 3!',
         },
       },
       {
         text: {
-          de: 'Und zum Prüfen setzt du einfach eine Zahl für x ein! Für x = 2 ergibt 5·2 − 2 = 8, und 8·2 − (3·2 + 2) = 16 − 8 = 8 — exakt gleich!',
-          en: 'Check by plugging in a number for x! At x = 2: 5×2 − 2 = 8, and 8×2 − (3×2 + 2) = 16 − 8 = 8 — exact match!',
+          de: '3) Rückwärts = AUSKLAMMERN: Bei 6x + 9 steckt in beiden der gemeinsame Faktor 3 → 3 · (2x + 3)! Und bei zwei Klammern (x + 2)(x + 3) multipliziert man jedes mit jedem!',
+          en: '3) In reverse = FACTORING: in 6x + 9 both share factor 3 → 3(2x + 3)! And for (x + 2)(x + 3), multiply every pair!',
         },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia ruft: „Ein Minus vor der Klammer dreht jedes Zeichen drinnen um — aus + wird − und aus − wird +!“',
-      en: 'Lumia calls out: “A minus outside flips every sign inside — + turns to − and − turns to +!”',
+      de: 'Lumia ruft: „Ein Minus vor der Klammer dreht jedes Zeichen um — und Ausklammern ist Ausmultiplizieren rückwärts!“',
+      en: 'Lumia calls out: “A minus outside flips every sign — and factoring is expanding in reverse!”',
     },
     lumiaMistake: {
       wrongAttempt: {
@@ -136,22 +144,18 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     },
     generate(intensity: IntensityLevel) {
       if (intensity === -1) {
-        // Plug in value for x into a term!
-        const a = randInt(2, 5);
-        const b = randInt(1, 9);
-        const xVal = randInt(2, 6);
+        const k = randInt(2, 5);
+        const a = randInt(1, 3);
+        const b = randInt(2, 6);
         return {
-          prompt: {
-            de: `Setze x = ${xVal} in den Term ein und berechne den Wert!`,
-            en: `Substitute x = ${xVal} into the term and evaluate!`,
-          },
-          expression: `T(x) = ${a}x + ${b}   für x = ${xVal}`,
-          expected: { kind: 'integer', numberValue: a * xVal + b },
+          prompt: { de: 'Multipliziere die Klammer aus!', en: 'Expand the parentheses!' },
+          expression: `${k} · (${a === 1 ? '' : a}x + ${b})`,
+          expected: { kind: 'term', termExpr: `${k * a}x + ${k * b}` },
           hint: {
-            de: `Rechne ${a} · ${xVal} + ${b}!`,
-            en: `Compute ${a} × ${xVal} + ${b}!`,
+            de: `Multipliziere beide Teile in der Klammer mit ${k}: ${k * a}x + ${k * b}!`,
+            en: `Multiply both parts inside by ${k}: ${k * a}x + ${k * b}!`,
           },
-          expectedSeconds: 13,
+          expectedSeconds: 14,
         };
       }
       if (intensity === 0) {
@@ -170,16 +174,20 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         };
       }
       if (intensity === 1) {
-        const a = randInt(5, 9);
-        const b = randInt(1, 4);
-        const c = randInt(2, 8);
+        // Factoring out common integer factor!
+        const factor = pickOne([2, 3, 4, 5]);
+        const p = randInt(2, 4);
+        const q = randInt(1, 5);
         return {
-          prompt: { de: 'Achtung: Minus vor Minus in der Klammer!', en: 'Watch out: minus outside a minus inside!' },
-          expression: `${a}x − (${b}x − ${c})`,
-          expected: { kind: 'term', termExpr: `${a - b}x + ${c}` },
+          prompt: {
+            de: `Klammere den gemeinsamen Faktor ${factor} aus (schreibe als ${factor}(...))!`,
+            en: `Factor out ${factor} (or write the equivalent factored term)!`,
+          },
+          expression: `${factor * p}x + ${factor * q} = ${factor} · (?)`,
+          expected: { kind: 'term', termExpr: `${p}x + ${q}` },
           hint: {
-            de: `−(−${c}) wird zu +${c}! Also ${a - b}x + ${c}.`,
-            en: `−(−${c}) becomes +${c}! So ${a - b}x + ${c}.`,
+            de: `Teile beide Teile durch ${factor}: ${factor * p}x : ${factor} = ${p}x und ${factor * q} : ${factor} = ${q}!`,
+            en: `Divide both terms by ${factor}: ${factor * p}x ÷ ${factor} = ${p}x and ${factor * q} ÷ ${factor} = ${q}!`,
           },
           expectedSeconds: 18,
         };
@@ -190,11 +198,11 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
       const c2 = randInt(1, 4);
       return {
         prompt: { de: 'Multipliziere beide Klammern aus und fasse zusammen!', en: 'Expand both brackets and combine!' },
-        expression: `${k1}(x + ${c1}) + ${k2}(x − ${c2})`,
-        expected: { kind: 'term', termExpr: `${k1 + k2}x + ${k1 * c1 - k2 * c2}` },
+        expression: `${k1}(x + ${c1}) − ${k2}(x − ${c2})`,
+        expected: { kind: 'term', termExpr: `${k1 - k2}x + ${k1 * c1 + k2 * c2}` },
         hint: {
-          de: `${k1}x + ${k1 * c1} + ${k2}x − ${k2 * c2} → x-Terme und Zahlen getrennt sammeln!`,
-          en: `${k1}x + ${k1 * c1} + ${k2}x − ${k2 * c2} → combine x-terms and constants separately!`,
+          de: `${k1}x + ${k1 * c1} − ${k2}x + ${k2 * c2} → Minus mal Minus wird Plus!`,
+          en: `${k1}x + ${k1 * c1} − ${k2}x + ${k2 * c2} → negative times negative is positive!`,
         },
         expectedSeconds: 24,
       };
@@ -205,11 +213,12 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     grade: 7,
     branch: 'geometry',
     lehrplanRef: 'M7 LB 2',
+    requires: ['g5-angles-circles'],
     name: { de: 'Winkel-Prisma', en: 'Angle Prism' },
-    topic: { de: 'Kl. 7 · Winkelsumme im Dreieck & Geraden', en: 'Gr. 7 · Triangle Angles & Intersecting Lines' },
+    topic: { de: 'Kl. 7 · Winkelsumme im Dreieck & Gleichschenklige', en: 'Gr. 7 · Triangle Angle Sum (180°)' },
     teacherName: TEACHERS.silas.name,
     teacherShop: TEACHERS.silas.shop,
-    basePower: 66,
+    basePower: 64,
     accentColor: '#62ffd0',
     explanationCards: [
       {
@@ -221,15 +230,15 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Kennen wir α = 65° und β = 55°, rechnen wir: 65° + 55° = 120°, und dann 180° − 120° = 60°! Auch Nebenwinkel an einer Geraden ergeben 180°.',
-          en: 'If α = 65° and β = 55°, add them: 65° + 55° = 120°, then 180° − 120° = 60°! Supplementary angles on a straight line also sum to 180°.',
+          de: 'In einem gleichschenkligen Dreieck sind die beiden Basiswinkel gleich groß! Ist der Spitzenwinkel 40°, teilen sich die beiden Basiswinkel die restlichen 140° → je 70°!',
+          en: 'In an isosceles triangle, the two base angles are equal! If the top angle is 40°, the two base angles split the remaining 140° → 70° each!',
         },
-        diagram: { kind: 'angle-triangle', a: 65, b: 55, cLabel: '60°' },
+        diagram: { kind: 'angle-triangle', a: 70, b: 70, cLabel: '40°' },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia strahlt: „Dreieck = immer 180°, Nebenwinkel = auch 180°! Einfach abziehen!“',
-      en: 'Lumia beams: “Triangle = always 180°, straight line = also 180°! Just subtract!”',
+      de: 'Lumia strahlt: „Dreieck = immer 180°! Und im gleichschenkligen Dreieck sind beide Basiswinkel gleich!“',
+      en: 'Lumia beams: “Triangle = always 180°! And in an isosceles triangle both base angles match!”',
     },
     generate(intensity: IntensityLevel) {
       if (intensity === -1) {
@@ -281,12 +290,100 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         hint: askBase
           ? { de: `Erst 180° − ${top}° = ${180 - top}°, dann durch 2 teilen!`, en: `First 180° − ${top}° = ${180 - top}°, then divide by 2!` }
           : { de: `180° − 2 · ${base}° = 180° − ${2 * base}°.`, en: `180° − 2 × ${base}° = 180° − ${2 * base}°.` },
-        diagram: {
-          kind: 'angle-triangle',
-          a: askBase ? base : base,
-          b: base,
-          cLabel: askBase ? `${top}°` : '?',
+        diagram: { kind: 'angle-triangle', a: base, b: base, cLabel: askBase ? `${top}°` : '?' },
+        expectedSeconds: 18,
+      };
+    },
+  },
+  {
+    id: 'g7-parallel-angles',
+    grade: 7,
+    branch: 'geometry',
+    lehrplanRef: 'M7 LB 2',
+    requires: ['g5-angles-circles'],
+    name: { de: 'Parallelen-Kreuz', en: 'Parallel-Line Angles' },
+    topic: { de: 'Kl. 7 · Scheitel-, Neben-, Stufen- & Wechselwinkel', en: 'Gr. 7 · Vertical, Supplementary & Parallel Angles' },
+    teacherName: TEACHERS.silas.name,
+    teacherShop: TEACHERS.silas.shop,
+    basePower: 67,
+    accentColor: '#7eb6ff',
+    explanationCards: [
+      {
+        text: {
+          de: 'An einer Geradenkreuzung gilt: SCHEITELWINKEL (gegenüber) sind immer GLEICH groß! NEBENWINKEL (nebeneinander auf einer Geraden) ergeben zusammen 180°!',
+          en: 'At an X-intersection: VERTICAL angles (opposite) are always EQUAL! SUPPLEMENTARY angles (side by side on a straight line) always sum to 180°!',
         },
+      },
+      {
+        text: {
+          de: 'Schneidet eine Gerade zwei PARALLELE Geraden g ∥ h, sind auch STUFENWINKEL (F-Winkel) und WECHSELWINKEL (Z-Winkel) genau gleich groß!',
+          en: 'When a line crosses two PARALLEL lines g ∥ h, CORRESPONDING (F-angles) and ALTERNATE (Z-angles) are also equal!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia malt ein F und ein Z: „Scheitel-, Stufen- und Wechselwinkel sind gleich groß — Nebenwinkel ergeben 180°!“',
+      en: 'Lumia sketches F and Z shapes: “Vertical, F-angles, and Z-angles match — neighbors on a line sum to 180°!”',
+    },
+    generate(intensity: IntensityLevel) {
+      const alpha = randInt(28, 148);
+      if (intensity === -1) {
+        return {
+          prompt: {
+            de: `Geradenkreuzung: α = ${alpha}°. Wie groß ist der gegenüberliegende Scheitelwinkel α'?`,
+            en: `Intersecting lines: α = ${alpha}°. How big is the opposite vertical angle α'?`,
+          },
+          expression: `Scheitelwinkel zu ${alpha}° = ?°`,
+          expected: { kind: 'integer', numberValue: alpha, unit: '°' },
+          hint: { de: 'Scheitelwinkel sind immer genau gleich groß!', en: 'Vertical (opposite) angles are always equal!' },
+          expectedSeconds: 9,
+        };
+      }
+      if (intensity === 0) {
+        return {
+          prompt: {
+            de: `Nebenwinkel an einer Geraden: α = ${alpha}°. Wie groß ist sein Nebenwinkel β?`,
+            en: `Supplementary angles on a straight line: α = ${alpha}°. Find its neighbor β!`,
+          },
+          expression: `${alpha}° + β = 180° → β = ?°`,
+          expected: { kind: 'integer', numberValue: 180 - alpha, unit: '°' },
+          hint: { de: `Nebenwinkel ergeben zusammen 180°: 180° − ${alpha}°!`, en: `Supplementary angles add to 180°: 180° − ${alpha}°!` },
+          expectedSeconds: 12,
+        };
+      }
+      // Parallel lines + quadrilateral 360° sum at +2
+      if (intensity === 1) {
+        const isNeighbor = Math.random() < 0.5;
+        return {
+          prompt: {
+            de: isNeighbor
+              ? `Parallele Geraden g ∥ h: Stufenwinkel ist ${alpha}°. Wie groß ist dessen Nebenwinkel β auf h?`
+              : `Parallele Geraden g ∥ h: α = ${alpha}°. Wie groß ist der Wechselwinkel (Z-Winkel) γ?`,
+            en: isNeighbor
+              ? `Parallel lines g ∥ h: corresponding angle is ${alpha}°. Find its supplementary neighbor β on h!`
+              : `Parallel lines g ∥ h: α = ${alpha}°. Find the alternate interior (Z-angle) γ!`,
+          },
+          expression: isNeighbor ? `g ∥ h, α = ${alpha}° → β = ?°` : `g ∥ h, α = ${alpha}° → Z-Winkel γ = ?°`,
+          expected: { kind: 'integer', numberValue: isNeighbor ? 180 - alpha : alpha, unit: '°' },
+          hint: isNeighbor
+            ? { de: `Stufenwinkel = ${alpha}°, Nebenwinkel = 180° − ${alpha}°!`, en: `Corresponding = ${alpha}°, neighbor = 180° − ${alpha}°!` }
+            : { de: 'Wechselwinkel an parallelen Geraden sind gleich groß!', en: 'Alternate angles on parallel lines are equal!' },
+          expectedSeconds: 14,
+        };
+      }
+      // Quadrilateral 360° angle sum!
+      const a = randInt(70, 115);
+      const b = randInt(65, 110);
+      const c = randInt(60, 105);
+      const d = 360 - a - b - c;
+      return {
+        prompt: {
+          de: `In jedem Viereck ist die Winkelsumme 360° (2 Dreiecke!). α=${a}°, β=${b}°, γ=${c}° → δ = ?`,
+          en: `Every quadrilateral’s angles sum to 360° (2 triangles!). α=${a}°, β=${b}°, γ=${c}° → δ = ?`,
+        },
+        expression: `360° − (${a}° + ${b}° + ${c}°) = ?°`,
+        expected: { kind: 'integer', numberValue: d, unit: '°' },
+        hint: { de: `${a} + ${b} + ${c} = ${a + b + c}. Ziehe das von 360° ab!`, en: `${a} + ${b} + ${c} = ${a + b + c}. Subtract from 360°!` },
         expectedSeconds: 18,
       };
     },
@@ -296,8 +393,10 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     grade: 7,
     branch: 'logic',
     lehrplanRef: 'M7 LB 3',
+    requires: ['g7-terms', 'g5-integers'],
+    trains: ['g5-integers', 'g2-add-100', 'g2-mult'],
     name: { de: 'Gleichgewichts-Waage', en: 'Balance of X' },
-    topic: { de: 'Kl. 7 · Lineare Gleichungen lösen', en: 'Gr. 7 · Solving Linear Equations' },
+    topic: { de: 'Kl. 7 · Lineare Gleichungen & Zahlenrätsel', en: 'Gr. 7 · Solving Linear Equations & Riddles' },
     teacherName: TEACHERS.mortimer.name,
     teacherShop: TEACHERS.mortimer.shop,
     basePower: 74,
@@ -317,8 +416,8 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Bei 2x + 3 = 11: Erst beide Seiten − 3 → 2x = 8. Dann beide Seiten : 2 → x = 4! Probe: 2 · 4 + 3 = 11 — stimmt!',
-          en: 'For 2x + 3 = 11: first subtract 3 → 2x = 8. Then divide both sides by 2 → x = 4! Check: 2 × 4 + 3 = 11 — exact!',
+          de: 'Bei 2x + 3 = 11: Erst beide Seiten − 3 → 2x = 8. Dann beide Seiten : 2 → x = 4! Auch Texträtsel übersetzt du einfach in eine x-Gleichung!',
+          en: 'For 2x + 3 = 11: subtract 3 → 2x = 8, then divide by 2 → x = 4! Word riddles translate directly into an x-equation too!',
         },
         diagram: {
           kind: 'balance-scale',
@@ -422,29 +521,31 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     grade: 7,
     branch: 'fractions',
     lehrplanRef: 'M7 LB 3',
-    name: { de: 'Rabatt-Zauber', en: 'Discount Charm' },
-    topic: { de: 'Kl. 7 · Vertiefte Prozentrechnung (Rabatt & Grundwert)', en: 'Gr. 7 · Applied Percent (Discounts & Base Value)' },
+    requires: ['g6-percent'],
+    trains: ['g6-percent'],
+    name: { de: 'Rabatt & Zins-Zauber', en: 'Discount & Interest Charm' },
+    topic: { de: 'Kl. 7 · Vertiefte Prozentrechnung (Rabatt, Grundwert & Zinsen)', en: 'Gr. 7 · Applied Percent (Discounts, Base & Interest)' },
     teacherName: TEACHERS.barnabas.name,
     teacherShop: TEACHERS.barnabas.shop,
-    basePower: 70,
+    basePower: 71,
     accentColor: '#ffd25a',
     explanationCards: [
       {
         text: {
-          de: 'Rabatt-Trick: Wenn ein Umhang 80 € kostet und 20 % Rabatt hat, bezahlst du noch 80 % (= 100 % − 20 %)! 20 % von 80 € sind 16 € → neuer Preis: 80 − 16 = 64 €!',
-          en: 'Discount trick: if a cloak costs 80 € with 20% off, you pay 80% (= 100% − 20%)! 20% of 80 € is 16 € → new price: 80 − 16 = 64 €!',
+          de: 'Rabatt-Trick: Bei 80 € mit 20 % Rabatt bezahlst du noch 80 % (= 100 % − 20 %)! 20 % von 80 € sind 16 € → neuer Preis: 64 €!',
+          en: 'Discount trick: for 80 € with 20% off, you pay 80%! 20% of 80 € is 16 € → new price: 64 €!',
         },
       },
       {
         text: {
-          de: 'Grundwert rückwärts: Wenn 25 % eines Tranks genau 15 ml sind, dann ist 100 % viermal so viel: 4 · 15 = 60 ml!',
-          en: 'Reverse base value: if 25% of a potion is 15 ml, then 100% is 4 times as much: 4 × 15 = 60 ml!',
+          de: 'Zinsrechnung ist Prozentrechnung fürs Sparen: 500 € auf der Bank zu 4 % Jahreszins geben nach 1 Jahr genau 4 % von 500 € = 20 € Zinsen!',
+          en: 'Simple interest is percentages for savings: 500 € in a bank at 4% annual interest earns 4% of 500 € = 20 € after 1 year!',
         },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia rechnet beim Einkaufen: „20 % Rabatt = einfach 20 % abziehen (oder direkt 80 % berechnen)!“',
-      en: 'Lumia shops smartly: “20% off = subtract 20% (or just compute 80% directly)!”',
+      de: 'Lumia zählt ihre Zinsen: „Zinsen = Kapital mal Zinssatz — genau dieselbe Formel wie Prozentwert!“',
+      en: 'Lumia counts interest: “Interest = Principal × Rate — the exact same formula as percentages!”',
     },
     generate(intensity: IntensityLevel) {
       if (intensity <= 0) {
@@ -463,28 +564,30 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
             en: `${disc}% of ${orig} € is ${(orig * disc) / 100} €. Subtract that from ${orig} €!`,
           },
           expectedSeconds: 16,
+          riddleStyle: 'word-problem',
         };
       }
       if (intensity === 1) {
-        // Price increase (+p%)
-        const orig = pickOne([50, 80, 100, 120, 200]);
-        const inc = pickOne([10, 20, 25]);
-        const newPrice = orig + (orig * inc) / 100;
+        // Simple Bank Interest (Zinsrechnung!)
+        const capital = pickOne([200, 300, 400, 500, 800, 1000]);
+        const rate = pickOne([2, 3, 4, 5]);
+        const interest = (capital * rate) / 100;
         return {
           prompt: {
-            de: `Ein Kristall kostet ${orig} € und wird um ${inc} % teurer. Neuer Preis?`,
-            en: `A crystal costs ${orig} € and increases by ${inc}%. What is the new price?`,
+            de: `Du legst ${capital} € für 1 Jahr zu ${rate} % Jahreszins an. Wie viel Euro Zinsen bekommst du?`,
+            en: `You deposit ${capital} € for 1 year at ${rate}% annual interest. How many euros of interest do you earn?`,
           },
-          expression: `${orig} € + ${inc} % = ? €`,
-          expected: { kind: 'integer', numberValue: newPrice, unit: '€' },
+          expression: `${rate} % von ${capital} € = ? €`,
+          expected: { kind: 'integer', numberValue: interest, unit: '€' },
           hint: {
-            de: `${inc} % von ${orig} € sind ${(orig * inc) / 100} €. Zähle das dazu!`,
-            en: `${inc}% of ${orig} € is ${(orig * inc) / 100} €. Add it to ${orig} €!`,
+            de: `1 % von ${capital} € sind ${capital / 100} €. Mal ${rate}!`,
+            en: `1% of ${capital} € is ${capital / 100} €. Multiply by ${rate}!`,
           },
-          expectedSeconds: 17,
+          expectedSeconds: 16,
+          riddleStyle: 'word-problem',
         };
       }
-      // Reverse: find Base Value (Grundwert G) from p% = W
+      // Reverse Base Value (Grundwert G)
       const pct = pickOne([20, 25, 50]);
       const mult = 100 / pct;
       const part = randInt(4, 18) * 2;
@@ -509,6 +612,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     grade: 7,
     branch: 'logic',
     lehrplanRef: 'M7 LB 4',
+    requires: ['g6-data-relfreq'],
     name: { de: 'Daten-Spiegel', en: 'Data Mirror' },
     topic: { de: 'Kl. 7 · Mittelwert, Median & Spannweite', en: 'Gr. 7 · Mean, Median & Range' },
     teacherName: TEACHERS.vander.name,
@@ -518,14 +622,14 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Drei wichtige Kenngrößen von Daten: 1) ARITHMETISCHES MITTEL (Durchschnitt) = alle Werte addieren und durch die Anzahl teilen! 2) SPANNWEITE = größter Wert minus kleinster Wert!',
-          en: 'Three key data stats: 1) MEAN (average) = add all values and divide by how many! 2) RANGE = largest value minus smallest value!',
+          de: '1) ARITHMETISCHES MITTEL (Durchschnitt) = alle Werte addieren und durch die Anzahl teilen! 2) SPANNWEITE = größter Wert minus kleinster Wert!',
+          en: '1) MEAN (average) = add all values and divide by how many! 2) RANGE = largest value minus smallest value!',
         },
       },
       {
         text: {
           de: '3) MEDIAN (Zentralwert): Erst alle Zahlen DER GRÖSSE NACH sortieren — der Wert genau in der Mitte ist der Median! Bei 2, 5, 9, 12, 30 ist der Median 9.',
-          en: '3) MEDIAN: first SORT the numbers from smallest to largest — the value right in the middle is the median! For 2, 5, 9, 12, 30, the median is 9.',
+          en: '3) MEDIAN: first SORT the numbers smallest to largest — the middle value is the median! For 2, 5, 9, 12, 30, the median is 9.',
         },
       },
     ],
@@ -562,7 +666,6 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           expectedSeconds: 15,
         };
       }
-      // Arithmetic Mean (clean integer average)
       const count = intensity === 1 ? 4 : 5;
       const mean = randInt(8, 22);
       const offsets = count === 4 ? [-4, -1, 2, 3] : [-6, -2, 0, 3, 5];
@@ -581,12 +684,91 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     },
   },
   {
+    id: 'g7-boxplots-mode',
+    grade: 7,
+    branch: 'logic',
+    lehrplanRef: 'M7 LB 4',
+    requires: ['g7-stats-median'],
+    name: { de: 'Boxplot-Detektiv', en: 'Boxplot & Mode Sleuth' },
+    topic: { de: 'Kl. 7 · Modalwert, Quartile & Boxplot', en: 'Gr. 7 · Mode, Quartiles & Boxplots' },
+    teacherName: TEACHERS.vander.name,
+    teacherShop: TEACHERS.vander.shop,
+    basePower: 70,
+    accentColor: '#c578ff',
+    explanationCards: [
+      {
+        text: {
+          de: 'Der MODALWERT ist der Wert, der in einer Datenliste AM HÄUFIGSTEN vorkommt! In 3, 5, 5, 5, 8, 9 ist der Modalwert 5.',
+          en: 'The MODE is the value that appears MOST OFTEN in a dataset! In 3, 5, 5, 5, 8, 9, the mode is 5.',
+        },
+      },
+      {
+        text: {
+          de: 'Für einen BOXPLOT teilst du sortierte Daten in 4 Viertel: Unteres Quartil (Q₁ = Median der unteren Hälfte), Median (M), Oberes Quartil (Q₃ = Median der oberen Hälfte)! Der Quartilsabstand ist Q₃ − Q₁.',
+          en: 'A BOXPLOT splits sorted data into quarters: Lower Quartile (Q₁ = median of lower half), Median (M), Upper Quartile (Q₃ = median of upper half)! Box width (IQR) = Q₃ − Q₁.',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia markiert den Boxplot: „Q₁ ist die linke Box-Kante, Q₃ die rechte — dazwischen liegen genau die mittleren 50 %!“',
+      en: 'Lumia labels the boxplot: “Q₁ is the left edge, Q₃ the right edge — the middle 50% sit right inside!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity <= 0) {
+        const modeVal = randInt(4, 15);
+        const others = [modeVal - 3, modeVal - 1, modeVal + 2, modeVal + 5];
+        const list = [others[0], modeVal, others[1], modeVal, modeVal, others[2], others[3]];
+        return {
+          prompt: { de: 'Finde den Modalwert (häufigster Wert)!', en: 'Find the Mode (most frequent value)!' },
+          expression: `Daten: ${list.join(', ')} → Modalwert = ?`,
+          expected: { kind: 'integer', numberValue: modeVal },
+          hint: { de: 'Welche Zahl taucht am öftesten in der Liste auf?', en: 'Which number appears the most times?' },
+          expectedSeconds: 11,
+        };
+      }
+      // 7 sorted values: [0, Q1=1, 2, Med=3, 4, Q3=5, 6]
+      const base = randInt(2, 10);
+      const sorted = [base, base + 2, base + 4, base + 7, base + 10, base + 13, base + 17];
+      const q1 = sorted[1];
+      const q3 = sorted[5];
+      if (intensity === 1) {
+        return {
+          prompt: {
+            de: 'Finde das untere Quartil Q₁ (Mitte der unteren 3 Zahlen) für den Boxplot!',
+            en: 'Find the Lower Quartile Q₁ (middle of the lower 3 values) for the boxplot!',
+          },
+          expression: `Sortiert: ${sorted.join(', ')} → Q₁ = ?`,
+          expected: { kind: 'integer', numberValue: q1 },
+          hint: {
+            de: `Untere Hälfte: ${sorted.slice(0, 3).join(', ')} — der mittlere Wert ist Q₁!`,
+            en: `Lower half: ${sorted.slice(0, 3).join(', ')} — its middle value is Q₁!`,
+          },
+          expectedSeconds: 15,
+        };
+      }
+      return {
+        prompt: {
+          de: 'Berechne den Quartilsabstand (Box-Breite Q₃ − Q₁)!',
+          en: 'Calculate the Interquartile Range (box width Q₃ − Q₁)!',
+        },
+        expression: `Sortiert: ${sorted.join(', ')} → Q₃ − Q₁ = ?`,
+        expected: { kind: 'integer', numberValue: q3 - q1 },
+        hint: {
+          de: `Q₁ = ${q1} (Mitte der unteren 3) und Q₃ = ${q3} (Mitte der oberen 3). Rechne ${q3} − ${q1}!`,
+          en: `Q₁ = ${q1} (middle of lower 3) and Q₃ = ${q3} (middle of upper 3). Compute ${q3} − ${q1}!`,
+        },
+        expectedSeconds: 18,
+      };
+    },
+  },
+  {
     id: 'g7-congruence-thales',
     grade: 7,
     branch: 'geometry',
     lehrplanRef: 'M7 LB 5',
+    requires: ['g7-angles'],
     name: { de: 'Thales-Halbkreis', en: 'Thales Semicircle' },
-    topic: { de: 'Kl. 7 · Satz des Thales & Kongruenz', en: 'Gr. 7 · Thales Theorem & Special Triangles' },
+    topic: { de: 'Kl. 7 · Satz des Thales & besondere Dreiecke', en: 'Gr. 7 · Thales Theorem & Special Triangles' },
     teacherName: TEACHERS.silas.name,
     teacherShop: TEACHERS.silas.shop,
     basePower: 72,
@@ -595,14 +777,14 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
       {
         text: {
           de: 'Der berühmte SATZ DES THALES: Liegt die Ecke C eines Dreiecks auf dem Halbkreis über dem Durchmesser AB, dann ist der Winkel bei C IMMER ein rechter Winkel (90°)!',
-          en: 'The famous THALES THEOREM: if corner C of a triangle sits on the semicircle above diameter AB, then angle C is ALWAYS a right angle (90°)!',
+          en: 'The famous THALES THEOREM: if corner C sits on the semicircle above diameter AB, then angle C is ALWAYS a right angle (90°)!',
         },
         diagram: { kind: 'angle-triangle', a: 35, b: 55, cLabel: '90°' },
       },
       {
         text: {
           de: 'Weil γ = 90° feststeht, ergeben die anderen beiden Winkel α + β zusammen immer 90°! Beispiel: α = 32° → β = 90° − 32° = 58°.',
-          en: 'Because γ = 90° is guaranteed, the other two angles α + β always sum to 90°! Example: α = 32° → β = 90° − 32° = 58°.',
+          en: 'Because γ = 90° is guaranteed, α + β always sum to 90°! Example: α = 32° → β = 90° − 32° = 58°.',
         },
       },
     ],
@@ -612,7 +794,6 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     },
     generate(intensity: IntensityLevel) {
       if (intensity === -1) {
-        // Triangle inequality / perimeter of equilateral triangle!
         const side = randInt(5, 16);
         return {
           prompt: {
@@ -621,14 +802,10 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           },
           expression: `U = ${side * 3} cm → a = ? cm`,
           expected: { kind: 'integer', numberValue: side, unit: 'cm' },
-          hint: {
-            de: 'Alle 3 Seiten sind gleich lang → durch 3 teilen!',
-            en: 'All 3 sides are equal → divide by 3!',
-          },
+          hint: { de: 'Alle 3 Seiten sind gleich lang → durch 3 teilen!', en: 'All 3 sides are equal → divide by 3!' },
           expectedSeconds: 11,
         };
       }
-      // Thales circle angle computation!
       const alpha = intensity === 0 ? pickOne([20, 30, 35, 40, 45, 50, 60]) : randInt(17, 73);
       const beta = 90 - alpha;
       return {
@@ -648,65 +825,69 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     },
   },
   {
-    id: 'g7-word-equations',
+    id: 'g7-congruence-ineq',
     grade: 7,
-    branch: 'logic',
-    lehrplanRef: 'M7 LB 3',
-    name: { de: 'Rätsel-Gleichung', en: 'Riddle Equation' },
-    topic: { de: 'Kl. 7 · Zahlenrätsel mit Gleichungen lösen', en: 'Gr. 7 · Number Riddles with Equations' },
-    teacherName: TEACHERS.mortimer.name,
-    teacherShop: TEACHERS.mortimer.shop,
-    basePower: 78,
+    branch: 'geometry',
+    lehrplanRef: 'M7 LB 5',
+    requires: ['g7-angles'],
+    name: { de: 'Dreiecks-Schranke', en: 'Triangle Inequality & SSS' },
+    topic: { de: 'Kl. 7 · Dreiecksungleichung & Kongruenz', en: 'Gr. 7 · Triangle Inequality & Congruence' },
+    teacherName: TEACHERS.silas.name,
+    teacherShop: TEACHERS.silas.shop,
+    basePower: 73,
     accentColor: '#ff9f43',
     explanationCards: [
       {
         text: {
-          de: 'Zahlenrätsel übersetzt du Wort für Wort in eine Gleichung! „Ich denke mir eine Zahl x, verdopple sie (2x) und addiere 7 (+7) — das ergibt 25!“ → 2x + 7 = 25.',
-          en: 'Translate number riddles word-for-word into an equation! “I think of a number x, double it (2x) and add 7 (+7) — I get 25!” → 2x + 7 = 25.',
-        },
-        diagram: {
-          kind: 'balance-scale',
-          leftLabel: '2x + 7',
-          rightLabel: '25',
-          stepNote: { de: 'Rückwärts: 25 − 7 = 18, dann : 2 → x = 9', en: 'Undo: 25 − 7 = 18, then ÷ 2 → x = 9' },
+          de: 'DREIECKSUNGLEICHUNG: Zwei Seiten eines Dreiecks müssen zusammen IMMER LÄNGER sein als die dritte Seite (a + b > c)! Sonst reichen sie nicht zusammen.',
+          en: 'TRIANGLE INEQUALITY: any two sides of a triangle must ALWAYS add up to MORE than the third side (a + b > c), or the corners can’t meet!',
         },
       },
       {
         text: {
-          de: 'Dann löst du die Gleichung einfach rückwärts mit der Waage: 2x = 18 → x = 9! Probe: 2 · 9 + 7 = 25!',
-          en: 'Then solve backwards using the balance scale: 2x = 18 → x = 9! Check: 2 × 9 + 7 = 25!',
+          de: 'Zwei Dreiecke sind KONGRUENT (deckungsgleich), wenn sie nach SSS, SWS, WSW oder SsW exakt übereinstimmen — dann sind auch alle entsprechenden Seiten und Winkel gleich!',
+          en: 'Two triangles are CONGRUENT (exact twins) when they match by SSS, SAS, ASA, or SsA — meaning every matching side and angle is identical!',
         },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia grinst: „Jedes Zahlenrätsel wird einfach zur x-Gleichung — und schon ist das Geheimnis gelöst!“',
-      en: 'Lumia grins: “Turn any number riddle into an x-equation — and the secret unlocks itself!”',
+      de: 'Lumia probiert 3 Stöckchen: „Zwei kurze Stöckchen müssen zusammen länger sein als das längste — sonst gibt’s kein Dreieck!“',
+      en: 'Lumia tests 3 sticks: “The two shorter sticks must add up to MORE than the longest — otherwise no triangle!”',
     },
     generate(intensity: IntensityLevel) {
-      const m = intensity === -1 ? 2 : intensity === 0 ? 3 : randInt(3, 5);
-      const x = randInt(3, intensity === 2 ? 14 : 10);
-      const b = randInt(3, 15);
-      const isSub = intensity >= 1 && Math.random() < 0.5;
-      const result = isSub ? m * x - b : m * x + b;
-      const mulDe = m === 2 ? 'verdopple' : m === 3 ? 'verdreifache' : `nehme sie mal ${m}`;
-      const mulEn = m === 2 ? 'double it' : m === 3 ? 'triple it' : `multiply it by ${m}`;
+      if (intensity <= 0) {
+        const a = randInt(4, 9);
+        const b = randInt(4, 9);
+        const maxC = a + b - 1;
+        return {
+          prompt: {
+            de: `Ein Dreieck hat die Seiten a = ${a} cm und b = ${b} cm. Was ist die GRÖSSTE ganzzahlige Länge für Seite c?`,
+            en: `A triangle has sides a = ${a} cm and b = ${b} cm. What is the LARGEST whole-number length for side c?`,
+          },
+          expression: `c < ${a} + ${b} → max. c = ? cm`,
+          expected: { kind: 'integer', numberValue: maxC, unit: 'cm' },
+          hint: {
+            de: `c muss echt kleiner als ${a} + ${b} = ${a + b} sein → also höchstens ${maxC}!`,
+            en: `c must be strictly less than ${a} + ${b} = ${a + b} → so at most ${maxC}!`,
+          },
+          expectedSeconds: 14,
+        };
+      }
+      const a = randInt(6, 12);
+      const b = randInt(3, a - 2);
+      const minC = a - b + 1;
       return {
         prompt: {
-          de: `Ich denke mir eine Zahl x, ${mulDe} sie und ${isSub ? `ziehe ${b} ab` : `addiere ${b}`}. Ergebnis: ${result}! Welche Zahl war es?`,
-          en: `I think of a number x, ${mulEn}, and ${isSub ? `subtract ${b}` : `add ${b}`}. Result: ${result}! What was my number?`,
+          de: `Ein Dreieck hat a = ${a} cm und b = ${b} cm. Was ist die KLEINSTE ganzzahlige Länge für c (damit b + c > a)?`,
+          en: `A triangle has a = ${a} cm and b = ${b} cm. What is the SMALLEST whole-number length for c (so b + c > a)?`,
         },
-        expression: `${m}x ${isSub ? '−' : '+'} ${b} = ${result}`,
-        expected: { kind: 'integer', numberValue: x, prefix: 'x =' },
+        expression: `${b} + c > ${a} → min. c = ? cm`,
+        expected: { kind: 'integer', numberValue: minC, unit: 'cm' },
         hint: {
-          de: `Rechne rückwärts: erst ${result} ${isSub ? `+ ${b}` : `− ${b}`} = ${m * x}, dann durch ${m}!`,
-          en: `Work backwards: first ${result} ${isSub ? `+ ${b}` : `− ${b}`} = ${m * x}, then divide by ${m}!`,
+          de: `${b} + c muss größer als ${a} sein → c > ${a - b}, also mindestens ${minC}!`,
+          en: `${b} + c must beat ${a} → c > ${a - b}, so at least ${minC}!`,
         },
-        diagram: {
-          kind: 'balance-scale',
-          leftLabel: `${m}x ${isSub ? '−' : '+'} ${b}`,
-          rightLabel: `${result}`,
-        },
-        expectedSeconds: 20,
+        expectedSeconds: 16,
       };
     },
   },

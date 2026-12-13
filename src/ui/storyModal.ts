@@ -1596,6 +1596,13 @@ export class StoryModalUI {
         spellCard.appendChild(dBox);
       }
 
+      if (riddle.riddleStyle === 'word-problem') {
+        const wpTag = document.createElement('div');
+        wpTag.className = 'word-problem-badge';
+        wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
+        spellCard.appendChild(wpTag);
+      }
+
       const pr = document.createElement('div');
       pr.className = 'riddle-prompt';
       pr.textContent = pick(riddle.prompt, lang);
@@ -1782,6 +1789,12 @@ export class StoryModalUI {
       d.innerHTML = renderDiagramSVG(riddle.diagram, lang);
       card.appendChild(d);
     }
+    if (riddle.riddleStyle === 'word-problem') {
+      const wpTag = document.createElement('div');
+      wpTag.className = 'word-problem-badge';
+      wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
+      card.appendChild(wpTag);
+    }
     const pr = document.createElement('div');
     pr.className = 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
@@ -1939,6 +1952,12 @@ export class StoryModalUI {
       d.innerHTML = renderDiagramSVG(riddle.diagram, lang);
       card.appendChild(d);
     }
+    if (riddle.riddleStyle === 'word-problem') {
+      const wpTag = document.createElement('div');
+      wpTag.className = 'word-problem-badge';
+      wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
+      card.appendChild(wpTag);
+    }
     const pr = document.createElement('div');
     pr.className = 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
@@ -2087,6 +2106,12 @@ export class StoryModalUI {
       d.className = 'diagram-box';
       d.innerHTML = renderDiagramSVG(riddle.diagram, lang);
       card.appendChild(d);
+    }
+    if (riddle.riddleStyle === 'word-problem') {
+      const wpTag = document.createElement('div');
+      wpTag.className = 'word-problem-badge';
+      wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
+      card.appendChild(wpTag);
     }
     const pr = document.createElement('div');
     pr.className = 'riddle-prompt';
@@ -2359,6 +2384,12 @@ export class StoryModalUI {
       d.className = 'diagram-box';
       d.innerHTML = renderDiagramSVG(riddle.diagram, lang);
       card.appendChild(d);
+    }
+    if (riddle.riddleStyle === 'word-problem') {
+      const wpTag = document.createElement('div');
+      wpTag.className = 'word-problem-badge';
+      wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
+      card.appendChild(wpTag);
     }
     const pr = document.createElement('div');
     pr.className = 'riddle-prompt';

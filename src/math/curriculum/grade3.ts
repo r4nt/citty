@@ -80,6 +80,8 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
     grade: 3,
     branch: 'arithmetic',
     lehrplanRef: 'M3/4 LB 1.2',
+    requires: ['g2-add-100'],
+    trains: ['g2-add-100'],
     name: { de: 'Tausender-Strahl', en: 'Thousand Ray' },
     topic: { de: 'Kl. 3 · Addieren bis 1000', en: 'Gr. 3 · Addition up to 1000' },
     teacherName: TEACHERS.morganna.name,
@@ -137,6 +139,8 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
     grade: 3,
     branch: 'arithmetic',
     lehrplanRef: 'M3/4 LB 1.2',
+    requires: ['g2-add-100'],
+    trains: ['g1-sub-10', 'g2-add-100'],
     name: { de: 'Kessel-Abzug', en: 'Cauldron Subtraction' },
     topic: { de: 'Kl. 3 · Schriftliches Subtrahieren bis 1000', en: 'Gr. 3 · Written Subtraction up to 1000' },
     teacherName: TEACHERS.morganna.name,
@@ -194,6 +198,8 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
     grade: 3,
     branch: 'arithmetic',
     lehrplanRef: 'M3/4 LB 1.2',
+    requires: ['g2-mult', 'g2-add-100'],
+    trains: ['g2-mult'],
     name: { de: 'Amboss-Spalter', en: 'Anvil Splitter' },
     topic: { de: 'Kl. 3 · Halbschriftliches Multiplizieren', en: 'Gr. 3 · Distributive Split-Multiplication' },
     teacherName: TEACHERS.silas.name,
@@ -240,6 +246,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
     grade: 3,
     branch: 'measures',
     lehrplanRef: 'M3/4 LB 3.2',
+    requires: ['g3-add-1000'],
     name: { de: 'Einheiten-Wandler', en: 'Unit Alchemist' },
     topic: { de: 'Kl. 3 · Längen & Gewichte (m, cm, kg, g)', en: 'Gr. 3 · Metric Units (m, cm, kg, g)' },
     teacherName: TEACHERS.morganna.name,
@@ -299,6 +306,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
     branch: 'geometry',
     lehrplanRef: 'M3/4 LB 2.3',
     lehrplanSecondaryRefs: ['M3/4 LB 2.1'],
+    requires: ['g1-shapes-patterns'],
     name: { de: 'Spiegel-Plan', en: 'Mirror Blueprint' },
     topic: { de: 'Kl. 3 · Symmetrieachsen & Gitter-Pläne', en: 'Gr. 3 · Symmetry Axes & Grid Moves' },
     teacherName: TEACHERS.silas.name,
@@ -364,6 +372,58 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           en: `Distance to the mirror is ${mirror} − ${px} = ${dist}. Step the same distance past it: ${mirror} + ${dist}!`,
         },
         expectedSeconds: 14,
+      };
+    },
+  },
+  {
+    id: 'g3-solids-3d',
+    grade: 3,
+    branch: 'geometry',
+    lehrplanRef: 'M3/4 LB 2.2',
+    requires: ['g1-shapes-patterns'],
+    name: { de: 'Körper-Architekt', en: '3D Solid Architect' },
+    topic: { de: 'Kl. 3 · Geometrische Körper (Flächen, Kanten, Ecken)', en: 'Gr. 3 · 3D Solids (Faces, Edges, Vertices)' },
+    teacherName: TEACHERS.silas.name,
+    teacherShop: TEACHERS.silas.shop,
+    basePower: 15,
+    accentColor: '#ff9f43',
+    explanationCards: [
+      {
+        text: {
+          de: '3D-Körper haben Flächen, Kanten und Ecken! Ein WÜRFEL oder QUADER hat immer 6 Flächen, 12 Kanten und 8 Ecken.',
+          en: '3D solids have faces, edges, and vertices! A CUBE or CUBOID always has 6 faces, 12 edges, and 8 vertices.',
+        },
+      },
+      {
+        text: {
+          de: 'Eine quadratische PYRAMIDE hat 5 Flächen (1 Quadrat + 4 Dreiecke), 8 Kanten und 5 Ecken. Ein ZYLINDER hat 3 Flächen (2 Kreise + Mantel) und 0 Ecken!',
+          en: 'A square PYRAMID has 5 faces (1 square + 4 triangles), 8 edges, and 5 vertices. A CYLINDER has 3 faces (2 circles + wrap) and 0 vertices!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia dreht einen Holzwürfel: „6 Flächen, 8 Ecken, 12 Kanten — bei Würfel UND Quader gleich!“',
+      en: 'Lumia spins a wooden cube: “6 faces, 8 corners, 12 edges — identical for cube AND cuboid!”',
+    },
+    generate(intensity: IntensityLevel) {
+      const facts = [
+        { de: 'Wie viele Flächen hat ein Würfel?', en: 'How many faces does a cube have?', expr: 'Würfel · Flächen = ?', ans: 6, hintDe: 'Oben, unten, vorne, hinten, links, rechts = 6!', hintEn: 'Top, bottom, front, back, left, right = 6!' },
+        { de: 'Wie viele Ecken hat ein Quader?', en: 'How many vertices (corners) does a cuboid have?', expr: 'Quader · Ecken = ?', ans: 8, hintDe: '4 Ecken oben + 4 Ecken unten = 8!', hintEn: '4 corners on top + 4 on bottom = 8!' },
+        { de: 'Wie viele Kanten hat ein Würfel?', en: 'How many edges does a cube have?', expr: 'Würfel · Kanten = ?', ans: 12, hintDe: '4 oben, 4 unten, 4 senkrecht = 12!', hintEn: '4 on top, 4 on bottom, 4 vertical = 12!' },
+        { de: 'Wie viele Ecken hat eine quadratische Pyramide?', en: 'How many vertices does a square pyramid have?', expr: 'Pyramide · Ecken = ?', ans: 5, hintDe: '4 Ecken am Boden + 1 Spitze oben = 5!', hintEn: '4 base corners + 1 apex on top = 5!' },
+        { de: 'Wie viele Kanten hat eine quadratische Pyramide?', en: 'How many edges does a square pyramid have?', expr: 'Pyramide · Kanten = ?', ans: 8, hintDe: '4 Bodenkanten + 4 schräge Kanten zur Spitze = 8!', hintEn: '4 base edges + 4 slanted edges to the apex = 8!' },
+        { de: 'Wie viele Flächen hat eine quadratische Pyramide?', en: 'How many faces does a square pyramid have?', expr: 'Pyramide · Flächen = ?', ans: 5, hintDe: '1 Quadrat unten + 4 Dreiecke außen = 5!', hintEn: '1 square base + 4 triangle sides = 5!' },
+        { de: 'Wie viele Ecken hat ein Zylinder?', en: 'How many vertices (corners) does a cylinder have?', expr: 'Zylinder · Ecken = ?', ans: 0, hintDe: 'Ein Zylinder ist rund und hat keine Spitzen!', hintEn: 'A cylinder is round with zero sharp corners!' },
+        { de: 'Wie viele Flächen hat ein dreiseitiges Prisma?', en: 'How many faces does a triangular prism have?', expr: 'Dreiecks-Prisma · Flächen = ?', ans: 5, hintDe: '2 Dreiecke (Deckel & Boden) + 3 Rechtecke = 5!', hintEn: '2 triangles (top & bottom) + 3 rectangles = 5!' },
+      ];
+      const pool = intensity <= 0 ? facts.slice(0, 4) : facts;
+      const f = pickOne(pool);
+      return {
+        prompt: { de: f.de, en: f.en },
+        expression: f.expr,
+        expected: { kind: 'integer', numberValue: f.ans },
+        hint: { de: f.hintDe, en: f.hintEn },
+        expectedSeconds: 12,
       };
     },
   },

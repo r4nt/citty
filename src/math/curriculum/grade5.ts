@@ -8,6 +8,8 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     branch: 'logic',
     lehrplanRef: 'M5 LB 1.2',
     lehrplanSecondaryRefs: ['M5 LB 1.1'],
+    requires: ['g2-add-100'],
+    trains: ['g1-bridge-10', 'g1-sub-10'],
     name: { de: 'Frost unter Null', en: 'Frost Below Zero' },
     topic: { de: 'Kl. 5 · Ganze Zahlen (+ / − unter Null)', en: 'Gr. 5 · Negative Integers (+ / −)' },
     teacherName: TEACHERS.mortimer.name,
@@ -95,6 +97,8 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     grade: 5,
     branch: 'logic',
     lehrplanRef: 'M5 LB 3.1',
+    requires: ['g5-integers', 'g2-mult'],
+    trains: ['g2-mult'],
     name: { de: 'Vorzeichen-Blitz', en: 'Sign-Flip Bolt' },
     topic: { de: 'Kl. 5 · Ganze Zahlen multiplizieren & dividieren', en: 'Gr. 5 · Multiply & Divide Integers' },
     teacherName: TEACHERS.mortimer.name,
@@ -174,6 +178,8 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     grade: 5,
     branch: 'logic',
     lehrplanRef: 'M5 LB 3.2',
+    requires: ['g2-mult', 'g2-add-100'],
+    trains: ['g2-mult', 'g2-add-100'],
     name: { de: 'Klammer-Krone', en: 'Bracket Crown' },
     topic: { de: 'Kl. 5 · Punkt-vor-Strich & Klammern', en: 'Gr. 5 · Order of Operations & Brackets' },
     teacherName: TEACHERS.griselda.name,
@@ -279,6 +285,8 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     grade: 5,
     branch: 'logic',
     lehrplanRef: 'M5 LB 3.1',
+    requires: ['g2-mult'],
+    trains: ['g2-mult'],
     name: { de: 'Potenz-Turm', en: 'Power Tower' },
     topic: { de: 'Kl. 5 · Potenzen & Quadratzahlen', en: 'Gr. 5 · Powers & Squares' },
     teacherName: TEACHERS.griselda.name,
@@ -384,6 +392,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     grade: 5,
     branch: 'logic',
     lehrplanRef: 'M5 LB 3.1',
+    requires: ['g4-divisibility', 'g2-mult'],
     name: { de: 'Primzahl-Schloss', en: 'Prime & Combo Lock' },
     topic: { de: 'Kl. 5 · Primzahlen & Zählprinzip', en: 'Gr. 5 · Prime Factors & Counting Principle' },
     teacherName: TEACHERS.bramble.name,
@@ -469,6 +478,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     grade: 5,
     branch: 'measures',
     lehrplanRef: 'M5 LB 4',
+    requires: ['g2-div-rem', 'g2-mult'],
     name: { de: 'Dreisatz-Waage', en: 'Unit-Rate Scale' },
     topic: { de: 'Kl. 5 · Schlussrechnung (Dreisatz)', en: 'Gr. 5 · Proportions (Unit Rate)' },
     teacherName: TEACHERS.barnabas.name,
@@ -521,6 +531,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     branch: 'geometry',
     lehrplanRef: 'M5 LB 2',
     lehrplanSecondaryRefs: ['M5 LB 4'],
+    requires: ['g5-integers', 'g4-area-perim'],
     name: { de: 'Sternen-Koordinaten', en: 'Star Coordinates' },
     topic: { de: 'Kl. 5 · Koordinatensystem & Quader-Oberfläche', en: 'Gr. 5 · 4-Quadrant Coords & Surface Area' },
     teacherName: TEACHERS.silas.name,
@@ -593,10 +604,185 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
         expression: `O = 2·(${a}·${b} + ${a}·${c} + ${b}·${c}) = ?`,
         expected: { kind: 'integer', numberValue: surf, unit: 'cm²' },
         hint: {
-          de: `Rechne die 3 Flächenpaare: ${a * b} + ${a * c} + ${b * c} = ${a * b + a * c + b * c}, und dann mal 2!`,
+          de: `Add the 3 face pairs: ${a * b} + ${a * c} + ${b * c} = ${a * b + a * c + b * c}, und dann mal 2!`,
           en: `Add the 3 face pairs: ${a * b} + ${a * c} + ${b * c} = ${a * b + a * c + b * c}, then times 2!`,
         },
         expectedSeconds: 20,
+      };
+    },
+  },
+  {
+    id: 'g5-angles-circles',
+    grade: 5,
+    branch: 'geometry',
+    lehrplanRef: 'M5 LB 2',
+    requires: ['g3-symmetry-grid'],
+    name: { de: 'Zirkel & Winkel', en: 'Compass & Angles' },
+    topic: { de: 'Kl. 5 · Winkelarten & Kreis (Radius / Durchmesser)', en: 'Gr. 5 · Angle Types & Circles (r & d)' },
+    teacherName: TEACHERS.silas.name,
+    teacherShop: TEACHERS.silas.shop,
+    basePower: 34,
+    accentColor: '#62ffd0',
+    explanationCards: [
+      {
+        text: {
+          de: 'Wichtige Winkel-Marken: Rechter Winkel = 90°, gestreckter Winkel (Gerade) = 180°, Vollwinkel (ganze Drehung) = 360°! Ein spitzer Winkel ist kleiner als 90°, ein stumpfer zwischen 90° und 180°.',
+          en: 'Key angle landmarks: Right angle = 90°, Straight angle = 180°, Full turn = 360°! Acute angles are < 90°, obtuse angles are between 90° and 180°.',
+        },
+      },
+      {
+        text: {
+          de: 'Beim Kreis geht der Durchmesser d einmal komplett durch den Mittelpunkt: d = 2 · r! Ist der Radius r = 7 cm, dann ist d = 14 cm.',
+          en: 'In a circle, diameter d goes all the way across the center: d = 2 × r! If radius r = 7 cm, then d = 14 cm.',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia dreht sich einmal im Kreis: „Halbe Drehung 180°, ganze Drehung 360°, und Durchmesser = 2 · Radius!“',
+      en: 'Lumia spins around: “Half turn 180°, full turn 360°, and diameter = 2 × radius!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity === -1) {
+        const r = randInt(3, 14);
+        return {
+          prompt: {
+            de: `Ein Zauberkreis hat den Radius r = ${r} cm. Wie groß ist der Durchmesser d?`,
+            en: `A magic circle has radius r = ${r} cm. What is its diameter d?`,
+          },
+          expression: `r = ${r} cm → d = ? cm`,
+          expected: { kind: 'integer', numberValue: r * 2, unit: 'cm' },
+          hint: { de: `Durchmesser ist das Doppelte vom Radius: 2 · ${r}!`, en: `Diameter is twice the radius: 2 × ${r}!` },
+          expectedSeconds: 10,
+        };
+      }
+      if (intensity === 0) {
+        const r = randInt(4, 18);
+        const d = r * 2;
+        return {
+          prompt: {
+            de: `Ein runder Brunnen hat den Durchmesser d = ${d} cm. Wie lang ist der Radius r?`,
+            en: `A round fountain has diameter d = ${d} cm. How long is its radius r?`,
+          },
+          expression: `d = ${d} cm → r = ? cm`,
+          expected: { kind: 'integer', numberValue: r, unit: 'cm' },
+          hint: { de: `Radius ist die Hälfte vom Durchmesser: ${d} : 2!`, en: `Radius is half the diameter: ${d} ÷ 2!` },
+          expectedSeconds: 11,
+        };
+      }
+      // Clock hand angle or full-turn remainder!
+      const hours = intensity === 1 ? pickOne([1, 2, 3, 4, 5, 6]) : randInt(2, 11);
+      if (intensity === 1) {
+        return {
+          prompt: {
+            de: `Eine Uhr teilt 360° in 12 Stunden (1 Stunde = 30°). Welchen Winkel überstreicht der Stundenzeiger in ${hours} Stunden?`,
+            en: `A clock splits 360° into 12 hours (1 hour = 30°). How many degrees does the hour hand turn in ${hours} hours?`,
+          },
+          expression: `${hours} h · 30° = ?°`,
+          expected: { kind: 'integer', numberValue: hours * 30, unit: '°' },
+          hint: { de: `Jede Stunde sind 360° : 12 = 30°. Rechne ${hours} · 30°!`, en: `Each hour is 360° ÷ 12 = 30°. Compute ${hours} × 30°!` },
+          expectedSeconds: 14,
+          riddleStyle: 'word-problem',
+        };
+      }
+      const a = randInt(45, 220);
+      return {
+        prompt: {
+          de: `Ein Vollwinkel hat 360°. Ein Sektor misst ${a}°. Wie groß ist der Rest-Winkel zum Vollkreis?`,
+          en: `A full circle is 360°. One sector measures ${a}°. How large is the remaining reflex angle?`,
+        },
+        expression: `360° − ${a}° = ?°`,
+        expected: { kind: 'integer', numberValue: 360 - a, unit: '°' },
+        hint: { de: `Ergänze von ${a}° bis 360°!`, en: `Count up from ${a}° to 360°!` },
+        expectedSeconds: 14,
+      };
+    },
+  },
+  {
+    id: 'g5-area-units',
+    grade: 5,
+    branch: 'measures',
+    lehrplanRef: 'M5 LB 4',
+    requires: ['g4-area-perim', 'g3-units'],
+    name: { de: 'Flächen-Wandler', en: 'Area Unit Morph' },
+    topic: { de: 'Kl. 5 · Flächeneinheiten (m², dm², cm², mm²)', en: 'Gr. 5 · Area Unit Conversions (×100)' },
+    teacherName: TEACHERS.morganna.name,
+    teacherShop: TEACHERS.morganna.shop,
+    basePower: 37,
+    accentColor: '#ffd25a',
+    explanationCards: [
+      {
+        text: {
+          de: 'Achtung, berühmte Gymnasium-Falle! Bei Längen ist die Umrechnungszahl 10 (1 dm = 10 cm) — aber bei FLÄCHEN ist sie 10 · 10 = 100! 1 dm² = 100 cm², und 1 m² = 100 dm² = 10.000 cm²!',
+          en: 'Watch out for the famous trap! For lengths the factor is 10 (1 dm = 10 cm), but for AREAS it is 10 × 10 = 100! 1 dm² = 100 cm², and 1 m² = 100 dm²!',
+        },
+      },
+      {
+        text: {
+          de: 'Warum 100? Weil ein 1 dm × 1 dm Quadrat genau 10 cm lang UND 10 cm breit ist → 10 · 10 = 100 kleine Quadratzentimeter! Also immer 2 Nullen pro Schritt!',
+          en: 'Why 100? Because a 1 dm × 1 dm square is 10 cm wide AND 10 cm tall → 10 × 10 = 100 cm²! Always shift by 2 zeros per step!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia unterstreicht doppelt: „Die kleine Hoch-2 in cm² erinnert mich an 2 Nullen pro Schritt (×100)!“',
+      en: 'Lumia underlines twice: “The tiny exponent 2 in cm² reminds me: 2 zeros per step (×100)!”',
+    },
+    lumiaMistake: {
+      wrongAttempt: {
+        de: 'Lumia rechnet: „1 m = 100 cm, also sind 3 m² = 300 cm²!“ Oh oh — hilf ihr mit der Flächen-Regel!',
+        en: 'Lumia writes: “1 m = 10 dm, so 4 m² = 40 dm²!” Oops — help her with the area rule!',
+      },
+      expression: '4 m² = ? dm²',
+      expected: { kind: 'integer', numberValue: 400, unit: 'dm²' },
+      hint: {
+        de: 'Bei Flächeneinheiten gilt der Faktor 100 pro Stufe: 4 · 100 = 400 dm²!',
+        en: 'Area units jump by factor 100 per step: 4 × 100 = 400 dm²!',
+      },
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity === -1) {
+        const v = randInt(2, 9);
+        return {
+          prompt: { de: 'Wandle Quadratdezimeter in Quadratzentimeter um!', en: 'Convert dm² into cm²!' },
+          expression: `${v} dm² = ? cm²`,
+          expected: { kind: 'integer', numberValue: v * 100, unit: 'cm²' },
+          hint: { de: '1 dm² = 100 cm² (2 Nullen anhängen)!', en: '1 dm² = 100 cm² (append 2 zeros)!' },
+          expectedSeconds: 11,
+        };
+      }
+      if (intensity === 0) {
+        const m2 = randInt(2, 8);
+        const dm2 = pickOne([15, 25, 40, 50, 75]);
+        return {
+          prompt: { de: 'Wandle alles in dm² um!', en: 'Convert the whole area into dm²!' },
+          expression: `${m2} m² ${dm2} dm² = ? dm²`,
+          expected: { kind: 'integer', numberValue: m2 * 100 + dm2, unit: 'dm²' },
+          hint: { de: `${m2} m² = ${m2 * 100} dm², dann + ${dm2} dm²!`, en: `${m2} m² = ${m2 * 100} dm², then + ${dm2} dm²!` },
+          expectedSeconds: 13,
+        };
+      }
+      if (intensity === 1) {
+        const dm2 = randInt(3, 18);
+        return {
+          prompt: { de: 'Wandle zurück in die größere Einheit dm²!', en: 'Convert back into the larger unit dm²!' },
+          expression: `${dm2 * 100} cm² = ? dm²`,
+          expected: { kind: 'integer', numberValue: dm2, unit: 'dm²' },
+          hint: { de: 'Durch 100 teilen (2 Nullen streichen)!', en: 'Divide by 100 (drop 2 zeros)!' },
+          expectedSeconds: 13,
+        };
+      }
+      // 2 steps: m² -> cm² (×10,000) or a -> m² (1 a = 100 m²)
+      const a = randInt(2, 7);
+      return {
+        prompt: {
+          de: `Ein Bauerngarten hat ${a} Ar (1 a = 100 m²). Wie viele Quadratmeter (m²) sind das?`,
+          en: `A garden measures ${a} Ar (1 a = 100 m²). How many square meters (m²) is that?`,
+        },
+        expression: `${a} a = ? m²`,
+        expected: { kind: 'integer', numberValue: a * 100, unit: 'm²' },
+        hint: { de: `1 Ar (a) = 100 m² → ${a} · 100!`, en: `1 Ar (a) = 100 m² → ${a} × 100!` },
+        expectedSeconds: 14,
+        riddleStyle: 'word-problem',
       };
     },
   },

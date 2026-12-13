@@ -7,6 +7,8 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
     grade: 2,
     branch: 'arithmetic',
     lehrplanRef: 'M1/2 LB 1.2',
+    requires: ['g1-bridge-10', 'g1-sub-10'],
+    trains: ['g1-bridge-10', 'g1-sub-10'],
     name: { de: 'Hunderter-Schritt', en: 'Hundred-Step' },
     topic: { de: 'Kl. 2 · Plus & Minus bis 100', en: 'Gr. 2 · Add & Subtract within 100' },
     teacherName: TEACHERS.barnabas.name,
@@ -66,6 +68,8 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
     grade: 2,
     branch: 'arithmetic',
     lehrplanRef: 'M1/2 LB 1.2',
+    requires: ['g1-bridge-10'],
+    trains: ['g1-double-half'],
     name: { de: 'Kürbis-Reihen', en: 'Pumpkin Rows' },
     topic: { de: 'Kl. 2 · Das kleine Einmaleins (1×1)', en: 'Gr. 2 · Times Tables (Groups)' },
     teacherName: TEACHERS.griselda.name,
@@ -138,6 +142,8 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
     grade: 2,
     branch: 'arithmetic',
     lehrplanRef: 'M1/2 LB 1.2',
+    requires: ['g2-mult'],
+    trains: ['g2-mult'],
     name: { de: 'Gerechte Beute', en: 'Fair Share' },
     topic: { de: 'Kl. 2 · Teilen mit Rest', en: 'Gr. 2 · Division (with Remainder)' },
     teacherName: TEACHERS.vander.name,
@@ -267,6 +273,8 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
     branch: 'measures',
     lehrplanRef: 'M1/2 LB 3.3',
     lehrplanSecondaryRefs: ['M1/2 LB 1.3'],
+    requires: ['g2-add-100'],
+    trains: ['g1-bridge-10'],
     name: { de: 'Münz-Wechsel', en: 'Coin Exchange' },
     topic: { de: 'Kl. 2 · Rechnen mit Geld (€ & Cent)', en: 'Gr. 2 · Money & Change (€ & Cents)' },
     teacherName: TEACHERS.barnabas.name,
@@ -420,6 +428,73 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
           de: 'Mehr Kugeln einer Farbe bedeutet größere Gewinnchance!',
           en: 'More marbles of a color means a greater chance!',
         },
+        expectedSeconds: 10,
+      };
+    },
+  },
+  {
+    id: 'g2-tiling-area',
+    grade: 2,
+    branch: 'geometry',
+    lehrplanRef: 'M1/2 LB 2.5',
+    requires: ['g1-shapes-patterns'],
+    name: { de: 'Fliesen-Zähler', en: 'Tile Counter' },
+    topic: { de: 'Kl. 2 · Flächen durch Auslegen zählen', en: 'Gr. 2 · Counting Tiled Area Squares' },
+    teacherName: TEACHERS.silas.name,
+    teacherShop: TEACHERS.silas.shop,
+    basePower: 8,
+    accentColor: '#62ffd0',
+    explanationCards: [
+      {
+        text: {
+          de: 'Wie groß ist ein Boden oder Teppich? Lege ihn mit gleich großen Einheits-Quadraten (Fliesen) aus und zähle sie! 3 Reihen mit je 5 Fliesen = 15 Quadrate.',
+          en: 'How big is a floor or rug? Tile it with equal unit squares and count them! 3 rows of 5 tiles = 15 squares.',
+        },
+        diagram: { kind: 'rectangle-area', width: 5, height: 3, unit: '□', ask: 'area' },
+      },
+      {
+        text: {
+          de: 'Wenn ein Raum eine Ecke weniger hat, zählst du einfach das volle Rechteck und ziehst die fehlenden Fliesen ab!',
+          en: 'If a room is missing a corner, count the full rectangle and subtract the missing tiles!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia zählt die Steinfliesen: „Reihen mal Spalten — viel schneller als einzeln zählen!“',
+      en: 'Lumia counts floor tiles: “Rows times columns — way faster than counting one by one!”',
+    },
+    generate(intensity: IntensityLevel) {
+      const w = intensity === -1 ? randInt(2, 4) : randInt(3, intensity === 2 ? 7 : 6);
+      const h = intensity === -1 ? randInt(2, 3) : randInt(2, intensity === 2 ? 6 : 5);
+      if (intensity >= 2) {
+        const cut = randInt(1, Math.min(4, w - 1));
+        return {
+          prompt: {
+            de: `Ein Hof hat ${h} Reihen mit je ${w} Steinfliesen — aber ${cut} Fliesen fehlen für ein Blumenbeet! Wie viele Fliesen liegen?`,
+            en: `A courtyard has ${h} rows of ${w} stone tiles — minus ${cut} tiles removed for a flower bed! How many tiles remain?`,
+          },
+          expression: `${h} · ${w} − ${cut} = ?`,
+          expected: { kind: 'integer', numberValue: w * h - cut },
+          hint: {
+            de: `Volles Rechteck: ${h} · ${w} = ${h * w}. Jetzt − ${cut}!`,
+            en: `Full rectangle: ${h} × ${w} = ${h * w}. Now subtract ${cut}!`,
+          },
+          expectedSeconds: 13,
+          riddleStyle: 'word-problem',
+        };
+      }
+      return {
+        prompt: {
+          de: `Wie viele Einheits-Quadrate passen genau in das Rechteck (${w} × ${h})?`,
+          en: `How many unit squares tile this ${w} × ${h} rectangle?`,
+        },
+        expression: `${w} × ${h} Fliesen = ?`,
+        expected: { kind: 'integer', numberValue: w * h },
+        hint: {
+          de: `${h} Reihen mit je ${w} Quadraten!`,
+          en: `${h} rows with ${w} squares each!`,
+        },
+        diagram: { kind: 'rectangle-area', width: w, height: h, unit: '□', ask: 'area' },
         expectedSeconds: 10,
       };
     },
