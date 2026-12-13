@@ -1,12 +1,33 @@
 import * as THREE from 'three';
+import type { BiText } from '../i18n/strings';
 import { AssetLibrary } from './assets';
 import { SoundFX } from './audio';
 import { buildCity, BuiltCity, GROUND_Y } from './city';
 import { KittyCharacter } from './kitty';
 
+export interface InteractableTarget {
+  id: string;
+  kind: 'fairy' | 'owl' | 'shopkeeper' | 'dummy' | 'monster' | 'boss';
+  icon: string;
+  label: BiText;
+  teacherName?: BiText;
+  teacherShop?: BiText;
+  monsterId?: string;
+  monsterName?: BiText;
+  monsterLife?: number;
+}
+
 export interface HudCallbacks {
   onDistrictChanged: (district: string) => void;
   onKeeperSpeech?: (speaker: string, text: string) => void;
+  onInteractableChanged?: (target: InteractableTarget | null) => void;
+}
+
+interface MagicParticle {
+  mesh: THREE.Mesh;
+  vel: THREE.Vector3;
+  life: number;
+  maxLife: number;
 }
 
 export class CittyGame {
@@ -16,6 +37,8 @@ export class CittyGame {
   private readonly kitty = new KittyCharacter();
   private readonly sound = new SoundFX();
   private readonly keys = new Set<string>();
+  private readonly particles: MagicParticle[] = [];
+  private readonly particleGeo = new THREE.OctahedronGeometry(0.14, 0);
 
   private moonLight!: THREE.DirectionalLight;
   private readonly shadowAnchor = new THREE.Vector2(999, 999);
@@ -25,6 +48,9 @@ export class CittyGame {
   private lastTime = 0;
   private elapsedTime = 0;
   private currentDistrict = '';
+  private currentInteractableId = '';
+  private currentInteractable: InteractableTarget | null = null;
+  private inputPaused = false;
 
   // Kitty physics
   private readonly velocity = new THREE.Vector3();
@@ -116,6 +142,7 @@ export class CittyGame {
 
     window.addEventListener('keydown', (e) => {
       this.sound.unlock();
+      if (this.inputPaused) return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
       }
@@ -229,9 +256,123 @@ export class CittyGame {
     this.scene.add(this.city.group);
     this.scene.add(this.kitty.root);
 
-    this.resetPosition();
+    this.spawnAtPrologue();
     this.lastTime = performance.now();
     this.loop(this.lastTime);
+  }
+
+  setInputPaused(paused: boolean): void {
+    this.inputPaused = paused;
+    if (paused) {
+      this.keys.clear();
+      this.touchMoveX = 0;
+      this.touchMoveZ = 0;
+      this.touchJumpHeld = false;
+    }
+  }
+
+  spawnAtPrologue(): void {
+    this.kitty.root.position.copy(this.city.prologueSpawn);
+    this.velocity.set(0, 0, 0);
+    this.isGrounded = true;
+    this.facingYaw = 0; // Face South toward Lumia, Ollie, and Midnight Citty!
+    this.kitty.root.rotation.y = this.facingYaw;
+    this.camYaw = Math.PI; // Camera behind kitty looking South!
+    this.camTarget.copy(this.city.prologueSpawn);
+    this.kitty.setCollarLevel(0);
+    for (const m of this.city.monsters) m.revive();
+    this.city.boss.revive();
+    this.updateDistrict();
+  }
+
+  enchantCollar(level: number): void {
+    this.kitty.setCollarLevel(level);
+    if (level >= 1) {
+      this.city.fairy.startFollowing();
+      this.spawnMagicBurst(
+        this.kitty.root.position.clone().add(new THREE.Vector3(0, 0.8, 0)),
+        level >= 2 ? 0xffd25a : 0x62ffd0,
+        18,
+      );
+    }
+  }
+
+  triggerDummyHitVisual(): void {
+    const pos = this.kitty.root.position;
+    this.city.fairy.triggerCheer();
+    // Hit nearest training dummy (either woods dummy or current shop's dummy!)
+    if (this.activeBuildingIndex >= 0) {
+      const dummy = this.city.buildings[this.activeBuildingIndex].dummy;
+      dummy.triggerHit();
+      const wp = new THREE.Vector3();
+      dummy.root.getWorldPosition(wp);
+      this.spawnMagicBurst(wp.add(new THREE.Vector3(0, 1.1, 0)), 0xffb347, 16);
+    } else if (pos.distanceTo(this.city.woodsDummy.root.position) < 12) {
+      this.city.woodsDummy.triggerHit();
+      this.city.owl.triggerHop();
+      this.spawnMagicBurst(
+        this.city.woodsDummy.root.position.clone().add(new THREE.Vector3(0, 1.1, 0)),
+        0xffb347,
+        16,
+      );
+    }
+  }
+
+  scaleMonstersForPower(basePower: number): void {
+    if (!this.city) return;
+    for (const m of this.city.monsters) {
+      if (m.defeated) continue;
+      const scaled = Math.max(m.baseLife, Math.round(basePower * m.powerScale));
+      m.setLife(scaled);
+    }
+  }
+
+  defeatMonster(monsterId: string, overkill: boolean): void {
+    const m = this.city.monsters.find((x) => x.id === monsterId);
+    if (!m) return;
+    const pos = m.root.position.clone().add(new THREE.Vector3(0, 1.0, 0));
+    m.markDefeated();
+    this.city.fairy.triggerCheer();
+    this.spawnMagicBurst(pos, overkill ? 0xffd25a : 0xc578ff, overkill ? 26 : 16);
+  }
+
+  triggerBossHitVisual(): void {
+    this.city.boss.triggerHit();
+    this.city.fairy.triggerCheer();
+    this.spawnMagicBurst(
+      this.city.boss.root.position.clone().add(new THREE.Vector3(0, 2.2, 0)),
+      0xc578ff,
+      20,
+    );
+  }
+
+  defeatBoss(): void {
+    const pos = this.city.boss.root.position.clone().add(new THREE.Vector3(0, 2.2, 0));
+    this.city.boss.markDefeated();
+    this.city.fairy.triggerCheer();
+    this.spawnMagicBurst(pos, 0xffd25a, 34);
+    this.spawnMagicBurst(pos, 0x62ffd0, 24);
+  }
+
+  getCurrentInteractable(): InteractableTarget | null {
+    return this.currentInteractable;
+  }
+
+  private spawnMagicBurst(origin: THREE.Vector3, colorHex: number, count = 14): void {
+    const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+    for (let i = 0; i < count; i++) {
+      const mesh = new THREE.Mesh(this.particleGeo, mat);
+      mesh.position.copy(origin);
+      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+      const speed = 2.0 + Math.random() * 3.2;
+      const vel = new THREE.Vector3(
+        Math.cos(ang) * speed,
+        2.4 + Math.random() * 3.0,
+        Math.sin(ang) * speed,
+      );
+      this.scene.add(mesh);
+      this.particles.push({ mesh, vel, life: 0.75, maxLife: 0.75 });
+    }
   }
 
   private syncPinchState(): void {
@@ -314,6 +455,9 @@ export class CittyGame {
 
     this.updateKitty(dt);
     this.updateBuildings(dt);
+    this.updateCreatures(dt);
+    this.updateInteractables();
+    this.updateParticles(dt);
     this.updateLanterns();
     this.updateWisps(dt);
     this.updateClouds(dt);
@@ -514,8 +658,9 @@ export class CittyGame {
       }
 
       if (distSq < 30 * 30) {
-        // Animate the spooky shopkeeper & trigger a welcome greeting on entering
+        // Animate the spooky shopkeeper, shop dummy & trigger a welcome greeting on entering
         b.shopkeeper.update(dt, t, pos, inside);
+        b.dummy.update(dt);
         if (inside && !b.shopkeeper.hasGreetedThisVisit()) {
           b.shopkeeper.markGreeted();
           const line = b.shopkeeper.triggerGreeting();
@@ -547,6 +692,162 @@ export class CittyGame {
 
     this.activeBuildingIndex = insideIndex;
     this.isInsideBuilding = insideIndex >= 0;
+  }
+
+  private updateCreatures(dt: number): void {
+    const pos = this.kitty.root.position;
+    const t = this.elapsedTime;
+    this.city.fairy.update(dt, t, pos, this.facingYaw);
+    this.city.owl.update(dt, t, pos);
+    this.city.woodsDummy.update(dt);
+    for (const m of this.city.monsters) {
+      m.update(dt, t, pos);
+    }
+    this.city.boss.update(dt, t, pos);
+  }
+
+  private updateInteractables(): void {
+    const pos = this.kitty.root.position;
+    let best: InteractableTarget | null = null;
+    let bestDist = 4.5;
+
+    // 1. Lumia waiting in the woods (only before following)
+    if (!this.city.fairy.isFollowing()) {
+      const d = pos.distanceTo(this.city.fairy.root.position);
+      if (d < bestDist) {
+        bestDist = d;
+        best = {
+          id: 'fairy-prologue',
+          kind: 'fairy',
+          icon: '🧚',
+          label: { de: 'Mit Lumia sprechen', en: 'Talk to Lumia' },
+        };
+      }
+    }
+
+    // 2. Ollie the Lantern Owl & Woods Dummy
+    const dOwl = pos.distanceTo(this.city.owl.root.position);
+    if (dOwl < bestDist) {
+      bestDist = dOwl;
+      best = {
+        id: 'owl-ollie',
+        kind: 'owl',
+        icon: '🦉',
+        label: { de: 'Bei Ollie Zauber lernen', en: 'Learn Spell from Ollie' },
+        teacherName: { de: 'Ollie die Laterneneule', en: 'Ollie the Lantern Owl' },
+        teacherShop: { de: 'Schattenwald-Lichtung', en: 'Shadow Woods Clearing' },
+      };
+    }
+
+    const dWoodsDummy = pos.distanceTo(this.city.woodsDummy.root.position);
+    if (dWoodsDummy < 3.0 && dWoodsDummy < bestDist) {
+      bestDist = dWoodsDummy;
+      best = {
+        id: 'woods-dummy',
+        kind: 'dummy',
+        icon: '🎯',
+        label: { de: 'An der Übungspuppe üben', en: 'Practice on Training Dummy' },
+        teacherName: { de: 'Ollie die Laterneneule', en: 'Ollie the Lantern Owl' },
+        teacherShop: { de: 'Schattenwald-Lichtung', en: 'Shadow Woods Clearing' },
+      };
+    }
+
+    // 3. Shopkeeper or Training Dummy inside current shop
+    if (this.activeBuildingIndex >= 0) {
+      const b = this.city.buildings[this.activeBuildingIndex];
+      const dummyPos = new THREE.Vector3();
+      b.dummy.root.getWorldPosition(dummyPos);
+      const dDummy = pos.distanceTo(dummyPos);
+
+      if (dDummy < 2.6) {
+        best = {
+          id: `dummy-${b.name}`,
+          kind: 'dummy',
+          icon: '🎯',
+          label: { de: 'An der Übungspuppe üben', en: 'Practice on Training Dummy' },
+          teacherName: { de: b.shopkeeper.displayName, en: b.shopkeeper.displayName },
+          teacherShop: { de: b.name, en: b.name },
+        };
+        bestDist = dDummy;
+      } else {
+        best = {
+          id: `keeper-${b.name}`,
+          kind: 'shopkeeper',
+          icon: '✨',
+          label: {
+            de: `Mit ${b.shopkeeper.displayName} lernen / üben`,
+            en: `Learn / Practice with ${b.shopkeeper.displayName}`,
+          },
+          teacherName: {
+            de: `${b.shopkeeper.displayName} (${b.shopkeeper.title})`,
+            en: `${b.shopkeeper.displayName} (${b.shopkeeper.title})`,
+          },
+          teacherShop: { de: b.name, en: b.name },
+        };
+        bestDist = 1.0;
+      }
+    }
+
+    // 4. Roaming Monsters
+    for (const m of this.city.monsters) {
+      if (m.defeated) continue;
+      const d = pos.distanceTo(m.root.position);
+      if (d < bestDist) {
+        bestDist = d;
+        best = {
+          id: m.id,
+          kind: 'monster',
+          icon: '⚔️',
+          label: {
+            de: `${m.name.de} bekämpfen (⚡ ${m.life})`,
+            en: `Battle ${m.name.en} (⚡ ${m.life})`,
+          },
+          monsterId: m.id,
+          monsterName: m.name,
+          monsterLife: m.life,
+        };
+      }
+    }
+
+    // 5. Chapter 1 Endboss (Bramble Shade)
+    if (!this.city.boss.defeated) {
+      const dBoss = pos.distanceTo(this.city.boss.root.position);
+      if (dBoss < 5.2 && dBoss < bestDist + 1.2) {
+        best = {
+          id: 'boss-bramble',
+          kind: 'boss',
+          icon: '🌿',
+          label: {
+            de: 'Endboss Dornenschatten herausfordern!',
+            en: 'Challenge Endboss Bramble Shade!',
+          },
+        };
+      }
+    }
+
+    const nextId = best ? `${best.id}:${best.monsterLife ?? ''}` : '';
+    if (nextId !== this.currentInteractableId) {
+      this.currentInteractableId = nextId;
+      this.currentInteractable = best;
+      this.hud.onInteractableChanged?.(best);
+    }
+  }
+
+  private updateParticles(dt: number): void {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        this.scene.remove(p.mesh);
+        this.particles.splice(i, 1);
+        continue;
+      }
+      p.vel.y -= 8.5 * dt;
+      p.mesh.position.addScaledVector(p.vel, dt);
+      p.mesh.rotation.x += dt * 7;
+      p.mesh.rotation.y += dt * 5;
+      p.mesh.scale.setScalar(Math.max(0.01, p.life / p.maxLife));
+    }
   }
 
   private updateLanterns(): void {

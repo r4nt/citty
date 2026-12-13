@@ -141,7 +141,7 @@ body,
 
 .keeper-toast {
   position: fixed;
-  top: calc(max(12px, env(safe-area-inset-top)) + 58px);
+  top: calc(max(12px, env(safe-area-inset-top)) + 98px);
   left: 50%;
   transform: translate(-50%, -8px);
   max-width: min(90vw, 440px);
@@ -943,7 +943,130 @@ body,
   color: #ffe27a;
 }
 
+/* ====== Chapter 1 Quest Banner & Interact Button ====== */
+.quest-banner {
+  position: fixed;
+  top: calc(max(12px, env(safe-area-inset-top)) + 54px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(94vw, 620px);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(11, 16, 32, 0.84);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(98, 255, 208, 0.32);
+  box-shadow: 0 8px 24px rgba(5, 8, 18, 0.45);
+  z-index: 10;
+  pointer-events: none;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.quest-collar-chip {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(98, 255, 208, 0.16);
+  border: 1px solid rgba(98, 255, 208, 0.42);
+  color: #8fffdc;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.quest-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.interact-btn {
+  position: fixed;
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 78px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  padding: 12px 24px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 210, 90, 0.75);
+  background: linear-gradient(135deg, rgba(197, 120, 255, 0.92), rgba(255, 159, 67, 0.94));
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.03em;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5), 0 0 20px rgba(255, 179, 71, 0.42);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.interact-btn:hover {
+  transform: translateX(-50%) translateY(-2px);
+  filter: brightness(1.06);
+}
+
+.interact-btn:active {
+  transform: translateX(-50%) scale(0.95);
+}
+
+#app.touch-mode .interact-btn {
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 110px);
+}
+
+.story-overlay {
+  z-index: 32;
+}
+
+.story-panel {
+  width: min(95vw, 620px);
+}
+
+.story-dialogue-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 18px 16px;
+  border-radius: 16px;
+  background: rgba(24, 32, 60, 0.78);
+  border: 1px solid rgba(197, 120, 255, 0.42);
+}
+
+.story-speaker-icon {
+  font-size: 2.8rem;
+}
+
+.story-speaker-name {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: #8fffdc;
+}
+
+.story-dialogue-text {
+  font-size: 1.04rem;
+  line-height: 1.5;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.practice-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 @media (max-width: 600px) {
+  .quest-banner {
+    top: calc(max(10px, env(safe-area-inset-top)) + 50px);
+    padding: 5px 10px;
+    font-size: 0.76rem;
+  }
+
   .skull-row {
     grid-template-columns: 1fr;
   }

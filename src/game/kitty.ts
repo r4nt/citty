@@ -10,6 +10,8 @@ export class KittyCharacter {
   private readonly head = new THREE.Group();
   private readonly tailPivot = new THREE.Group();
   private readonly legs: THREE.Mesh[] = [];
+  private readonly bellMat: THREE.MeshStandardMaterial;
+  private readonly collarHalo: THREE.Mesh;
 
   private walkPhase = 0;
   private meowBounce = 0;
@@ -51,7 +53,10 @@ export class KittyCharacter {
       color: 0xffd32a,
       roughness: 0.3,
       metalness: 0.35,
+      emissive: 0x000000,
+      emissiveIntensity: 0,
     });
+    this.bellMat = bellMat;
 
     const makeBox = (
       w: number,
@@ -91,6 +96,19 @@ export class KittyCharacter {
     bell.position.set(0, 0.46, 0.46);
     bell.castShadow = true;
     this.visual.add(bell);
+
+    this.collarHalo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 10, 10),
+      new THREE.MeshBasicMaterial({
+        color: 0x62ffd0,
+        transparent: true,
+        opacity: 0.36,
+        depthWrite: false,
+      }),
+    );
+    this.collarHalo.position.copy(bell.position);
+    this.collarHalo.visible = false;
+    this.visual.add(this.collarHalo);
 
     // Head group
     this.head.position.set(0, 0.72, 0.44);
@@ -173,6 +191,24 @@ export class KittyCharacter {
     const tailTip = makeBox(0.13, 0.14, 0.13, cream);
     tailTip.position.set(0, 0.37, -0.15);
     this.tailPivot.add(tailTip);
+  }
+
+  setCollarLevel(level: number): void {
+    if (level <= 0) {
+      this.bellMat.emissive.setHex(0x000000);
+      this.bellMat.emissiveIntensity = 0;
+      this.collarHalo.visible = false;
+    } else if (level === 1) {
+      this.bellMat.emissive.setHex(0x62ffd0);
+      this.bellMat.emissiveIntensity = 0.9;
+      (this.collarHalo.material as THREE.MeshBasicMaterial).color.setHex(0x62ffd0);
+      this.collarHalo.visible = true;
+    } else {
+      this.bellMat.emissive.setHex(0xffd25a);
+      this.bellMat.emissiveIntensity = 1.1;
+      (this.collarHalo.material as THREE.MeshBasicMaterial).color.setHex(0xffd25a);
+      this.collarHalo.visible = true;
+    }
   }
 
   triggerMeow(): void {

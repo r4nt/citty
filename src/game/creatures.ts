@@ -1,0 +1,632 @@
+import * as THREE from 'three';
+
+function makeBox(w: number, h: number, d: number, mat: THREE.Material): THREE.Mesh {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+/** Creates a crisp floating power/name badge sprite above a 3D character. */
+export function makeFloatingBadge(text: string, colorHex: string): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 72;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = 'rgba(10, 14, 28, 0.86)';
+  ctx.strokeStyle = colorHex;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(10, 10, 236, 52, 26);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 28px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 128, 37);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(2.3, 0.65, 1);
+  return sprite;
+}
+
+/**
+ * Lumia — the curious Woodland Fairy companion studying for her Fairy Mathmagic Test!
+ */
+export class FairyCompanion {
+  readonly root = new THREE.Group();
+  private readonly body = new THREE.Group();
+  private readonly leftWing: THREE.Mesh;
+  private readonly rightWing: THREE.Mesh;
+  private following = false;
+  private cheerTimer = 0;
+  private readonly targetPos = new THREE.Vector3();
+
+  constructor(startPos: THREE.Vector3) {
+    this.root.position.copy(startPos);
+    this.root.add(this.body);
+
+    const dressMat = new THREE.MeshStandardMaterial({
+      color: 0x9b6bff,
+      emissive: 0x5d2eb8,
+      emissiveIntensity: 0.45,
+      roughness: 0.5,
+    });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xffe6d0, roughness: 0.7 });
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: 0x6ef7d2,
+      emissive: 0x2ec49c,
+      emissiveIntensity: 0.35,
+      roughness: 0.6,
+    });
+    const wingMat = new THREE.MeshBasicMaterial({
+      color: 0xbefcf0,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide,
+    });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1b2238 });
+
+    const dress = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.46, 6), dressMat);
+    dress.position.y = 0.25;
+    this.body.add(dress);
+
+    const head = makeBox(0.24, 0.24, 0.24, skinMat);
+    head.position.y = 0.58;
+    this.body.add(head);
+
+    const hair = makeBox(0.28, 0.14, 0.28, hairMat);
+    hair.position.set(0, 0.68, -0.02);
+    this.body.add(hair);
+
+    for (const s of [-1, 1]) {
+      const eye = makeBox(0.04, 0.05, 0.02, eyeMat);
+      eye.position.set(s * 0.055, 0.58, 0.12);
+      this.body.add(eye);
+    }
+
+    const wingGeo = new THREE.PlaneGeometry(0.42, 0.26);
+    wingGeo.translate(0.21, 0, 0);
+    this.rightWing = new THREE.Mesh(wingGeo, wingMat);
+    this.rightWing.position.set(0.05, 0.46, -0.08);
+    this.body.add(this.rightWing);
+
+    const wingGeoL = new THREE.PlaneGeometry(0.42, 0.26);
+    wingGeoL.translate(-0.21, 0, 0);
+    this.leftWing = new THREE.Mesh(wingGeoL, wingMat);
+    this.leftWing.position.set(-0.05, 0.46, -0.08);
+    this.body.add(this.leftWing);
+
+    // Soft fairy glow halo
+    const aura = new THREE.Mesh(
+      new THREE.SphereGeometry(0.48, 12, 12),
+      new THREE.MeshBasicMaterial({
+        color: 0x7effdf,
+        transparent: true,
+        opacity: 0.18,
+        depthWrite: false,
+      }),
+    );
+    aura.position.y = 0.42;
+    this.body.add(aura);
+  }
+
+  startFollowing(): void {
+    this.following = true;
+    this.triggerCheer();
+  }
+
+  isFollowing(): boolean {
+    return this.following;
+  }
+
+  triggerCheer(): void {
+    this.cheerTimer = 1.0;
+  }
+
+  update(dt: number, time: number, kittyPos: THREE.Vector3, kittyYaw: number): void {
+    // Wing flutter
+    const flap = Math.sin(time * 24) * 0.62;
+    this.rightWing.rotation.y = -0.35 + flap;
+    this.leftWing.rotation.y = 0.35 - flap;
+
+    // Gentle hover bob + cheer spin
+    let extraY = Math.sin(time * 3.1) * 0.14;
+    if (this.cheerTimer > 0) {
+      this.cheerTimer = Math.max(0, this.cheerTimer - dt * 1.4);
+      extraY += Math.sin(this.cheerTimer * Math.PI) * 0.55;
+      this.body.rotation.y = (1 - this.cheerTimer) * Math.PI * 2;
+    } else {
+      this.body.rotation.y = 0;
+    }
+    this.body.position.y = extraY;
+
+    if (this.following) {
+      // Orbit softly over kitty's right-rear shoulder
+      const rightX = Math.cos(kittyYaw);
+      const rightZ = -Math.sin(kittyYaw);
+      const fwdX = Math.sin(kittyYaw);
+      const fwdZ = Math.cos(kittyYaw);
+      this.targetPos.set(
+        kittyPos.x + rightX * 1.05 - fwdX * 0.65 + Math.cos(time * 1.4) * 0.22,
+        kittyPos.y + 1.35,
+        kittyPos.z + rightZ * 1.05 - fwdZ * 0.65 + Math.sin(time * 1.4) * 0.22,
+      );
+      this.root.position.lerp(this.targetPos, Math.min(1, dt * 4.5));
+      this.root.lookAt(kittyPos.x, kittyPos.y + 0.8, kittyPos.z);
+    } else {
+      // Face kitty while waiting in the woods clearing
+      this.root.lookAt(kittyPos.x, this.root.position.y, kittyPos.z);
+    }
+  }
+}
+
+/**
+ * Ollie the Lantern Owl — perched on a stump in the Shadow Woods clearing.
+ */
+export class LanternOwl {
+  readonly root = new THREE.Group();
+  private readonly head = new THREE.Group();
+  private readonly bounceGroup = new THREE.Group();
+  private hop = 0;
+
+  constructor(pos: THREE.Vector3) {
+    this.root.position.copy(pos);
+
+    const stumpMat = new THREE.MeshStandardMaterial({ color: 0x4b3322, roughness: 0.92 });
+    const brownMat = new THREE.MeshStandardMaterial({ color: 0x6e4d37, roughness: 0.88 });
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xe9dbc4, roughness: 0.88 });
+    const beakMat = new THREE.MeshStandardMaterial({ color: 0xffae34, roughness: 0.6 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe46b });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x161922 });
+
+    const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.56, 0.72, 7), stumpMat);
+    stump.position.y = 0.36;
+    stump.castShadow = true;
+    this.root.add(stump);
+
+    this.bounceGroup.position.y = 0.72;
+    this.root.add(this.bounceGroup);
+
+    const body = makeBox(0.58, 0.62, 0.5, brownMat);
+    body.position.y = 0.32;
+    this.bounceGroup.add(body);
+
+    const belly = makeBox(0.42, 0.44, 0.12, creamMat);
+    belly.position.set(0, 0.28, 0.23);
+    this.bounceGroup.add(belly);
+
+    for (const s of [-1, 1]) {
+      const wing = makeBox(0.12, 0.46, 0.38, brownMat);
+      wing.position.set(s * 0.33, 0.32, 0);
+      wing.rotation.z = s * 0.1;
+      this.bounceGroup.add(wing);
+    }
+
+    this.head.position.set(0, 0.76, 0);
+    this.bounceGroup.add(this.head);
+
+    const skull = makeBox(0.54, 0.42, 0.46, brownMat);
+    this.head.add(skull);
+
+    for (const s of [-1, 1]) {
+      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.22, 4), brownMat);
+      tuft.position.set(s * 0.2, 0.26, 0.04);
+      tuft.rotation.z = -s * 0.25;
+      this.head.add(tuft);
+
+      const eye = makeBox(0.14, 0.14, 0.06, eyeMat);
+      eye.position.set(s * 0.13, 0.04, 0.22);
+      this.head.add(eye);
+
+      const pupil = makeBox(0.06, 0.07, 0.02, pupilMat);
+      pupil.position.set(s * 0.13, 0.04, 0.255);
+      this.head.add(pupil);
+    }
+
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.16, 4), beakMat);
+    beak.rotation.x = Math.PI / 2;
+    beak.position.set(0, -0.06, 0.28);
+    this.head.add(beak);
+
+    const badge = makeFloatingBadge('Ollie', '#ffb347');
+    badge.position.set(0, 2.2, 0);
+    this.root.add(badge);
+  }
+
+  triggerHop(): void {
+    this.hop = 1.0;
+  }
+
+  update(dt: number, time: number, kittyPos: THREE.Vector3): void {
+    if (this.hop > 0) {
+      this.hop = Math.max(0, this.hop - dt * 2.5);
+      this.bounceGroup.position.y = 0.72 + Math.sin(this.hop * Math.PI) * 0.35;
+    } else {
+      this.bounceGroup.position.y = 0.72 + Math.sin(time * 2.2) * 0.02;
+    }
+    const dx = kittyPos.x - this.root.position.x;
+    const dz = kittyPos.z - this.root.position.z;
+    this.head.rotation.y = Math.atan2(dx, dz) - this.root.rotation.y;
+  }
+}
+
+/**
+ * Straw Training Dummy placed beside Ollie and inside shops for practicing spells!
+ */
+export class TrainingDummy {
+  readonly root = new THREE.Group();
+  private readonly pivot = new THREE.Group();
+  private wobble = 0;
+
+  constructor(pos: THREE.Vector3, rotY = 0) {
+    this.root.position.copy(pos);
+    this.root.rotation.y = rotY;
+    this.root.add(this.pivot);
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.9 });
+    const strawMat = new THREE.MeshStandardMaterial({ color: 0xd9b36c, roughness: 0.95 });
+    const targetRed = new THREE.MeshBasicMaterial({ color: 0xff6b6b });
+    const targetWhite = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+
+    const pole = makeBox(0.14, 1.5, 0.14, woodMat);
+    pole.position.y = 0.75;
+    this.pivot.add(pole);
+
+    const arms = makeBox(1.05, 0.12, 0.12, woodMat);
+    arms.position.y = 1.15;
+    this.pivot.add(arms);
+
+    const torso = makeBox(0.52, 0.66, 0.36, strawMat);
+    torso.position.y = 1.05;
+    this.pivot.add(torso);
+
+    const head = makeBox(0.36, 0.36, 0.36, strawMat);
+    head.position.y = 1.62;
+    this.pivot.add(head);
+
+    // Painted bullseye on chest
+    const ringOuter = new THREE.Mesh(new THREE.CircleGeometry(0.18, 12), targetRed);
+    ringOuter.position.set(0, 1.05, 0.19);
+    this.pivot.add(ringOuter);
+    const ringInner = new THREE.Mesh(new THREE.CircleGeometry(0.09, 10), targetWhite);
+    ringInner.position.set(0, 1.05, 0.195);
+    this.pivot.add(ringInner);
+  }
+
+  triggerHit(): void {
+    this.wobble = 1.0;
+  }
+
+  update(dt: number): void {
+    if (this.wobble > 0) {
+      this.wobble = Math.max(0, this.wobble - dt * 1.9);
+      this.pivot.rotation.z = Math.sin(this.wobble * Math.PI * 5) * 0.35 * this.wobble;
+      this.pivot.rotation.x = -Math.sin(this.wobble * Math.PI * 3) * 0.25 * this.wobble;
+    } else {
+      this.pivot.rotation.set(0, 0, 0);
+    }
+  }
+}
+
+export type MonsterArchetype = 'slime' | 'bat' | 'rat' | 'imp';
+
+export interface MonsterSpec {
+  id: string;
+  archetype: MonsterArchetype;
+  name: { de: string; en: string };
+  homeX: number;
+  homeZ: number;
+  /** Multiplier applied to current adaptive baseline spell power (so monsters scale smoothly!). */
+  powerScale: number;
+  baseLife: number;
+  patrolRadius: number;
+}
+
+export class SpookyMonster {
+  readonly root = new THREE.Group();
+  readonly id: string;
+  readonly name: { de: string; en: string };
+  readonly archetype: MonsterArchetype;
+  readonly powerScale: number;
+  readonly baseLife: number;
+  life: number;
+  defeated = false;
+
+  private readonly visual = new THREE.Group();
+  private readonly home: THREE.Vector3;
+  private readonly patrolRadius: number;
+  private readonly phase: number;
+  private badge: THREE.Sprite;
+  private leftWing?: THREE.Mesh;
+  private rightWing?: THREE.Mesh;
+
+  constructor(spec: MonsterSpec, groundY: number) {
+    this.id = spec.id;
+    this.name = spec.name;
+    this.archetype = spec.archetype;
+    this.powerScale = spec.powerScale;
+    this.baseLife = spec.baseLife;
+    this.life = spec.baseLife;
+    this.home = new THREE.Vector3(spec.homeX, groundY, spec.homeZ);
+    this.patrolRadius = spec.patrolRadius;
+    this.phase = (spec.homeX * 0.23 + spec.homeZ * 0.41) % (Math.PI * 2);
+
+    this.root.position.copy(this.home);
+    this.root.add(this.visual);
+    this.buildVisual(spec.archetype);
+
+    this.badge = makeFloatingBadge(`⚡ ${this.life}`, '#c578ff');
+    this.badge.position.set(0, spec.archetype === 'bat' ? 2.5 : 1.9, 0);
+    this.root.add(this.badge);
+  }
+
+  setLife(newLife: number): void {
+    if (this.life === newLife) return;
+    this.life = newLife;
+    this.root.remove(this.badge);
+    this.badge = makeFloatingBadge(`⚡ ${this.life}`, '#c578ff');
+    this.badge.position.set(0, this.archetype === 'bat' ? 2.5 : 1.9, 0);
+    this.root.add(this.badge);
+  }
+
+  markDefeated(): void {
+    this.defeated = true;
+    this.root.visible = false;
+  }
+
+  revive(): void {
+    this.defeated = false;
+    this.root.visible = true;
+    this.root.position.copy(this.home);
+  }
+
+  private buildVisual(kind: MonsterArchetype): void {
+    if (kind === 'slime') {
+      const slimeMat = new THREE.MeshStandardMaterial({
+        color: 0x6236a8,
+        emissive: 0x351766,
+        emissiveIntensity: 0.45,
+        roughness: 0.35,
+      });
+      const blob = makeBox(0.95, 0.72, 0.95, slimeMat);
+      blob.position.y = 0.36;
+      this.visual.add(blob);
+      const top = makeBox(0.7, 0.24, 0.7, slimeMat);
+      top.position.y = 0.78;
+      this.visual.add(top);
+      for (const s of [-1, 1]) {
+        const eye = makeBox(0.14, 0.14, 0.06, new THREE.MeshBasicMaterial({ color: 0x62ffd0 }));
+        eye.position.set(s * 0.22, 0.46, 0.47);
+        this.visual.add(eye);
+      }
+    } else if (kind === 'bat') {
+      const batMat = new THREE.MeshStandardMaterial({ color: 0x2a233d, roughness: 0.8 });
+      const body = makeBox(0.55, 0.48, 0.48, batMat);
+      body.position.y = 1.35;
+      this.visual.add(body);
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.24, 4), batMat);
+        ear.position.set(s * 0.16, 1.7, 0);
+        this.visual.add(ear);
+        const eye = makeBox(0.1, 0.1, 0.05, new THREE.MeshBasicMaterial({ color: 0xffb347 }));
+        eye.position.set(s * 0.12, 1.42, 0.24);
+        this.visual.add(eye);
+      }
+      const wGeoR = new THREE.BoxGeometry(0.72, 0.32, 0.06);
+      wGeoR.translate(0.36, 0, 0);
+      this.rightWing = new THREE.Mesh(wGeoR, batMat);
+      this.rightWing.position.set(0.24, 1.4, 0);
+      this.visual.add(this.rightWing);
+      const wGeoL = new THREE.BoxGeometry(0.72, 0.32, 0.06);
+      wGeoL.translate(-0.36, 0, 0);
+      this.leftWing = new THREE.Mesh(wGeoL, batMat);
+      this.leftWing.position.set(-0.24, 1.4, 0);
+      this.visual.add(this.leftWing);
+    } else if (kind === 'rat') {
+      const ghostMat = new THREE.MeshStandardMaterial({
+        color: 0x6ef0d2,
+        emissive: 0x238c73,
+        emissiveIntensity: 0.4,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const body = makeBox(0.62, 0.42, 0.92, ghostMat);
+      body.position.y = 0.28;
+      this.visual.add(body);
+      const nose = makeBox(0.28, 0.22, 0.32, ghostMat);
+      nose.position.set(0, 0.26, 0.56);
+      this.visual.add(nose);
+      for (const s of [-1, 1]) {
+        const ear = makeBox(0.18, 0.2, 0.08, ghostMat);
+        ear.position.set(s * 0.2, 0.54, 0.26);
+        this.visual.add(ear);
+        const eye = makeBox(0.08, 0.08, 0.05, new THREE.MeshBasicMaterial({ color: 0xff7b54 }));
+        eye.position.set(s * 0.14, 0.36, 0.47);
+        this.visual.add(eye);
+      }
+    } else {
+      const boneMat = new THREE.MeshStandardMaterial({ color: 0xe6dec8, roughness: 0.85 });
+      const cloakMat = new THREE.MeshStandardMaterial({ color: 0x45223e, roughness: 0.88 });
+      const body = makeBox(0.56, 0.65, 0.44, cloakMat);
+      body.position.y = 0.45;
+      this.visual.add(body);
+      const head = makeBox(0.46, 0.44, 0.44, boneMat);
+      head.position.y = 1.02;
+      this.visual.add(head);
+      for (const s of [-1, 1]) {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 4), boneMat);
+        horn.position.set(s * 0.18, 1.32, 0);
+        horn.rotation.z = -s * 0.3;
+        this.visual.add(horn);
+        const eye = makeBox(0.1, 0.1, 0.05, new THREE.MeshBasicMaterial({ color: 0xff5a6e }));
+        eye.position.set(s * 0.11, 1.05, 0.22);
+        this.visual.add(eye);
+      }
+    }
+  }
+
+  update(dt: number, time: number, kittyPos: THREE.Vector3): void {
+    if (this.defeated) return;
+
+    const dxK = kittyPos.x - this.root.position.x;
+    const dzK = kittyPos.z - this.root.position.z;
+    const distToKitty = Math.hypot(dxK, dzK);
+
+    // Pause patrol & face kitty when she approaches closely so tapping is effortless
+    if (distToKitty < 5.5) {
+      this.root.rotation.y = Math.atan2(dxK, dzK);
+    } else if (this.patrolRadius > 0) {
+      const ang = time * 0.55 + this.phase;
+      const nx = this.home.x + Math.cos(ang) * this.patrolRadius;
+      const nz = this.home.z + Math.sin(ang) * this.patrolRadius;
+      const vx = nx - this.root.position.x;
+      const vz = nz - this.root.position.z;
+      this.root.position.x = nx;
+      this.root.position.z = nz;
+      if (Math.hypot(vx, vz) > 0.001) {
+        this.root.rotation.y = Math.atan2(vx, vz);
+      }
+    }
+
+    if (this.archetype === 'bat' && this.leftWing && this.rightWing) {
+      const flap = Math.sin(time * 12 + this.phase) * 0.55;
+      this.rightWing.rotation.z = flap;
+      this.leftWing.rotation.z = -flap;
+      this.visual.position.y = Math.sin(time * 3.2 + this.phase) * 0.24;
+    } else {
+      const bounce = Math.abs(Math.sin(time * 3.8 + this.phase));
+      this.visual.position.y = bounce * 0.22;
+      this.visual.scale.set(1 + (1 - bounce) * 0.08, 0.92 + bounce * 0.14, 1 + (1 - bounce) * 0.08);
+    }
+
+    // Keep unused dt clean
+    void dt;
+  }
+}
+
+/**
+ * Chapter 1 Endboss — Bramble Shade (Dornenschatten), towering shadow guardian!
+ */
+export class ChapterEndboss {
+  readonly root = new THREE.Group();
+  defeated = false;
+
+  private readonly body = new THREE.Group();
+  private readonly runes: THREE.Mesh[] = [];
+  private readonly beacon: THREE.Mesh;
+  private hitShake = 0;
+
+  constructor(pos: THREE.Vector3) {
+    this.root.position.copy(pos);
+    this.root.add(this.body);
+
+    const shadowMat = new THREE.MeshStandardMaterial({
+      color: 0x1a1328,
+      emissive: 0x2e1454,
+      emissiveIntensity: 0.5,
+      roughness: 0.7,
+    });
+    const vineMat = new THREE.MeshStandardMaterial({
+      color: 0x264d36,
+      emissive: 0x102e1d,
+      emissiveIntensity: 0.4,
+      roughness: 0.85,
+    });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffd25a });
+    const runeMat = new THREE.MeshBasicMaterial({ color: 0xc578ff });
+
+    const cloak = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.4, 7), shadowMat);
+    cloak.position.y = 1.35;
+    cloak.castShadow = true;
+    this.body.add(cloak);
+
+    const shoulders = makeBox(2.0, 0.55, 1.0, vineMat);
+    shoulders.position.y = 2.2;
+    this.body.add(shoulders);
+
+    const head = makeBox(1.1, 1.05, 1.0, shadowMat);
+    head.position.y = 2.95;
+    this.body.add(head);
+
+    for (const s of [-1, 1]) {
+      const antler = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.95, 5), vineMat);
+      antler.position.set(s * 0.56, 3.7, 0);
+      antler.rotation.z = -s * 0.35;
+      this.body.add(antler);
+
+      const eye = makeBox(0.24, 0.16, 0.08, eyeMat);
+      eye.position.set(s * 0.25, 3.02, 0.51);
+      eye.rotation.z = -s * 0.18;
+      this.body.add(eye);
+    }
+
+    // Orbiting shadow rune crystals
+    const runeGeo = new THREE.OctahedronGeometry(0.22, 0);
+    for (let i = 0; i < 4; i++) {
+      const r = new THREE.Mesh(runeGeo, runeMat);
+      this.root.add(r);
+      this.runes.push(r);
+    }
+
+    // Tall subtle skyward beacon so kids can spot the Chapter Boss across town!
+    this.beacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.65, 22, 8, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xc578ff,
+        transparent: true,
+        opacity: 0.12,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    this.beacon.position.y = 11;
+    this.root.add(this.beacon);
+
+    const badge = makeFloatingBadge('BOSS', '#ff6b81');
+    badge.position.set(0, 4.7, 0);
+    this.root.add(badge);
+  }
+
+  triggerHit(): void {
+    this.hitShake = 1.0;
+  }
+
+  markDefeated(): void {
+    this.defeated = true;
+    this.root.visible = false;
+  }
+
+  revive(): void {
+    this.defeated = false;
+    this.root.visible = true;
+  }
+
+  update(dt: number, time: number, kittyPos: THREE.Vector3): void {
+    if (this.defeated) return;
+    const dx = kittyPos.x - this.root.position.x;
+    const dz = kittyPos.z - this.root.position.z;
+    this.body.rotation.y = Math.atan2(dx, dz);
+
+    let shakeX = 0;
+    if (this.hitShake > 0) {
+      this.hitShake = Math.max(0, this.hitShake - dt * 2.5);
+      shakeX = Math.sin(this.hitShake * Math.PI * 8) * 0.35 * this.hitShake;
+    }
+    this.body.position.set(shakeX, Math.sin(time * 2.1) * 0.18 + 0.15, 0);
+
+    this.runes.forEach((r, idx) => {
+      const a = time * 1.6 + (idx * Math.PI) / 2;
+      r.position.set(Math.cos(a) * 1.9, 2.2 + Math.sin(time * 3 + idx) * 0.35, Math.sin(a) * 1.9);
+      r.rotation.y = a * 2;
+    });
+
+    this.beacon.rotation.y = time * 0.5;
+  }
+}

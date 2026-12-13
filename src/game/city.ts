@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import { AssetLibrary, ModelKey } from './assets';
 import {
+  ChapterEndboss,
+  FairyCompanion,
+  LanternOwl,
+  MonsterSpec,
+  SpookyMonster,
+  TrainingDummy,
+} from './creatures';
+import {
   buildEnterableBuilding,
   EnterableBuilding,
   EnterableBuildingSpec,
@@ -46,6 +54,12 @@ export interface BuiltCity {
   lanterns: LanternEntity[];
   wisps: WispEntity[];
   buildings: EnterableBuilding[];
+  fairy: FairyCompanion;
+  owl: LanternOwl;
+  woodsDummy: TrainingDummy;
+  monsters: SpookyMonster[];
+  boss: ChapterEndboss;
+  prologueSpawn: THREE.Vector3;
   spawnPoint: THREE.Vector3;
   worldHalfSize: number;
   getDistrictName: (x: number, z: number) => string;
@@ -724,9 +738,99 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
     clouds.push({ mesh: cloudMesh, speed, baseY: cy });
   }
 
-  // Spawn kitty in the center of Citadel Square facing North toward the Haunted Fountain
+  // Spawn points: Prologue clearing in the North Shadow Woods + Citadel Square Home
+  const [woodsX, woodsZ] = cellToWorld(0, 12);
+  const prologueSpawn = new THREE.Vector3(woodsX, GROUND_Y, woodsZ + 1.2);
   const [spawnX, spawnZ] = cellToWorld(12, 12);
   const spawnPoint = new THREE.Vector3(spawnX, GROUND_Y, spawnZ);
+
+  // Lumia the Woodland Fairy waiting in the dark Shadow Woods clearing!
+  const fairy = new FairyCompanion(new THREE.Vector3(woodsX, GROUND_Y + 1.3, woodsZ + 3.6));
+  group.add(fairy.root);
+
+  // Ollie the Lantern Owl & straw Training Dummy right beside the clearing trail
+  const owl = new LanternOwl(new THREE.Vector3(woodsX + 2.6, GROUND_Y, woodsZ + 4.4));
+  group.add(owl.root);
+  addBox(woodsX + 2.6, woodsZ + 4.4, 0.65, 0.65);
+
+  const woodsDummy = new TrainingDummy(new THREE.Vector3(woodsX + 2.6, GROUND_Y, woodsZ + 7.2), -Math.PI * 0.4);
+  group.add(woodsDummy.root);
+  addBox(woodsX + 2.6, woodsZ + 7.2, 0.45, 0.45);
+
+  // 6 Roaming 3D Spooky Monsters patrolling Citty
+  const monsterSpecs: MonsterSpec[] = [
+    {
+      id: 'm-north-slime',
+      archetype: 'slime',
+      name: { de: 'Schattenschleim', en: 'Shadow Slime' },
+      homeX: 0,
+      homeZ: -32,
+      baseLife: 3,
+      powerScale: 1.0,
+      patrolRadius: 2.2,
+    },
+    {
+      id: 'm-hamlet-bat',
+      archetype: 'bat',
+      name: { de: 'Laternenfledermaus', en: 'Lantern Bat' },
+      homeX: 8,
+      homeZ: -24,
+      baseLife: 4,
+      powerScale: 1.1,
+      patrolRadius: 2.6,
+    },
+    {
+      id: 'm-citadel-slime',
+      archetype: 'slime',
+      name: { de: 'Moos-Schleim', en: 'Moss Slime' },
+      homeX: 8,
+      homeZ: 0,
+      baseLife: 5,
+      powerScale: 1.2,
+      patrolRadius: 2.0,
+    },
+    {
+      id: 'm-dock-rat',
+      archetype: 'rat',
+      name: { de: 'Hafen-Geisterratte', en: 'Dock Ghost-Rat' },
+      homeX: 28,
+      homeZ: 0,
+      baseLife: 5,
+      powerScale: 1.3,
+      patrolRadius: 1.8,
+    },
+    {
+      id: 'm-west-bat',
+      archetype: 'bat',
+      name: { de: 'Gassen-Fledermaus', en: 'Alley Bat' },
+      homeX: -28,
+      homeZ: 0,
+      baseLife: 6,
+      powerScale: 1.4,
+      patrolRadius: 2.4,
+    },
+    {
+      id: 'm-grave-imp',
+      archetype: 'imp',
+      name: { de: 'Knochenwicht', en: 'Bone Imp' },
+      homeX: -8,
+      homeZ: 24,
+      baseLife: 7,
+      powerScale: 1.5,
+      patrolRadius: 2.2,
+    },
+  ];
+  const monsters = monsterSpecs.map((spec) => {
+    const m = new SpookyMonster(spec, GROUND_Y);
+    group.add(m.root);
+    return m;
+  });
+
+  // Chapter 1 Endboss: Bramble Shade guarding the Old Graveyard south of the Ruined Chapel!
+  const [bossX, bossZ] = cellToWorld(22, 12);
+  const boss = new ChapterEndboss(new THREE.Vector3(bossX, GROUND_Y, bossZ));
+  group.add(boss.root);
+  addBox(bossX, bossZ, 1.15, 1.15);
 
   const getDistrictName = (x: number, z: number): string => {
     for (const b of buildings) {
@@ -766,6 +870,12 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
     lanterns,
     wisps,
     buildings,
+    fairy,
+    owl,
+    woodsDummy,
+    monsters,
+    boss,
+    prologueSpawn,
     spawnPoint,
     worldHalfSize: (Math.max(rows, cols) * TILE_SIZE) / 2 - 0.5,
     getDistrictName,

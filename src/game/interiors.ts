@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AssetLibrary, ModelKey } from './assets';
 import type { BoxCollider } from './city';
+import { TrainingDummy } from './creatures';
 import { ShopkeeperRole, SpookyShopkeeper } from './shopkeepers';
 
 export type ShopTheme = ShopkeeperRole;
@@ -47,6 +48,7 @@ export interface EnterableBuilding {
   baseLightIntensity: number;
   signLightColor: number;
   shopkeeper: SpookyShopkeeper;
+  dummy: TrainingDummy;
   animatedProps: AnimatedInteriorProp[];
 }
 
@@ -459,9 +461,14 @@ export function buildEnterableBuilding(
   interiorLight.position.set(0, 3.6, 0);
   bGroup.add(interiorLight);
 
-  // --- 6. Spooky Shopkeeper + Rich 3x2 Interior Furnishings ---
+  // --- 6. Spooky Shopkeeper + Training Dummy + Rich 3x2 Interior Furnishings ---
   const shopkeeper = new SpookyShopkeeper(spec.theme);
   bGroup.add(shopkeeper.root);
+
+  // Place a spooky straw Training Dummy in the front-left corner of every shop for re-practicing spells!
+  const dummy = new TrainingDummy(new THREE.Vector3(-4.5, groundY, 2.5), Math.PI * 0.25);
+  bGroup.add(dummy.root);
+  addLocalBox(-4.5, 2.5, 0.45, 0.45);
 
   if (spec.theme === 'tavern') {
     // Barnaby the Ghostly Barkeep hovering behind the long oak tavern bar!
@@ -767,6 +774,7 @@ export function buildEnterableBuilding(
     baseLightIntensity: palette.lightIntensity,
     signLightColor: palette.signColor,
     shopkeeper,
+    dummy,
     animatedProps,
   };
 }
