@@ -197,6 +197,58 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     expect(isEquationSolved(st)).toBe(true);
   });
 
+  it('allows dividing BOTH sides BEFORE expanding brackets when cleanly divisible (e.g. 3(x+5) = 27 via : 3 -> x+5 = 9)', () => {
+    const st = createEquationState({
+      left: [{ kind: 'bracket', mult: 3, xCoeff: 1, constVal: 5 }],
+      right: [{ kind: 'const', value: 27 }],
+      targetX: 4,
+    });
+
+    // Divide both sides by 3 BEFORE expanding!
+    const divRes = applyOperationToBothSides(st, 'div', 3, false);
+    expect(divRes.ok).toBe(true);
+    expect(st.left[0].kind).toBe('div-bracket');
+    expect(formatTile(st.left[0], true)).toBe('3(x + 5) : 3');
+
+    // Resolve left: 3(x + 5) : 3 = 1 · (x + 5) -> brackets drop into x and +5!
+    const chL = getSingleTileChallenge(st, 'left', st.left[0].id);
+    expect(chL.ok).toBe(true);
+    if (!chL.ok || chL.challenge.kind !== 'div') throw new Error('expected div-bracket challenge');
+    expect(chL.challenge.bracketSuffix).toBe('· (x + 5)');
+    expect(verifyAndResolveChallenge(st, chL.challenge, { val: 3 }).ok).toBe(false);
+    expect(verifyAndResolveChallenge(st, chL.challenge, { val: 1 }).outcome).toBe('simplified');
+    expect(st.left.length).toBe(2);
+    expect(formatTile(st.left[0], true)).toBe('x');
+    expect(formatTile(st.left[1], false)).toBe('+ 5');
+
+    // Resolve right: 27 : 3 = 9
+    const chR = getSingleTileChallenge(st, 'right', st.right[0].id);
+    expect(chR.ok).toBe(true);
+    if (!chR.ok) throw new Error('expected rhs div');
+    expect(verifyAndResolveChallenge(st, chR.challenge, { val: 9 }).outcome).toBe('simplified');
+
+    // Finish: subtract 5 from both sides -> x = 4!
+    expect(applyOperationToBothSides(st, 'sub', 5, false).ok).toBe(true);
+    const cL = getCombineChallenge(st, 'left', st.left[1].id, st.left[2].id);
+    const cR = getCombineChallenge(st, 'right', st.right[0].id, st.right[1].id);
+    if (!cL.ok || !('challenge' in cL) || !cR.ok || !('challenge' in cR)) throw new Error('expected combine');
+    expect(verifyAndResolveChallenge(st, cL.challenge, { val: 0 }).outcome).toBe('cancelled');
+    expect(verifyAndResolveChallenge(st, cR.challenge, { val: 4 }).outcome).toBe('combined');
+    expect(isEquationSolved(st)).toBe(true);
+
+    // Also test partial division: 6(x + 2) = 18 via : 2 -> 3(x + 2) = 9
+    const st2 = createEquationState({
+      left: [{ kind: 'bracket', mult: 6, xCoeff: 1, constVal: 2 }],
+      right: [{ kind: 'const', value: 18 }],
+      targetX: 1,
+    });
+    expect(applyOperationToBothSides(st2, 'div', 2, false).ok).toBe(true);
+    const ch2 = getSingleTileChallenge(st2, 'left', st2.left[0].id);
+    if (!ch2.ok) throw new Error('expected partial div-bracket');
+    expect(verifyAndResolveChallenge(st2, ch2.challenge, { val: 3 }).outcome).toBe('simplified');
+    expect(formatTile(st2.left[0], true)).toBe('3(x + 2)');
+  });
+
   it('guarantees strict monotonic difficulty scaling on g7-equations & 2-phase modeling on g7-word-equations', () => {
     const eqSpell = CURRICULUM_SPELLS.find((s) => s.id === 'g7-equations')!;
     const wordEqSpell = CURRICULUM_SPELLS.find((s) => s.id === 'g7-word-equations')!;

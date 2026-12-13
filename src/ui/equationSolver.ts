@@ -210,7 +210,7 @@ export function createEquationSolverWidget(
     }
 
     // 1. Clicking a bracket or division tile asks the student to enter the computed result!
-    if (tile.kind === 'bracket' || tile.kind === 'div') {
+    if (tile.kind === 'bracket' || tile.kind === 'div' || tile.kind === 'div-bracket') {
       const chRes = getSingleTileChallenge(state, side, tileId);
       if (chRes.ok) {
         openChallenge(chRes.challenge);
@@ -506,7 +506,7 @@ export function createEquationSolverWidget(
             ? lang === 'de'
               ? 'Klicken zum Ausmultiplizieren'
               : 'Click to expand'
-            : tile.kind === 'div'
+            : tile.kind === 'div' || tile.kind === 'div-bracket'
               ? lang === 'de'
                 ? 'Klicken zum Ausrechnen'
                 : 'Click to simplify'
@@ -632,7 +632,13 @@ export function createEquationSolverWidget(
           (ch.kind === 'combine' && ch.termKind === 'x') ||
           (ch.kind === 'div' && ch.termKind === 'x') ||
           (ch.kind === 'bracket' && ch.needsX);
-        exprRow.appendChild(makeSlotBtn(1, resSlot1, isXResult ? 'x' : undefined));
+        const suffix =
+          ch.kind === 'div' && ch.bracketSuffix
+            ? ch.bracketSuffix
+            : isXResult
+              ? 'x'
+              : undefined;
+        exprRow.appendChild(makeSlotBtn(1, resSlot1, suffix));
       }
       resCard.appendChild(exprRow);
 

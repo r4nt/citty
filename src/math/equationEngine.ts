@@ -8,7 +8,15 @@ export type EqTile =
   | { id: string; kind: 'x'; coeff: number }
   | { id: string; kind: 'const'; value: number }
   | { id: string; kind: 'bracket'; mult: number; xCoeff: number; constVal: number }
-  | { id: string; kind: 'div'; innerKind: 'x' | 'const'; innerVal: number; divisor: number };
+  | { id: string; kind: 'div'; innerKind: 'x' | 'const'; innerVal: number; divisor: number }
+  | {
+      id: string;
+      kind: 'div-bracket';
+      mult: number;
+      xCoeff: number;
+      constVal: number;
+      divisor: number;
+    };
 
 export interface EquationState {
   left: EqTile[];
@@ -40,6 +48,8 @@ export type TileResolutionChallenge =
       termKind: 'const' | 'x';
       promptExpr: string;
       expectedVal: number;
+      /** For dividing a bracket like 3(x + 5) : 3 -> displays `· (x + 5)` beside the input slot! */
+      bracketSuffix?: string;
     }
   | {
       kind: 'bracket';
@@ -114,13 +124,18 @@ export function formatTile(tile: EqTile, isFirstOnSide: boolean): string {
   if (tile.kind === 'const') {
     return fmtC(tile.value, !isFirstOnSide);
   }
-  if (tile.kind === 'bracket') {
+  if (tile.kind === 'bracket' || tile.kind === 'div-bracket') {
     const innerParts: string[] = [];
     if (tile.xCoeff !== 0) innerParts.push(fmtX(tile.xCoeff, false));
     if (tile.constVal !== 0) innerParts.push(fmtC(tile.constVal, innerParts.length > 0));
     const inner = innerParts.join(' ');
     const prefix = tile.mult < 0 ? `− ${Math.abs(tile.mult)}` : !isFirstOnSide ? `+ ${tile.mult}` : `${tile.mult}`;
-    return `${prefix}(${inner})`;
+    const brStr = `${prefix}(${inner})`;
+    if (tile.kind === 'div-bracket') {
+      const divStr = tile.divisor < 0 ? `(${tile.divisor})` : `${tile.divisor}`;
+      return `${brStr} : ${divStr}`;
+    }
+    return brStr;
   }
   // Division tile waiting for click-to-simplify
   const top =
@@ -165,7 +180,9 @@ export function applyOperationToBothSides(
   }
 
   // Prevent stacking operations on unsimplified division tiles
-  const hasDiv = [...state.left, ...state.right].some((t) => t.kind === 'div');
+  const hasDiv = [...state.left, ...state.right].some(
+    (t) => t.kind === 'div' || t.kind === 'div-bracket',
+  );
   if (hasDiv) {
     return {
       ok: false,
@@ -216,31 +233,22 @@ export function applyOperationToBothSides(
     };
   }
 
-  const hasBracket = [...state.left, ...state.right].some((t) => t.kind === 'bracket');
-  if (hasBracket) {
-    return {
-      ok: false,
-      message: {
-        de: 'Klicke zuerst auf die Klammer-Kachel, um sie auszumultiplizieren!',
-        en: 'Tap the bracket tile to expand it first!',
-      },
-    };
-  }
-
   if (op === 'div') {
     const d = rawVal;
     // Check clean integer divisibility of every tile on both sides!
+    // Brackets k(...) divide cleanly whenever their outer factor k is divisible by d (e.g. 3(x+5) : 3)!
     const allDivisible = [...state.left, ...state.right].every((t) => {
       if (t.kind === 'x') return t.coeff % d === 0;
       if (t.kind === 'const') return t.value % d === 0;
+      if (t.kind === 'bracket') return t.mult % d === 0;
       return false;
     });
     if (!allDivisible) {
       return {
         ok: false,
         message: {
-          de: `Nicht alle Kacheln sind sauber durch ${d} teilbar — räume erst die Plus-/Minus-Zahlen weg!`,
-          en: `Not every tile divides evenly by ${d} — cancel the + / − terms first!`,
+          de: `Nicht alle Kacheln sind sauber durch ${d} teilbar — räume erst andere Zahlen weg oder multipliziere die Klammer aus!`,
+          en: `Not every tile divides evenly by ${d} — clear other terms or expand the bracket first!`,
         },
       };
     }
@@ -250,6 +258,16 @@ export function applyOperationToBothSides(
       side.map((t) => {
         if (t.kind === 'x') {
           return { id: makeId(), kind: 'div', innerKind: 'x', innerVal: t.coeff, divisor: d };
+        }
+        if (t.kind === 'bracket') {
+          return {
+            id: makeId(),
+            kind: 'div-bracket',
+            mult: t.mult,
+            xCoeff: t.xCoeff,
+            constVal: t.constVal,
+            divisor: d,
+          };
         }
         return {
           id: makeId(),
@@ -279,6 +297,7 @@ export function applyOperationToBothSides(
     side.map((t) => {
       if (t.kind === 'x') return { ...t, id: makeId(), coeff: t.coeff * m };
       if (t.kind === 'const') return { ...t, id: makeId(), value: t.value * m };
+      if (t.kind === 'bracket') return { ...t, id: makeId(), mult: t.mult * m };
       return t;
     });
   state.left = mulSide(state.left);
@@ -344,6 +363,42 @@ export function clickSingleTile(
         de: 'Division vereinfacht!',
         en: 'Simplified the division!',
       },
+    };
+  }
+
+  if (tile.kind === 'div-bracket') {
+    pushHistory(state, 'simplify-div-bracket');
+    const newMult = tile.mult / tile.divisor;
+    const replacement: EqTile[] = [];
+    if (newMult === 1) {
+      // 1·(x + 5) cleanly opens into x and +5!
+      if (tile.xCoeff !== 0) replacement.push({ id: makeId(), kind: 'x', coeff: tile.xCoeff });
+      if (tile.constVal !== 0 || replacement.length === 0) {
+        replacement.push({ id: makeId(), kind: 'const', value: tile.constVal });
+      }
+    } else {
+      replacement.push({
+        id: makeId(),
+        kind: 'bracket',
+        mult: newMult,
+        xCoeff: tile.xCoeff,
+        constVal: tile.constVal,
+      });
+    }
+    state[side] = [...list.slice(0, idx), ...replacement, ...list.slice(idx + 1)];
+    return {
+      ok: true,
+      outcome: 'simplified',
+      message:
+        newMult === 1
+          ? {
+              de: 'Stark! Faktor gekürzt — die Klammer fällt direkt weg!',
+              en: 'Clever! Outer factor cancelled — the brackets disappear!',
+            }
+          : {
+              de: 'Faktor vor der Klammer sauber gekürzt!',
+              en: 'Simplified the outer bracket factor cleanly!',
+            },
     };
   }
 
@@ -476,6 +531,37 @@ export function getSingleTileChallenge(
         termKind: tile.innerKind,
         promptExpr: formatTile(tile, true),
         expectedVal,
+      },
+    };
+  }
+
+  if (tile.kind === 'div-bracket') {
+    const expectedVal = tile.mult / tile.divisor;
+    const innerParts: string[] = [];
+    if (tile.xCoeff !== 0) {
+      innerParts.push(
+        tile.xCoeff === 1 ? 'x' : tile.xCoeff === -1 ? '−x' : `${tile.xCoeff}x`,
+      );
+    }
+    if (tile.constVal !== 0) {
+      innerParts.push(
+        tile.constVal > 0
+          ? innerParts.length > 0
+            ? `+ ${tile.constVal}`
+            : `${tile.constVal}`
+          : `− ${Math.abs(tile.constVal)}`,
+      );
+    }
+    return {
+      ok: true,
+      challenge: {
+        kind: 'div',
+        side,
+        tileId,
+        termKind: 'const',
+        promptExpr: formatTile(tile, true),
+        expectedVal,
+        bracketSuffix: `· (${innerParts.join(' ')})`,
       },
     };
   }
@@ -699,7 +785,7 @@ export function getEquationStepHint(state: EquationState): BiText {
       en: 'Click the bracket tile first to expand it!',
     };
   }
-  if (all.some((t) => t.kind === 'div')) {
+  if (all.some((t) => t.kind === 'div' || t.kind === 'div-bracket')) {
     return {
       de: 'Klicke auf die Geteilt-Kacheln, um die Divisionen auszurechnen!',
       en: 'Click the division tiles to simplify them!',
