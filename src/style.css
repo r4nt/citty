@@ -1858,6 +1858,30 @@ body,
   flex-wrap: wrap;
 }
 
+.eq-scale-board.solved {
+  border-color: rgba(52, 211, 153, 0.9);
+  box-shadow: 0 0 22px rgba(16, 185, 129, 0.35), inset 0 2px 14px rgba(0, 0, 0, 0.45);
+}
+
+.eq-confirm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.eq-confirm-row .mini-btn {
+  flex: 0 1 auto;
+  padding: 10px 14px;
+}
+
+.eq-confirm-btn {
+  flex: 1 1 200px;
+  padding: 12px 18px;
+  font-size: 1rem;
+}
+
 .eq-pan {
   flex: 1 1 130px;
   display: flex;

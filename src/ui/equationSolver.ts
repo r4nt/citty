@@ -40,23 +40,30 @@ export function createEquationSolverWidget(
   let opValueText = '';
   let opIsX = false;
   let feedback: { kind: 'error' | 'info' | 'success'; text: string } | null = null;
+  let solvedReady = false;
   let submitted = false;
+
+  const confirmSolved = () => {
+    if (submitted || !isEquationSolved(state)) return;
+    submitted = true;
+    onSubmit({ solvedEquationX: spec.targetX });
+  };
 
   const triggerSolvedIfDone = () => {
     if (submitted) return;
     if (isEquationSolved(state)) {
-      submitted = true;
+      solvedReady = true;
+      selectedTile = null;
       feedback = {
         kind: 'success',
         text:
           lang === 'de'
-            ? `✨ Gelöst! x = ${spec.targetX}!`
-            : `✨ Solved! x = ${spec.targetX}!`,
+            ? `✨ Super! x steht allein: x = ${spec.targetX} — prüfe kurz & tippe auf Bestätigen!`
+            : `✨ Awesome! x is isolated: x = ${spec.targetX} — double-check & tap Confirm!`,
       };
       render();
-      window.setTimeout(() => {
-        onSubmit({ solvedEquationX: spec.targetX });
-      }, 420);
+    } else {
+      solvedReady = false;
     }
   };
 
@@ -127,7 +134,7 @@ export function createEquationSolverWidget(
   };
 
   const handleTileClick = (side: EqSide, tileId: string) => {
-    if (submitted) return;
+    if (submitted || solvedReady) return;
     const tile = state[side].find((t) => t.id === tileId);
     if (!tile) return;
 
@@ -203,7 +210,13 @@ export function createEquationSolverWidget(
     if (e.key === 'Enter') {
       e.preventDefault();
       e.stopPropagation();
-      handleApplyOp();
+      if (solvedReady) {
+        confirmSolved();
+      } else {
+        handleApplyOp();
+      }
+    } else if (solvedReady) {
+      return;
     } else if (e.key === 'Backspace') {
       e.preventDefault();
       e.stopPropagation();
@@ -349,7 +362,7 @@ export function createEquationSolverWidget(
 
     // Visual Balance Scale with clickable Term Tiles!
     const board = document.createElement('div');
-    board.className = 'eq-scale-board';
+    board.className = `eq-scale-board ${solvedReady ? 'solved' : ''}`;
 
     const buildPan = (side: EqSide): HTMLElement => {
       const pan = document.createElement('div');
@@ -393,6 +406,38 @@ export function createEquationSolverWidget(
     }
 
     if (submitted) return;
+
+    if (solvedReady) {
+      const confirmRow = document.createElement('div');
+      confirmRow.className = 'eq-confirm-row';
+
+      const undoSolvedBtn = document.createElement('button');
+      undoSolvedBtn.type = 'button';
+      undoSolvedBtn.className = 'mini-btn';
+      undoSolvedBtn.disabled = state.history.length === 0;
+      undoSolvedBtn.textContent = lang === 'de' ? '↶ Schritt zurück' : '↶ Undo Step';
+      undoSolvedBtn.addEventListener('click', () => {
+        if (undoEquationStep(state)) {
+          solvedReady = isEquationSolved(state);
+          selectedTile = null;
+          feedback = null;
+          render();
+        }
+      });
+
+      const confirmBtn = document.createElement('button');
+      confirmBtn.type = 'button';
+      confirmBtn.className = 'primary-btn eq-confirm-btn';
+      confirmBtn.textContent =
+        lang === 'de'
+          ? `✓ Prüfen & Bestätigen (x = ${spec.targetX})`
+          : `✓ Check & Confirm (x = ${spec.targetX})`;
+      confirmBtn.addEventListener('click', confirmSolved);
+
+      confirmRow.append(undoSolvedBtn, confirmBtn);
+      wrap.appendChild(confirmRow);
+      return;
+    }
 
     // Both-Sides Operation Panel
     const opCard = document.createElement('div');
