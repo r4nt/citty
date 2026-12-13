@@ -1,3 +1,4 @@
+import { EXTRA_CURRICULUM_SPELLS } from './curriculumExtra';
 import type { IntensityLevel, MathRiddle, SpellDef } from './types';
 
 function randInt(min: number, max: number): number {
@@ -50,11 +51,12 @@ const TEACHERS = {
   },
 } as const;
 
-export const CURRICULUM_SPELLS: readonly SpellDef[] = [
+const CORE_SPELLS: readonly SpellDef[] = [
   // ===================== GRADE 1 (Grundschule Kl. 1) =====================
   {
     id: 'g1-add-10',
     grade: 1,
+    branch: 'arithmetic',
     name: { de: 'Zehnerfunke', en: 'Spark of Ten' },
     topic: { de: 'Kl. 1 · Addition bis 10', en: 'Gr. 1 · Addition within 10' },
     teacherName: TEACHERS.ollie.name,
@@ -145,6 +147,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g1-compare',
     grade: 1,
+    branch: 'logic',
     name: { de: 'Mondwaage', en: 'Moon Scale' },
     topic: { de: 'Kl. 1 · Vergleichen (<, =, >)', en: 'Gr. 1 · Comparing (<, =, >)' },
     teacherName: TEACHERS.barnaby.name,
@@ -212,6 +215,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g1-bridge-10',
     grade: 1,
+    branch: 'arithmetic',
     name: { de: 'Laternenbrücke', en: 'Lantern Bridge' },
     topic: { de: 'Kl. 1 · Zehnerübergang bis 20', en: 'Gr. 1 · Bridging 10 (up to 20)' },
     teacherName: TEACHERS.morgana.name,
@@ -237,6 +241,15 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
     fairyCheckNote: {
       de: 'Lumia staunt: „Erst die 10 voll machen, dann den Rest dazu! Hilfst du mir bei der Prüfung, wenn ich mal hänge?“',
       en: 'Lumia gasps: "Fill up to 10 first, then add the leftover! That makes crossing 10 super logical!"',
+    },
+    lumiaMistake: {
+      wrongAttempt: {
+        de: '„Hilfe! Ich hab 8 + 5 gerechnet und bin bei 12 gelandet — wo ist mein Fehler?“',
+        en: '"Help! I tried 8 + 5 and got 12 — what should it really be?"',
+      },
+      expression: '8 + 5 = ?',
+      expected: { kind: 'integer', numberValue: 13 },
+      hint: { de: 'Erst 8 + 2 = 10, dann noch + 3 = 13!', en: 'First 8 + 2 = 10, then + 3 = 13!' },
     },
     generate(intensity: IntensityLevel): MathRiddle {
       const a = randInt(6, 9);
@@ -304,6 +317,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g2-mult',
     grade: 2,
+    branch: 'arithmetic',
     name: { de: 'Einmaleins-Echo', en: 'Echo of Times' },
     topic: { de: 'Kl. 2 · Kleines Einmaleins', en: 'Gr. 2 · Multiplication Tables' },
     teacherName: TEACHERS.barnaby.name,
@@ -392,6 +406,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g2-div-rem',
     grade: 2,
+    branch: 'arithmetic',
     name: { de: 'Gerechte Beute', en: 'Fair Share' },
     topic: { de: 'Kl. 2 · Division (mit Rest)', en: 'Gr. 2 · Division (with Remainder)' },
     teacherName: TEACHERS.grimelda.name,
@@ -465,6 +480,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g3-add-1000',
     grade: 3,
+    branch: 'arithmetic',
     name: { de: 'Steinturm', en: 'Stacked Stones' },
     topic: { de: 'Kl. 3 · Rechnen bis 1.000', en: 'Gr. 3 · Arithmetic up to 1,000' },
     teacherName: TEACHERS.ollie.name,
@@ -537,6 +553,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g3-semi-mult',
     grade: 3,
+    branch: 'arithmetic',
     name: { de: 'Hafenfracht', en: 'Harbor Cargo' },
     topic: { de: 'Kl. 3 · Halbschriftliches Multiplizieren', en: 'Gr. 3 · Splitting Multiplication' },
     teacherName: TEACHERS.barnacle.name,
@@ -597,6 +614,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g4-area-perim',
     grade: 4,
+    branch: 'geometry',
     name: { de: 'Burghof-Maß', en: 'Courtyard Frame' },
     topic: { de: 'Kl. 4 · Flächeninhalt & Umfang', en: 'Gr. 4 · Area & Perimeter' },
     teacherName: TEACHERS.rattles.name,
@@ -672,6 +690,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g4-big-div',
     grade: 4,
+    branch: 'arithmetic',
     name: { de: 'Spaltblitz', en: 'Cleaving Bolt' },
     topic: { de: 'Kl. 4 · Division großer Zahlen', en: 'Gr. 4 · Long Division' },
     teacherName: TEACHERS.ollie.name,
@@ -729,6 +748,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g5-integers',
     grade: 5,
+    branch: 'logic',
     name: { de: 'Frost unter Null', en: 'Frost Below Zero' },
     topic: { de: 'Jgst. 5 · Ganze Zahlen (+ / −)', en: 'Gr. 5 · Negative Integers (+ / −)' },
     teacherName: TEACHERS.jack.name,
@@ -754,6 +774,15 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
     fairyCheckNote: {
       de: 'Lumia zittert vor Freude: „Minus mal/minus Minus wird Plus — Schulden wegnehmen ist wie Geld bekommen! Super logisch!“',
       en: 'Lumia shivers happily: "Taking away debt −(−a) makes you richer (+a), and the number line never lies!"',
+    },
+    lumiaMistake: {
+      wrongAttempt: {
+        de: '„Hmm… bei −7 + 5 bin ich auf −12 gekommen! Bin ich in die falsche Richtung gehüpft?“',
+        en: '"Hmm… for −7 + 5 I got −12! Did I hop the wrong way on the number line?"',
+      },
+      expression: '−7 + 5 = ?',
+      expected: { kind: 'integer', numberValue: -2, allowNegative: true },
+      hint: { de: 'Plus geht nach RECHTS Richtung 0: von −7 um 5 nach rechts → −2!', en: 'Plus moves RIGHT toward 0: 5 steps right from −7 lands on −2!' },
     },
     generate(intensity: IntensityLevel): MathRiddle {
       if (intensity === -1) {
@@ -818,6 +847,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g5-brackets',
     grade: 5,
+    branch: 'logic',
     name: { de: 'Klammerbann', en: 'Law of Brackets' },
     topic: { de: 'Jgst. 5 · Punkt-vor-Strich & Klammern', en: 'Gr. 5 · Order of Operations' },
     teacherName: TEACHERS.morgana.name,
@@ -841,6 +871,15 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
     fairyCheckNote: {
       de: 'Lumia malt ein kleines Schild: „1. (Klammer) → 2. Punkt (· / :) → 3. Strich (+ / −)! Das rettet meine Prüfungsnote!“',
       en: 'Lumia draws a tiny reminder card: "1. (Brackets) → 2. Multiply/Divide → 3. Add/Subtract! Saved my test!"',
+    },
+    lumiaMistake: {
+      wrongAttempt: {
+        de: '„Warte! Ist 3 + 4 · 5 gleich 35, weil 3 + 4 = 7 und 7 · 5 = 35?“',
+        en: '"Wait! Is 3 + 4 × 5 equal to 35, since 3 + 4 = 7 and 7 × 5 = 35?"',
+      },
+      expression: '3 + 4 · 5 = ?',
+      expected: { kind: 'integer', numberValue: 23 },
+      hint: { de: 'Punkt-vor-Strich! Erst 4 · 5 = 20, dann 3 + 20 = 23!', en: 'Multiply before Add! First 4 × 5 = 20, then 3 + 20 = 23!' },
     },
     generate(intensity: IntensityLevel): MathRiddle {
       if (intensity === -1) {
@@ -898,6 +937,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g6-fractions',
     grade: 6,
+    branch: 'fractions',
     name: { de: 'Trankmischung', en: 'Potion Blend' },
     topic: { de: 'Jgst. 6 · Brüche addieren & kürzen', en: 'Gr. 6 · Adding Fractions' },
     teacherName: TEACHERS.grimelda.name,
@@ -923,6 +963,15 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
     fairyCheckNote: {
       de: 'Lumia rührt im Kessel: „Gleicher Nenner = gleiche Stückgröße! Erst dann die Zähler zusammenzählen — jetzt kapiere ich Brüche!“',
       en: 'Lumia stirs excitedly: "Same denominator = same slice size! Only then add the numerators — fractions finally click!"',
+    },
+    lumiaMistake: {
+      wrongAttempt: {
+        de: '„Oh nein! Ich habe bei 1/3 + 1/4 einfach oben und unten addiert und 2/7 rausbekommen! Was ist richtig?“',
+        en: '"Oh no! For 1/3 + 1/4 I added tops and bottoms and got 2/7! What is it really?"',
+      },
+      expression: '1/3 + 1/4 = ?',
+      expected: { kind: 'fraction', num: 7, den: 12 },
+      hint: { de: 'Hauptnenner 12: 4/12 + 3/12 = 7/12!', en: 'Common denominator 12: 4/12 + 3/12 = 7/12!' },
     },
     generate(intensity: IntensityLevel): MathRiddle {
       if (intensity === -1) {
@@ -1014,6 +1063,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g6-percent',
     grade: 6,
+    branch: 'fractions',
     name: { de: 'Mondprozent', en: 'Lunar Percent' },
     topic: { de: 'Jgst. 6 · Prozentrechnung', en: 'Gr. 6 · Percentages' },
     teacherName: TEACHERS.grimelda.name,
@@ -1111,6 +1161,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g7-terms',
     grade: 7,
+    branch: 'logic',
     name: { de: 'Siegel des X', en: 'Sigil of X' },
     topic: { de: 'Jgst. 7 · Terme mit Variablen', en: 'Gr. 7 · Simplifying Algebraic Terms' },
     teacherName: TEACHERS.morgana.name,
@@ -1200,6 +1251,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g7-angles',
     grade: 7,
+    branch: 'geometry',
     name: { de: 'Winkelprisma', en: 'Parallel Prism' },
     topic: { de: 'Jgst. 7 · Winkelsumme im Dreieck', en: 'Gr. 7 · Triangle Angle Sum' },
     teacherName: TEACHERS.rattles.name,
@@ -1259,6 +1311,7 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   {
     id: 'g7-equations',
     grade: 7,
+    branch: 'logic',
     name: { de: 'Waage der Macht', en: 'Scales of Balance' },
     topic: { de: 'Jgst. 7 · Lineare Gleichungen', en: 'Gr. 7 · Linear Equations' },
     teacherName: TEACHERS.morgana.name,
@@ -1294,6 +1347,15 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
     fairyCheckNote: {
       de: 'Lumia jubelt: „Die Waage immer im Gleichgewicht halten — und am Ende kurz die Probe machen! Bereit für die Meisterprüfung!“',
       en: 'Lumia cheers: "Always keep the scale balanced — and plug x back in to double-check! I’m ready for my test!"',
+    },
+    lumiaMistake: {
+      wrongAttempt: {
+        de: '„Bei x − 5 = 20 habe ich 20 − 5 = 15 gerechnet… aber 15 − 5 ist ja nur 10! Was muss x sein?“',
+        en: '"For x − 5 = 20 I tried 20 − 5 = 15… wait, 15 − 5 is only 10! What should x be?"',
+      },
+      expression: 'x − 5 = 20',
+      expected: { kind: 'integer', numberValue: 25, prefix: 'x =' },
+      hint: { de: 'Auf beiden Seiten + 5 rechnen: x = 20 + 5 = 25!', en: 'Add + 5 to BOTH sides: x = 20 + 5 = 25!' },
     },
     generate(intensity: IntensityLevel): MathRiddle {
       if (intensity === -1) {
@@ -1349,3 +1411,8 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
     },
   },
 ];
+
+export const CURRICULUM_SPELLS: readonly SpellDef[] = [
+  ...CORE_SPELLS,
+  ...EXTRA_CURRICULUM_SPELLS,
+].sort((a, b) => a.grade - b.grade || a.basePower - b.basePower);

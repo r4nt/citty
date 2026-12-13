@@ -1,8 +1,10 @@
 import type { BiText } from '../i18n/strings';
-import type { IntensityLevel, SkullRating } from './types';
+import type { IntensityLevel, MathBranch, SkullRating, SpellDef } from './types';
 
 export interface TrialEvent {
   spellId: string;
+  branch: MathBranch;
+  basePower: number;
   rating: SkullRating | 'declined';
   solveSeconds: number;
   expectedSeconds: number;
@@ -15,33 +17,132 @@ export interface PacingDecision {
   reason: BiText;
 }
 
+export interface SpellChoiceOffer {
+  spellIndex: number;
+  spell: SpellDef;
+  tierLabel: BiText;
+  tierKind: 'gentle' | 'match' | 'bold' | 'arcane';
+}
+
+export interface SavedPacingState {
+  cursorIndex: number;
+  stepVelocity: number;
+  targetPower: number;
+  learnedSpellIds: string[];
+  spellRatings: Record<string, SkullRating>;
+  spellIntensities: Record<string, IntensityLevel>;
+  branchVelocity: Record<string, number>;
+  starlightSparks: number;
+  collarLevel: number;
+  unlockedHats: string[];
+  equippedHat: string | null;
+}
+
+const STORAGE_KEY = 'citty_pacing_v2';
+
 export class AdaptivePacingEngine {
   cursorIndex = 0;
   stepVelocity = 1.0;
+  /** Tracks the player's current comfortable target Spell Power so offers adapt seamlessly! */
+  targetPower = 4;
   readonly learnedSpellIds = new Set<string>();
   readonly spellRatings = new Map<string, SkullRating>();
   readonly spellIntensities = new Map<string, IntensityLevel>();
+  readonly branchVelocity = new Map<MathBranch, number>();
+  readonly unlockedHats = new Set<string>();
+  equippedHat: string | null = null;
   starlightSparks = 0;
   collarLevel = 1;
   lastReason: BiText = {
-    de: 'Start in Klasse 1 — das Tempo passt sich sofort deinem Können an!',
-    en: 'Starting at Grade 1 — pacing adapts right away to your math skill!',
+    de: 'Wähle jederzeit aus 4 verschiedenen Schwierigkeitsstufen — das Spiel passt sich deiner Zauberkraft an!',
+    en: 'Pick from 4 very different difficulty levels each time — the game adapts to your Spell Power!',
   };
 
-  constructor(private readonly totalSpells: number) {}
+  constructor(private readonly totalSpells: number) {
+    this.load();
+  }
+
+  save(): void {
+    try {
+      const data: SavedPacingState = {
+        cursorIndex: this.cursorIndex,
+        stepVelocity: this.stepVelocity,
+        targetPower: this.targetPower,
+        learnedSpellIds: [...this.learnedSpellIds],
+        spellRatings: Object.fromEntries(this.spellRatings),
+        spellIntensities: Object.fromEntries(this.spellIntensities),
+        branchVelocity: Object.fromEntries(this.branchVelocity),
+        starlightSparks: this.starlightSparks,
+        collarLevel: this.collarLevel,
+        unlockedHats: [...this.unlockedHats],
+        equippedHat: this.equippedHat,
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  load(): void {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw) as Partial<SavedPacingState>;
+      if (typeof data.cursorIndex === 'number') {
+        this.cursorIndex = Math.max(0, Math.min(this.totalSpells - 1, data.cursorIndex));
+      }
+      if (typeof data.stepVelocity === 'number') this.stepVelocity = data.stepVelocity;
+      if (typeof data.targetPower === 'number') this.targetPower = data.targetPower;
+      if (Array.isArray(data.learnedSpellIds)) {
+        this.learnedSpellIds.clear();
+        for (const id of data.learnedSpellIds) this.learnedSpellIds.add(id);
+      }
+      if (data.spellRatings) {
+        this.spellRatings.clear();
+        for (const [k, v] of Object.entries(data.spellRatings)) this.spellRatings.set(k, v);
+      }
+      if (data.spellIntensities) {
+        this.spellIntensities.clear();
+        for (const [k, v] of Object.entries(data.spellIntensities))
+          this.spellIntensities.set(k, v);
+      }
+      if (data.branchVelocity) {
+        this.branchVelocity.clear();
+        for (const [k, v] of Object.entries(data.branchVelocity)) {
+          this.branchVelocity.set(k as MathBranch, v);
+        }
+      }
+      if (typeof data.starlightSparks === 'number') this.starlightSparks = data.starlightSparks;
+      if (typeof data.collarLevel === 'number') this.collarLevel = data.collarLevel;
+      if (Array.isArray(data.unlockedHats)) {
+        this.unlockedHats.clear();
+        for (const h of data.unlockedHats) this.unlockedHats.add(h);
+      }
+      if (typeof data.equippedHat === 'string' || data.equippedHat === null) {
+        this.equippedHat = data.equippedHat ?? null;
+      }
+    } catch {
+      // Ignore corrupt storage
+    }
+  }
 
   reset(): void {
     this.cursorIndex = 0;
     this.stepVelocity = 1.0;
+    this.targetPower = 4;
     this.learnedSpellIds.clear();
     this.spellRatings.clear();
     this.spellIntensities.clear();
+    this.branchVelocity.clear();
+    this.unlockedHats.clear();
+    this.equippedHat = null;
     this.starlightSparks = 0;
     this.collarLevel = 1;
     this.lastReason = {
-      de: 'Pfad zurückgesetzt — starte wieder sanft bei Klasse 1!',
-      en: 'Path restarted — beginning gently at Grade 1!',
+      de: 'Pfad zurückgesetzt — wähle frei zwischen leichten und starken Zaubern!',
+      en: 'Path restarted — choose freely between gentle and powerful spells!',
     };
+    this.save();
   }
 
   getIntensity(spellId: string): IntensityLevel {
@@ -50,67 +151,188 @@ export class AdaptivePacingEngine {
 
   setIntensity(spellId: string, level: IntensityLevel): void {
     this.spellIntensities.set(spellId, level);
+    this.save();
   }
 
   addSparks(amount: number): void {
-    this.starlightSparks += amount;
+    this.starlightSparks = Math.max(0, this.starlightSparks + amount);
+    this.save();
+  }
+
+  unlockHat(hatId: string, cost: number): boolean {
+    if (this.unlockedHats.has(hatId)) {
+      this.equippedHat = hatId;
+      this.save();
+      return true;
+    }
+    if (this.starlightSparks < cost) return false;
+    this.starlightSparks -= cost;
+    this.unlockedHats.add(hatId);
+    this.equippedHat = hatId;
+    this.save();
+    return true;
+  }
+
+  equipHat(hatId: string | null): void {
+    this.equippedHat = hatId;
+    this.save();
+  }
+
+  /**
+   * Picks up to 4 unlearned spells at VERY DIFFERENT power/difficulty tiers
+   * relative to the player's current targetPower, so advanced logic learners
+   * can grab high-power algebra/fractions/negatives while keeping gentle options open!
+   */
+  getSpellChoices(
+    allSpells: readonly SpellDef[],
+    preferredBranch?: MathBranch,
+  ): SpellChoiceOffer[] {
+    const unlearned = allSpells
+      .map((spell, spellIndex) => ({ spell, spellIndex }))
+      .filter(({ spell }) => !this.learnedSpellIds.has(spell.id));
+
+    if (unlearned.length === 0) return [];
+
+    // Sort by basePower ascending
+    const sorted = [...unlearned].sort((a, b) => a.spell.basePower - b.spell.basePower);
+    const used = new Set<number>();
+
+    const pickClosest = (
+      goalPower: number,
+      preferLogicBranch = false,
+      preferBranch?: MathBranch,
+    ): { spell: SpellDef; spellIndex: number } | null => {
+      let best: { spell: SpellDef; spellIndex: number } | null = null;
+      let bestScore = Infinity;
+      for (const item of sorted) {
+        if (used.has(item.spellIndex)) continue;
+        let score = Math.abs(item.spell.basePower - goalPower);
+        if (preferBranch && item.spell.branch === preferBranch) score *= 0.65;
+        if (
+          preferLogicBranch &&
+          (item.spell.branch === 'logic' || item.spell.branch === 'fractions')
+        ) {
+          score *= 0.72;
+        }
+        if (score < bestScore) {
+          bestScore = score;
+          best = item;
+        }
+      }
+      if (best) used.add(best.spellIndex);
+      return best;
+    };
+
+    const p = this.targetPower;
+    const offers: SpellChoiceOffer[] = [];
+
+    // 1. Gentle / Foundation tier (~0.55x targetPower or lowest available)
+    const gentle = pickClosest(Math.max(3, Math.round(p * 0.55)), false, preferredBranch);
+    if (gentle) {
+      offers.push({
+        ...gentle,
+        tierKind: 'gentle',
+        tierLabel: { de: 'Sanft · Grundlage', en: 'Gentle · Foundation' },
+      });
+    }
+
+    // 2. Steady Match tier (~1.05x targetPower)
+    const match = pickClosest(Math.max(4, Math.round(p * 1.15)), false, preferredBranch);
+    if (match) {
+      offers.push({
+        ...match,
+        tierKind: 'match',
+        tierLabel: { de: 'Passend · Nächster Schritt', en: 'Steady · Next Step' },
+      });
+    }
+
+    // 3. Bold Leap tier (~2.0x targetPower, favoring logic/fractions!)
+    const bold = pickClosest(Math.max(12, Math.round(p * 2.1)), true);
+    if (bold) {
+      offers.push({
+        ...bold,
+        tierKind: 'bold',
+        tierLabel: { de: 'Mutig · Großer Sprung', en: 'Bold · Big Leap' },
+      });
+    }
+
+    // 4. Arcane Challenge tier (~3.8x targetPower, high-power logic/algebra/fractions!)
+    const arcane = pickClosest(Math.max(32, Math.round(p * 3.8)), true);
+    if (arcane) {
+      offers.push({
+        ...arcane,
+        tierKind: 'arcane',
+        tierLabel: { de: 'Meister-Zauber · Hohe Kraft!', en: 'Master Spell · High Power!' },
+      });
+    }
+
+    // Sort displayed offers from lowest power to highest power for clear comparison
+    offers.sort((a, b) => a.spell.basePower - b.spell.basePower);
+    return offers;
   }
 
   recordTrial(currentIndex: number, ev: TrialEvent): PacingDecision {
-    const fast = ev.solveSeconds <= ev.expectedSeconds * 0.72 && ev.retries === 0;
-    const steady = ev.retries <= 1;
+    const fast = ev.solveSeconds <= ev.expectedSeconds * 0.75 && ev.retries === 0;
+    const curBranchVel = this.branchVelocity.get(ev.branch) ?? 1.0;
 
     let delta = 1;
     let recIntensity: IntensityLevel = 0;
     let reason: BiText;
 
     if (ev.rating === 'declined') {
-      // Zero penalty: slow velocity down and keep next increment very gentle
-      this.stepVelocity = Math.max(0.45, this.stepVelocity * 0.55);
-      delta = currentIndex > 0 ? 0 : 0;
+      this.stepVelocity = Math.max(0.45, this.stepVelocity * 0.6);
+      this.branchVelocity.set(ev.branch, Math.max(0.45, curBranchVel * 0.55));
+      this.targetPower = Math.max(3, Math.round(this.targetPower * 0.8));
+      delta = 0;
       recIntensity = -1;
       reason = {
-        de: 'Kein Problem! Tempo verlangsamt — probier erst eine sanftere Stufe (-1) oder einen Zwischenschritt.',
-        en: 'No rush! Pace slowed down — try a gentler (-1 Calm) step first.',
+        de: 'Kein Problem! Wir schalten einen Gang runter — wähle einfach einen sanfteren Zauber oder probier (-1) Sanft.',
+        en: 'No rush! Slowing down — pick a gentler spell or try (-1) Calm intensity.',
       };
     } else {
       this.learnedSpellIds.add(ev.spellId);
       this.spellRatings.set(ev.spellId, ev.rating);
 
+      // Immediately adapt targetPower toward the chosen spell's power!
       if (ev.rating === 0) {
         if (fast) {
-          this.stepVelocity = Math.min(3.0, this.stepVelocity * 1.55);
+          this.stepVelocity = Math.min(3.0, this.stepVelocity * 1.45);
+          this.branchVelocity.set(ev.branch, Math.min(3.0, curBranchVel * 1.5));
+          this.targetPower = Math.min(78, Math.max(this.targetPower, Math.round(ev.basePower * 1.65)));
           delta = Math.max(2, Math.round(2 * this.stepVelocity * 0.85));
           recIntensity = 1;
           reason = {
-            de: `0 Schädel + schnell (${ev.solveSeconds.toFixed(1)}s) → großer Sprung (+${delta} Stufen) & Stärke (+1)!`,
-            en: `0 Skulls + fast (${ev.solveSeconds.toFixed(1)}s) → big leap (+${delta} steps) & Charged (+1)!`,
+            de: `0 Schädel + blitzschnell (${ev.solveSeconds.toFixed(1)}s) → Ziel-Zauberkraft springt auf ⚡ ${this.targetPower}!`,
+            en: `0 Skulls + fast (${ev.solveSeconds.toFixed(1)}s) → target Spell Power leaps to ⚡ ${this.targetPower}!`,
           };
         } else {
           this.stepVelocity = Math.min(2.2, this.stepVelocity * 1.18);
+          this.targetPower = Math.min(78, Math.max(this.targetPower, Math.round(ev.basePower * 1.35)));
           delta = 2;
           recIntensity = 0;
           reason = {
-            de: `0 Schädel (${ev.solveSeconds.toFixed(1)}s) → spürbarer Sprung (+2 Stufen) nach vorn!`,
-            en: `0 Skulls (${ev.solveSeconds.toFixed(1)}s) → solid leap (+2 steps) ahead!`,
+            de: `0 Schädel (${ev.solveSeconds.toFixed(1)}s) → Ziel-Zauberkraft steigt auf ⚡ ${this.targetPower}!`,
+            en: `0 Skulls (${ev.solveSeconds.toFixed(1)}s) → target Spell Power rises to ⚡ ${this.targetPower}!`,
           };
         }
       } else if (ev.rating === 1) {
         this.stepVelocity = Math.max(0.85, Math.min(1.4, this.stepVelocity * 0.9 + 0.1));
-        delta = steady ? 1 : 1;
+        this.targetPower = Math.min(78, Math.max(this.targetPower, Math.round(ev.basePower * 1.12)));
+        delta = 1;
         recIntensity = 0;
         reason = {
-          de: `1 Schädel (${ev.solveSeconds.toFixed(1)}s) → perfektes Lerntempo (+1 Schritt weiter).`,
-          en: `1 Skull (${ev.solveSeconds.toFixed(1)}s) → ideal pace (+1 steady step forward).`,
+          de: `1 Schädel (${ev.solveSeconds.toFixed(1)}s) → perfektes Tempo (Ziel-Kraft ⚡ ${this.targetPower}).`,
+          en: `1 Skull (${ev.solveSeconds.toFixed(1)}s) → ideal pace (target Power ⚡ ${this.targetPower}).`,
         };
       } else {
-        // 2 Skulls (Hard): consolidate gently before jumping ahead
         this.stepVelocity = Math.max(0.55, this.stepVelocity * 0.72);
+        this.branchVelocity.set(ev.branch, Math.max(0.55, curBranchVel * 0.7));
+        this.targetPower = Math.max(3, Math.round((this.targetPower + ev.basePower) * 0.5));
         delta = fast ? 1 : 0;
         recIntensity = -1;
         reason = {
-          de: `2 Schädel (${ev.solveSeconds.toFixed(1)}s) → wir festigen erst ruhig mit kleineren Schritten!`,
-          en: `2 Skulls (${ev.solveSeconds.toFixed(1)}s) → consolidating gently before stepping up!`,
+          de: `2 Schädel (${ev.solveSeconds.toFixed(1)}s) → wir festigen ruhig um ⚡ ${this.targetPower}!`,
+          en: `2 Skulls (${ev.solveSeconds.toFixed(1)}s) → consolidating steadily around ⚡ ${this.targetPower}!`,
         };
       }
     }
@@ -118,6 +340,7 @@ export class AdaptivePacingEngine {
     const nextIndex = Math.max(0, Math.min(this.totalSpells - 1, currentIndex + delta));
     this.cursorIndex = nextIndex;
     this.lastReason = reason;
+    this.save();
     return { nextIndex, recommendedIntensity: recIntensity, reason };
   }
 }

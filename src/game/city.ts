@@ -4,7 +4,9 @@ import {
   ChapterEndboss,
   FairyCompanion,
   LanternOwl,
+  MiniBossSpec,
   MonsterSpec,
+  ShardMiniBoss,
   SpookyMonster,
   TrainingDummy,
 } from './creatures';
@@ -13,6 +15,7 @@ import {
   EnterableBuilding,
   EnterableBuildingSpec,
 } from './interiors';
+import { OutdoorNpc, OutdoorNpcSpec } from './npcs';
 
 export const TILE_SIZE = 4;
 export const GROUND_Y = 0.2;
@@ -57,7 +60,9 @@ export interface BuiltCity {
   fairy: FairyCompanion;
   owl: LanternOwl;
   woodsDummy: TrainingDummy;
+  outdoorNpcs: OutdoorNpc[];
   monsters: SpookyMonster[];
+  miniBosses: ShardMiniBoss[];
   boss: ChapterEndboss;
   prologueSpawn: THREE.Vector3;
   spawnPoint: THREE.Vector3;
@@ -757,73 +762,192 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
   group.add(woodsDummy.root);
   addBox(woodsX + 2.6, woodsZ + 7.2, 0.45, 0.45);
 
-  // 6 Roaming 3D Spooky Monsters patrolling Citty (scaled relative to player's strongest LEARNED spell!)
+  // 8 Friendly Outdoor Animals & Townsfolk bringing Midnight Citty to life!
+  const outdoorNpcSpecs: OutdoorNpcSpec[] = [
+    {
+      id: 'npc-greta',
+      kind: 'greta',
+      name: { de: 'Greta die Laternenwächterin', en: 'Greta the Lantern-Keeper' },
+      badgeText: 'Greta',
+      badgeColor: '#ffb347',
+      x: -4,
+      z: -24,
+      action: 'chat',
+      dialogue: {
+        de: 'Die Mondlaternen flackern! Der Kopfstein-Kobold im Norddorf hat den 1. Mond-Scherben versteckt — holt ihn zurück!',
+        en: 'Our Moon-Lanterns are fading! The Cobblestone Gremlin in North Hamlet stole the 1st Moon-Lantern Shard — bring it back!',
+      },
+    },
+    {
+      id: 'npc-pip',
+      kind: 'fox',
+      name: { de: 'Pip der Rotfuchs', en: 'Pip the Red Fox' },
+      badgeText: 'Pip · Hats',
+      badgeColor: '#ff70a6',
+      x: 12,
+      z: -32,
+      action: 'hat-shop',
+      dialogue: {
+        de: 'Psst, kleines Kätzchen! Mit Sternenfunken aus Überkraft-Zaubern kannst du bei mir magische Hüte eintauschen!',
+        en: 'Psst, little kitten! Trade your Starlight Sparks from Overkill spells for magical 3D cat hats!',
+      },
+    },
+    {
+      id: 'npc-mittens',
+      kind: 'tuxedo-cat',
+      name: { de: 'Mittens die Hafenkatze', en: 'Mittens the Dock Cat' },
+      badgeText: 'Mittens',
+      badgeColor: '#62ffd0',
+      x: 24,
+      z: -4,
+      action: 'teach',
+      preferredBranch: 'fractions',
+      dialogue: {
+        de: 'Miau! Auf dem Pier lauert die Nebel-Königskrabbe mit dem Hafen-Scherben. Willst du vorher einen Bruch- oder Logik-Zauber lernen?',
+        en: 'Meow! The Mist-Claw King Crab guards the Docks Shard at the pier end. Want to learn a fraction or logic spell first?',
+      },
+    },
+    {
+      id: 'npc-jasper',
+      kind: 'jasper',
+      name: { de: 'Alter Jasper (Fährmann)', en: 'Old Jasper the Ferryman' },
+      badgeText: 'Jasper',
+      badgeColor: '#7eb6ff',
+      x: 32,
+      z: 4,
+      action: 'chat',
+      dialogue: {
+        de: 'Ohne den Hafen-Mond-Scherben kann meine Fähre nicht durch den Nebel fahren! Die Königskrabbe sitzt draußen am Ende des Piers.',
+        en: 'Without the Docks Moon-Shard, my ferry is fog-bound! The Mist-Claw King Crab sits out at the tip of the wooden pier.',
+      },
+    },
+    {
+      id: 'npc-bramble',
+      kind: 'hedgehog',
+      name: { de: 'Igel Brombeer', en: 'Bramble the Hedgehog' },
+      badgeText: 'Bramble',
+      badgeColor: '#ffb347',
+      x: -24,
+      z: -4,
+      action: 'teach',
+      preferredBranch: 'logic',
+      dialogue: {
+        de: 'Raschel! Die Uhrwerk-Vogelscheuche spukt westlich von hier mit dem 3. Scherben! Ich kann dir und Lumia vorher einen Zauber zeigen!',
+        en: 'Rustle! The Clockwork Scarecrow haunts the alley west of here with the 3rd Shard! Let me teach you and Lumia a spell first!',
+      },
+    },
+    {
+      id: 'npc-toby',
+      kind: 'hound',
+      name: { de: 'Toby der müde Hund', en: 'Toby the Sleepy Hound' },
+      badgeText: 'Toby',
+      badgeColor: '#ffd25a',
+      x: 4,
+      z: -4,
+      action: 'study-hub',
+      dialogue: {
+        de: 'Wuff! Ich passe auf den Brunnen auf. Sobald ihr alle 3 Mond-Scherben habt, können wir hier für Lumias Feen-Prüfung lernen!',
+        en: 'Woof! I guard the square fountain. Once you gather all 3 Moon-Shards, meet right here for Lumia’s Fairy Mathmagic Study Session!',
+      },
+    },
+    {
+      id: 'npc-quakus',
+      kind: 'toad',
+      name: { de: 'Quakus die Mondkröte', en: 'Quakus the Moon-Toad' },
+      badgeText: 'Quakus',
+      badgeColor: '#56f5a8',
+      x: 0,
+      z: 12,
+      action: 'chat',
+      dialogue: {
+        de: 'Quak! Geheimtipp: Wenn dein Zauber mindestens 2 Punkte stärker ist als ein Monster, gibt’s Extra-Sternenfunken für Pips Hutladen!',
+        en: 'Ribbit! Secret tip: cast a spell at least 2 Power stronger than a monster to score Overkill Starlight Sparks for Pip’s Hat Shop!',
+      },
+    },
+    {
+      id: 'npc-hugo',
+      kind: 'hugo',
+      name: { de: 'Wächter Hugo', en: 'Watchman Hugo' },
+      badgeText: 'Hugo',
+      badgeColor: '#94a3b8',
+      x: 4,
+      z: 24,
+      action: 'chat',
+      dialogue: {
+        de: 'Hinter dem Südtor wartet der Dornenschatten in der Alten Kapelle! Sammelt erst die 3 Mond-Scherben und bereitet Lumia vor!',
+        en: 'Beyond the South Gate waits Bramble Shade at the Ruined Chapel! Gather all 3 Moon-Shards and coach Lumia before facing him!',
+      },
+    },
+  ];
+  const outdoorNpcs = outdoorNpcSpecs.map((spec) => {
+    const npc = new OutdoorNpc(spec, GROUND_Y);
+    group.add(npc.root);
+    addBox(spec.x, spec.z, 0.55, 0.55);
+    return npc;
+  });
+
+  // 14 Roaming 3D Spooky Monsters across 8 species (scaled relative to player's strongest LEARNED spell!)
   const monsterSpecs: MonsterSpec[] = [
-    {
-      id: 'm-north-slime',
-      archetype: 'slime',
-      name: { de: 'Schattenschleim', en: 'Shadow Slime' },
-      homeX: 0,
-      homeZ: -32,
-      baseLife: 3,
-      powerScale: 0.65,
-      patrolRadius: 2.2,
-    },
-    {
-      id: 'm-hamlet-bat',
-      archetype: 'bat',
-      name: { de: 'Laternenfledermaus', en: 'Lantern Bat' },
-      homeX: 8,
-      homeZ: -24,
-      baseLife: 3,
-      powerScale: 0.8,
-      patrolRadius: 2.6,
-    },
-    {
-      id: 'm-citadel-slime',
-      archetype: 'slime',
-      name: { de: 'Moos-Schleim', en: 'Moss Slime' },
-      homeX: 8,
-      homeZ: 0,
-      baseLife: 3,
-      powerScale: 0.95,
-      patrolRadius: 2.0,
-    },
-    {
-      id: 'm-dock-rat',
-      archetype: 'rat',
-      name: { de: 'Hafen-Geisterratte', en: 'Dock Ghost-Rat' },
-      homeX: 28,
-      homeZ: 0,
-      baseLife: 3,
-      powerScale: 1.0,
-      patrolRadius: 1.8,
-    },
-    {
-      id: 'm-west-bat',
-      archetype: 'bat',
-      name: { de: 'Gassen-Fledermaus', en: 'Alley Bat' },
-      homeX: -28,
-      homeZ: 0,
-      baseLife: 4,
-      powerScale: 1.15,
-      patrolRadius: 2.4,
-    },
-    {
-      id: 'm-grave-imp',
-      archetype: 'imp',
-      name: { de: 'Knochenwicht', en: 'Bone Imp' },
-      homeX: -8,
-      homeZ: 24,
-      baseLife: 4,
-      powerScale: 1.35,
-      patrolRadius: 2.2,
-    },
+    // North Hamlet (3)
+    { id: 'm-north-slime', archetype: 'slime', name: { de: 'Schattenschleim', en: 'Shadow Slime' }, homeX: -4, homeZ: -32, baseLife: 3, powerScale: 0.65, patrolRadius: 1.8 },
+    { id: 'm-hamlet-bat', archetype: 'bat', name: { de: 'Laternenfledermaus', en: 'Lantern Bat' }, homeX: 8, homeZ: -24, baseLife: 3, powerScale: 0.78, patrolRadius: 2.4 },
+    { id: 'm-hamlet-lantern', archetype: 'lantern', name: { de: 'Spuklaterne', en: 'Haunted Lantern' }, homeX: -20, homeZ: -24, baseLife: 3, powerScale: 0.9, patrolRadius: 2.0 },
+    // Citadel Square & Inner Courtyard (2)
+    { id: 'm-citadel-slime', archetype: 'slime', name: { de: 'Moos-Schleim', en: 'Moss Slime' }, homeX: 8, homeZ: 0, baseLife: 3, powerScale: 0.85, patrolRadius: 1.8 },
+    { id: 'm-citadel-lantern', archetype: 'lantern', name: { de: 'Burglaterne', en: 'Citadel Lantern' }, homeX: -8, homeZ: 4, baseLife: 3, powerScale: 0.95, patrolRadius: 1.8 },
+    // Whispering Docks (3)
+    { id: 'm-dock-rat', archetype: 'rat', name: { de: 'Hafen-Geisterratte', en: 'Dock Ghost-Rat' }, homeX: 28, homeZ: 0, baseLife: 3, powerScale: 0.9, patrolRadius: 1.6 },
+    { id: 'm-dock-crab', archetype: 'crab', name: { de: 'Nebelkrabbe', en: 'Mist Crab' }, homeX: 36, homeZ: -4, baseLife: 3, powerScale: 1.0, patrolRadius: 1.6 },
+    { id: 'm-dock-rat2', archetype: 'rat', name: { de: 'Pier-Ratte', en: 'Pier Phantom-Rat' }, homeX: 36, homeZ: 8, baseLife: 4, powerScale: 1.15, patrolRadius: 1.6 },
+    // West Old Town (3)
+    { id: 'm-west-spider', archetype: 'spider', name: { de: 'Schattenspinne', en: 'Shadow Spider' }, homeX: -28, homeZ: 0, baseLife: 3, powerScale: 0.85, patrolRadius: 2.0 },
+    { id: 'm-west-bat', archetype: 'bat', name: { de: 'Gassen-Fledermaus', en: 'Alley Bat' }, homeX: -28, homeZ: -16, baseLife: 4, powerScale: 1.05, patrolRadius: 2.2 },
+    { id: 'm-west-spider2', archetype: 'spider', name: { de: 'Kellerspinne', en: 'Cellar Spider' }, homeX: -28, homeZ: 16, baseLife: 4, powerScale: 1.2, patrolRadius: 2.0 },
+    // Old Graveyard & South Outskirts (3)
+    { id: 'm-grave-imp', archetype: 'imp', name: { de: 'Knochenwicht', en: 'Bone Imp' }, homeX: -8, homeZ: 24, baseLife: 4, powerScale: 1.0, patrolRadius: 2.0 },
+    { id: 'm-grave-pumpkin', archetype: 'pumpkin', name: { de: 'Fluchkürbis', en: 'Cursed Pumpkin' }, homeX: 8, homeZ: 28, baseLife: 4, powerScale: 1.15, patrolRadius: 1.8 },
+    { id: 'm-grave-pumpkin2', archetype: 'pumpkin', name: { de: 'Friedhofskürbis', en: 'Graveyard Pumpkin' }, homeX: -12, homeZ: 36, baseLife: 4, powerScale: 1.35, patrolRadius: 1.8 },
   ];
   const monsters = monsterSpecs.map((spec) => {
     const m = new SpookyMonster(spec, GROUND_Y);
     group.add(m.root);
     return m;
+  });
+
+  // 3 District Mini-Bosses guarding the 3 Moon-Lantern Shards!
+  const miniBossSpecs: MiniBossSpec[] = [
+    {
+      id: 'hamlet',
+      name: { de: 'Kopfstein-Kobold', en: 'Cobblestone Gremlin' },
+      district: { de: 'Norddorf', en: 'North Hamlet' },
+      archetype: 'gremlin',
+      x: 0,
+      z: -36,
+      shardColor: 0xffb347,
+    },
+    {
+      id: 'docks',
+      name: { de: 'Nebel-Königskrabbe', en: 'Mist-Claw King Crab' },
+      district: { de: 'Flüster-Docks', en: 'Whispering Docks' },
+      archetype: 'king-crab',
+      x: 40,
+      z: 0,
+      shardColor: 0x62ffd0,
+    },
+    {
+      id: 'west',
+      name: { de: 'Uhrwerk-Vogelscheuche', en: 'Clockwork Scarecrow' },
+      district: { de: 'Westliche Altstadt', en: 'West Old Town' },
+      archetype: 'scarecrow',
+      x: -40,
+      z: 0,
+      shardColor: 0xc578ff,
+    },
+  ];
+  const miniBosses = miniBossSpecs.map((spec) => {
+    const mb = new ShardMiniBoss(spec, GROUND_Y);
+    group.add(mb.root);
+    return mb;
   });
 
   // Chapter 1 Endboss: Bramble Shade guarding the Old Graveyard south of the Ruined Chapel!
@@ -873,7 +997,9 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
     fairy,
     owl,
     woodsDummy,
+    outdoorNpcs,
     monsters,
+    miniBosses,
     boss,
     prologueSpawn,
     spawnPoint,

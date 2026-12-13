@@ -52,9 +52,20 @@ export function pick(text: BiText, lang: Lang = currentLang): string {
 export const UI_STRINGS = {
   grimoireBtn: { de: 'Zauberbuch', en: 'Spellbook' },
   previewTitle: { de: 'Mathe-Zauberbuch & Vorschau (Kl. 1–7)', en: 'Math Grimoire & Curriculum Preview (Grades 1–7)' },
-  tabAdaptive: { de: 'Adaptiver Pfad (Start Kl. 1)', en: 'Adaptive Path (Start Gr. 1)' },
-  tabBrowser: { de: 'Alle Klassen (1–7)', en: 'All Grades (1–7)' },
-  tabBattle: { de: 'Kampf-Test (Monster & Boss)', en: 'Battle Sandbox (Monster & Boss)' },
+  tabAdaptive: { de: 'Adaptiver Pfad', en: 'Adaptive Path' },
+  tabBrowser: { de: 'Alle Zauber (Kl. 1–7)', en: 'All Spells (Gr. 1–7)' },
+  tabBattle: { de: 'Kampf-Test', en: 'Battle Sandbox' },
+  tabMap: { de: 'Stadtplan', en: 'Town Map' },
+  chooseSpellPrompt: {
+    de: 'Wähle einen neuen Zauber — von sanft bis extrem mächtig:',
+    en: 'Choose a new spell — from gentle to super powerful:',
+  },
+  newStoryBtn: { de: 'Geschichte neu starten', en: 'Restart Story' },
+  coachLumiaTitle: {
+    de: 'Lumias Mathemagie-Übung! Hilf Lumia, ihren Fehler zu finden:',
+    en: "Lumia's Mathmagic Study Session! Help Lumia fix her mistake:",
+  },
+  hatShopTitle: { de: 'Pips Funkel-Hutladen', en: "Pip's Sparkle Hat Shop" },
   gradeLabel: { de: 'Klasse', en: 'Grade' },
   powerLabel: { de: 'Zauberkraft', en: 'Spell Power' },
   teacherLabel: { de: 'Lehrer', en: 'Teacher' },

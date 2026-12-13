@@ -1,5 +1,7 @@
 import './style.css';
+import type * as THREE from 'three';
 import { CittyGame, InteractableTarget } from './game/game';
+import type { ShardId } from './game/creatures';
 import { TouchControls } from './game/touch';
 import { getLang, onLangChange, pick, toggleLang, UI_STRINGS } from './i18n/strings';
 import { CurriculumPreviewUI } from './ui/curriculumPreview';
@@ -36,8 +38,9 @@ async function bootstrap(): Promise<void> {
 
   let speechTimer = 0;
   let activeInteractable: InteractableTarget | null = null;
-  let story: StoryModalUI;
-  let grimoire: CurriculumPreviewUI;
+  let cityReady = false;
+  let story!: StoryModalUI;
+  let grimoire!: CurriculumPreviewUI;
 
   const updateInteractButton = () => {
     if (!activeInteractable || story?.isOpen() || grimoire?.isOpened()) {
@@ -94,6 +97,41 @@ async function bootstrap(): Promise<void> {
     updateInteractButton();
   };
 
+  const syncCompassObjective = () => {
+    if (!cityReady || !story) return;
+    const pos = game.getObjectivePositions();
+    if (story.phase === 'meet_ollie') {
+      game.setCompassObjective(pos.owl);
+      return;
+    }
+    if (story.phase === 'collect_shards') {
+      const shardIds: ShardId[] = ['hamlet', 'docks', 'west'];
+      let bestTarget: THREE.Vector3 | null = null;
+      let bestDist = Infinity;
+      for (const sid of shardIds) {
+        if (story.collectedShards.has(sid)) continue;
+        const target = pos.shards[sid];
+        if (!target) continue;
+        const d = pos.kitty.distanceTo(target);
+        if (d < bestDist) {
+          bestDist = d;
+          bestTarget = target;
+        }
+      }
+      game.setCompassObjective(bestTarget);
+      return;
+    }
+    if (story.phase === 'coach_lumia') {
+      game.setCompassObjective(pos.fountain);
+      return;
+    }
+    if (story.phase === 'boss_ready') {
+      game.setCompassObjective(pos.boss);
+      return;
+    }
+    game.setCompassObjective(null);
+  };
+
   grimoire = new CurriculumPreviewUI(appRoot, {
     onOpenChanged() {
       syncModalPause();
@@ -103,6 +141,21 @@ async function bootstrap(): Promise<void> {
     },
     onSoundClick() {
       game.playUiTick();
+    },
+    onRestartStory() {
+      story.resetStory();
+      if (cityReady) {
+        game.spawnAtPrologue();
+        syncCompassObjective();
+        window.setTimeout(() => {
+          if (story.phase === 'prologue_woods' && !story.isOpen()) {
+            story.openPrologue();
+          }
+        }, 350);
+      }
+    },
+    getMapSnapshot() {
+      return cityReady ? game.getMapSnapshot() : null;
     },
   });
 
@@ -114,9 +167,10 @@ async function bootstrap(): Promise<void> {
         ? lang === 'de'
           ? 'Halsband Lv. 0'
           : 'Collar Lv. 0'
-        : `${pick(UI_STRINGS.collarLabel, lang)} Lv. ${lv} · ✦ ${grimoire.pacing.starlightSparks}`;
+        : `${pick(UI_STRINGS.collarLabel, lang)} Lv. ${lv} · ✦ ${grimoire.pacing.starlightSparks} · 💎 ${story.collectedShards.size}/3`;
     questText.textContent = pick(story.getObjectiveText(), lang);
     game.scaleMonstersForPower(story.getRecommendedMonsterPower());
+    syncCompassObjective();
   };
 
   story = new StoryModalUI(appRoot, grimoire.pacing, {
@@ -127,11 +181,21 @@ async function bootstrap(): Promise<void> {
       game.enchantCollar(level);
       syncQuestBanner();
     },
+    onHatChanged(hatId) {
+      game.setKittyHat(hatId);
+    },
     onDummyCastVisual() {
       game.triggerDummyHitVisual();
     },
     onMonsterDefeated(monsterId, overkill) {
       game.defeatMonster(monsterId, overkill);
+      syncQuestBanner();
+    },
+    onMiniBossHitVisual(shardId) {
+      game.triggerMiniBossHitVisual(shardId);
+    },
+    onMiniBossDefeated(shardId) {
+      game.defeatMiniBoss(shardId);
       syncQuestBanner();
     },
     onBossHitVisual() {
@@ -140,6 +204,9 @@ async function bootstrap(): Promise<void> {
     onBossDefeated() {
       game.defeatBoss();
       syncQuestBanner();
+    },
+    onStoryReset() {
+      if (cityReady) game.spawnAtPrologue();
     },
     onStoryUpdated() {
       syncQuestBanner();
@@ -164,15 +231,46 @@ async function bootstrap(): Promise<void> {
         target.teacherName ?? { de: 'Lehrer', en: 'Teacher' },
         target.teacherShop ?? { de: 'Citty', en: 'Citty' },
         false,
+        target.preferredBranch,
       );
     } else if (target.kind === 'dummy') {
       story.openTeacher(
         target.teacherName ?? { de: 'Übungspuppe', en: 'Training Dummy' },
         target.teacherShop ?? { de: 'Citty', en: 'Citty' },
         true,
+        target.preferredBranch,
       );
+    } else if (target.kind === 'npc') {
+      if (target.npcAction === 'hat-shop') {
+        story.openHatShop();
+      } else if (target.npcAction === 'teach') {
+        story.openTeacher(
+          target.teacherName ?? { de: 'Lehrer', en: 'Teacher' },
+          target.teacherShop ?? { de: 'Citty', en: 'Citty' },
+          false,
+          target.preferredBranch,
+        );
+      } else if (target.npcAction === 'study-hub') {
+        if (story.phase === 'coach_lumia' || (story.collectedShards.size >= 3 && !story.lumiaCoached)) {
+          story.openCoachLumia();
+        } else {
+          story.openNpcChat(
+            '🐾',
+            target.teacherName ?? { de: 'Toby', en: 'Toby' },
+            target.npcDialogue ?? { de: 'Wuff!', en: 'Woof!' },
+          );
+        }
+      } else {
+        story.openNpcChat(
+          target.icon,
+          target.teacherName ?? { de: 'Bewohner', en: 'Townsperson' },
+          target.npcDialogue ?? { de: 'Hallo!', en: 'Hello!' },
+        );
+      }
     } else if (target.kind === 'monster' && target.monsterId && target.monsterName) {
       story.openMonsterBattle(target.monsterId, target.monsterName, target.monsterLife ?? 3);
+    } else if (target.kind === 'miniboss' && target.shardId && target.monsterName) {
+      story.openMiniBossBattle(target.shardId, target.monsterName);
     } else if (target.kind === 'boss') {
       story.openBossBattle();
     }
@@ -225,6 +323,7 @@ async function bootstrap(): Promise<void> {
     } else {
       game.resetPosition();
     }
+    syncCompassObjective();
   });
 
   try {
@@ -233,6 +332,18 @@ async function bootstrap(): Promise<void> {
       loadingBar.style.width = `${pct}%`;
       loadingStatus.textContent = `Loading Retro Fantasy models (${loaded}/${total})...`;
     });
+    cityReady = true;
+
+    // Restore saved story, collar, 3D hat & defeated shard guardians on returning visits!
+    if (story.phase !== 'prologue_woods') {
+      game.enchantCollar(Math.max(1, grimoire.pacing.collarLevel));
+      game.setKittyHat(grimoire.pacing.equippedHat);
+      game.syncSavedDefeats(story.collectedShards, story.phase === 'chapter1_complete');
+      if (story.phase !== 'meet_ollie') {
+        game.resetPosition();
+      }
+    }
+
     loadingOverlay.classList.add('hidden');
     hud.classList.remove('hidden');
     questBanner.classList.remove('hidden');
@@ -240,7 +351,10 @@ async function bootstrap(): Promise<void> {
     touchControlsEl.classList.remove('hidden');
     syncQuestBanner();
 
-    // Launch Prologue automatically after a brief beat so the player immediately sees the dark woods & Lumia!
+    // Keep nearest-shard compass refreshed gently as kitty explores Midnight Citty
+    window.setInterval(syncCompassObjective, 700);
+
+    // Launch Prologue automatically only on a fresh story!
     window.setTimeout(() => {
       if (story.phase === 'prologue_woods' && !story.isOpen() && !grimoire.isOpened()) {
         story.openPrologue();

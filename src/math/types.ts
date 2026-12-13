@@ -2,6 +2,7 @@ import type { BiText } from '../i18n/strings';
 
 export type IntensityLevel = -1 | 0 | 1 | 2;
 export type SkullRating = 0 | 1 | 2;
+export type MathBranch = 'arithmetic' | 'measures' | 'geometry' | 'fractions' | 'logic';
 
 export type InputKind =
   | 'integer'
@@ -66,6 +67,7 @@ export interface TeachingCard {
 export interface SpellDef {
   id: string;
   grade: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  branch: MathBranch;
   name: BiText;
   topic: BiText;
   teacherName: BiText;
@@ -75,6 +77,13 @@ export interface SpellDef {
   explanationCards: readonly TeachingCard[];
   /** What Lumia the Fairy asks / notes down for her Fairy Mathmagic Test! */
   fairyCheckNote: BiText;
+  /** Optional cute mistake Lumia makes during the Act 3 study session so the player can coach her! */
+  lumiaMistake?: {
+    wrongAttempt: BiText;
+    expression: string;
+    expected: ExpectedAnswer;
+    hint: BiText;
+  };
   generate: (intensity: IntensityLevel) => MathRiddle;
 }
 

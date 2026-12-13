@@ -9,6 +9,8 @@ export class KittyCharacter {
   private readonly visual = new THREE.Group();
   private readonly head = new THREE.Group();
   private readonly tailPivot = new THREE.Group();
+  private readonly hatSlot = new THREE.Group();
+  private readonly hatMeshes = new Map<string, THREE.Group>();
   private readonly legs: THREE.Mesh[] = [];
   private readonly bellMat: THREE.MeshStandardMaterial;
   private readonly collarHalo: THREE.Mesh;
@@ -162,6 +164,11 @@ export class KittyCharacter {
       }
     }
 
+    // Wearable 3D hat slot attached to kitty's head!
+    this.hatSlot.position.set(0, 0.24, 0.02);
+    this.head.add(this.hatSlot);
+    this.buildHats();
+
     // Legs (FL, FR, BL, BR)
     const legPositions: [number, number][] = [
       [-0.17, 0.26],
@@ -191,6 +198,75 @@ export class KittyCharacter {
     const tailTip = makeBox(0.13, 0.14, 0.13, cream);
     tailTip.position.set(0, 0.37, -0.15);
     this.tailPivot.add(tailTip);
+  }
+
+  private buildHats(): void {
+    // 1. Tiny Witch Hat
+    const witch = new THREE.Group();
+    const hatDark = new THREE.MeshStandardMaterial({ color: 0x241936, roughness: 0.85 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd25a, roughness: 0.35, metalness: 0.35 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.05, 10), hatDark);
+    brim.position.y = 0.02;
+    witch.add(brim);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.56, 8), hatDark);
+    cone.position.set(0, 0.3, -0.03);
+    cone.rotation.x = -0.14;
+    witch.add(cone);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.08), goldMat);
+    band.position.set(0, 0.08, 0.2);
+    witch.add(band);
+    witch.visible = false;
+    this.hatSlot.add(witch);
+    this.hatMeshes.set('witch-hat', witch);
+
+    // 2. Golden Crown
+    const crown = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.14, 6), goldMat);
+    base.position.y = 0.07;
+    crown.add(base);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.14, 4), goldMat);
+      tip.position.set(Math.cos(a) * 0.18, 0.19, Math.sin(a) * 0.18);
+      crown.add(tip);
+    }
+    crown.visible = false;
+    this.hatSlot.add(crown);
+    this.hatMeshes.set('crown', crown);
+
+    // 3. Wizard Spectacles
+    const glasses = new THREE.Group();
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xffd25a, metalness: 0.5, roughness: 0.3 });
+    for (const s of [-1, 1]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 6, 12), rimMat);
+      ring.position.set(s * 0.14, -0.2, 0.27);
+      glasses.add(ring);
+    }
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.025, 0.025), rimMat);
+    bridge.position.set(0, -0.2, 0.27);
+    glasses.add(bridge);
+    glasses.visible = false;
+    this.hatSlot.add(glasses);
+    this.hatMeshes.set('glasses', glasses);
+
+    // 4. Glowing Moon Halo
+    const halo = new THREE.Group();
+    const haloRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.28, 0.04, 8, 18),
+      new THREE.MeshBasicMaterial({ color: 0x62ffd0 }),
+    );
+    haloRing.rotation.x = Math.PI / 2;
+    haloRing.position.y = 0.28;
+    halo.add(haloRing);
+    halo.visible = false;
+    this.hatSlot.add(halo);
+    this.hatMeshes.set('moon-halo', halo);
+  }
+
+  setHat(hatId: string | null): void {
+    for (const [id, group] of this.hatMeshes) {
+      group.visible = id === hatId;
+    }
   }
 
   setCollarLevel(level: number): void {

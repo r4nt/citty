@@ -4,6 +4,7 @@ import { AdaptivePacingEngine } from '../math/pacing';
 import {
   computeSpellPower,
   IntensityLevel,
+  MathBranch,
   MathRiddle,
   SkullRating,
   SpellDef,
@@ -12,8 +13,27 @@ import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { renderDiagramSVG } from './diagrams';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
 
-type PreviewTab = 'adaptive' | 'browser' | 'battle';
+type PreviewTab = 'adaptive' | 'browser' | 'battle' | 'map';
 type LessonStage = 'lesson' | 'dummy' | 'rate';
+
+const BRANCH_ICON: Record<MathBranch, string> = {
+  arithmetic: '➕',
+  measures: '⏰',
+  geometry: '📐',
+  fractions: '🍕',
+  logic: '🔮',
+};
+
+export interface TownMapSnapshot {
+  kittyX: number;
+  kittyZ: number;
+  owl: { x: number; z: number };
+  pip: { x: number; z: number };
+  fountain: { x: number; z: number };
+  shops: { name: string; x: number; z: number }[];
+  shards: { id: string; name: string; x: number; z: number; collected: boolean; color: string }[];
+  boss: { x: number; z: number; defeated: boolean };
+}
 
 interface MonsterPreset {
   name: { de: string; en: string };
@@ -77,6 +97,8 @@ export interface CurriculumPreviewCallbacks {
   onOpenChanged?: (isOpen: boolean) => void;
   onSoundSuccess?: () => void;
   onSoundClick?: () => void;
+  onRestartStory?: () => void;
+  getMapSnapshot?: () => TownMapSnapshot | null;
 }
 
 export class CurriculumPreviewUI {
@@ -261,6 +283,7 @@ export class CurriculumPreviewUI {
     // Tabs
     this.tabsEl.innerHTML = '';
     const tabs: { id: PreviewTab; label: string }[] = [
+      { id: 'map', label: `🗺️ ${pick(UI_STRINGS.tabMap, lang)}` },
       { id: 'adaptive', label: pick(UI_STRINGS.tabAdaptive, lang) },
       { id: 'browser', label: pick(UI_STRINGS.tabBrowser, lang) },
       { id: 'battle', label: pick(UI_STRINGS.tabBattle, lang) },
@@ -282,7 +305,9 @@ export class CurriculumPreviewUI {
     }
 
     this.bodyEl.innerHTML = '';
-    if (this.activeTab === 'adaptive') {
+    if (this.activeTab === 'map') {
+      this.renderMapTab();
+    } else if (this.activeTab === 'adaptive') {
       this.renderAdaptiveTab();
     } else if (this.activeTab === 'browser') {
       this.renderBrowserTab();
@@ -342,10 +367,14 @@ export class CurriculumPreviewUI {
     paceBar.innerHTML = `
       <div class="pace-banner-top">
         <strong>${pick(UI_STRINGS.pacingStatus, lang)}</strong>
-        <span class="pace-pill">${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade} · #${this.activeSpellIndex + 1}/${CURRICULUM_SPELLS.length} · ×${this.pacing.stepVelocity.toFixed(2)}</span>
+        <span class="pace-pill">${lang === 'de' ? 'Ziel-Kraft' : 'Target'} ⚡ ${this.pacing.targetPower} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade} · #${this.activeSpellIndex + 1}/${CURRICULUM_SPELLS.length}</span>
       </div>
       <div class="pace-reason">${pick(this.pacing.lastReason, lang)}</div>
     `;
+    const btnGroup = document.createElement('div');
+    btnGroup.style.display = 'flex';
+    btnGroup.style.gap = '10px';
+
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
     resetBtn.className = 'link-btn';
@@ -354,8 +383,38 @@ export class CurriculumPreviewUI {
       this.pacing.reset();
       this.startLesson(0, false, 0);
     });
-    paceBar.querySelector('.pace-banner-top')!.appendChild(resetBtn);
+    btnGroup.appendChild(resetBtn);
+
+    if (this.callbacks.onRestartStory) {
+      const restartStoryBtn = document.createElement('button');
+      restartStoryBtn.type = 'button';
+      restartStoryBtn.className = 'link-btn';
+      restartStoryBtn.style.color = '#fda4af';
+      restartStoryBtn.textContent = `↺ ${pick(UI_STRINGS.newStoryBtn, lang)}`;
+      restartStoryBtn.addEventListener('click', () => {
+        this.close();
+        this.callbacks.onRestartStory?.();
+      });
+      btnGroup.appendChild(restartStoryBtn);
+    }
+    paceBar.querySelector('.pace-banner-top')!.appendChild(btnGroup);
     this.bodyEl.appendChild(paceBar);
+
+    // Quick 4-tier Spell Switcher so players/parents can jump across difficulty tiers anytime!
+    const offers = this.pacing.getSpellChoices(CURRICULUM_SPELLS);
+    if (offers.length > 0) {
+      const tierRow = document.createElement('div');
+      tierRow.className = 'preview-tier-row';
+      for (const offer of offers) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = `mini-btn ${offer.spellIndex === this.activeSpellIndex ? 'mini-btn-primary' : ''}`;
+        chip.textContent = `${BRANCH_ICON[offer.spell.branch]} ${pick(offer.spell.name, lang)} (⚡ ${offer.spell.basePower})`;
+        chip.addEventListener('click', () => this.startLesson(offer.spellIndex, false));
+        tierRow.appendChild(chip);
+      }
+      this.bodyEl.appendChild(tierRow);
+    }
 
     // Spell card header
     const spellCard = document.createElement('div');
@@ -430,6 +489,8 @@ export class CurriculumPreviewUI {
     declineBtn.addEventListener('click', () => {
       const decision = this.pacing.recordTrial(this.activeSpellIndex, {
         spellId: spell.id,
+        branch: spell.branch,
+        basePower: spell.basePower,
         rating: 'declined',
         solveSeconds: 0,
         expectedSeconds: 10,
@@ -583,6 +644,8 @@ export class CurriculumPreviewUI {
         this.callbacks.onSoundClick?.();
         const decision = this.pacing.recordTrial(this.activeSpellIndex, {
           spellId: spell.id,
+          branch: spell.branch,
+          basePower: spell.basePower,
           rating: r.rating,
           solveSeconds: this.lastSolveSeconds,
           expectedSeconds: this.currentRiddle?.expectedSeconds ?? 12,
@@ -594,6 +657,127 @@ export class CurriculumPreviewUI {
     }
 
     container.appendChild(skullRow);
+  }
+
+  private renderMapTab(): void {
+    const lang = getLang();
+    const snap = this.callbacks.getMapSnapshot?.();
+    if (!snap) {
+      const msg = document.createElement('div');
+      msg.className = 'math-feedback info';
+      msg.textContent = lang === 'de' ? 'Karte lädt...' : 'Loading town map...';
+      this.bodyEl.appendChild(msg);
+      return;
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'town-map-wrap';
+
+    const shortShopName = (full: string): string => {
+      const cleaned = full.replace(/^(The|Old)\s+/i, '');
+      const word = cleaned.split(/\s+/)[0] ?? full;
+      return word.length > 7 ? `${word.slice(0, 6)}.` : word;
+    };
+
+    const shopsSvg = snap.shops
+      .map(
+        (s) => `
+        <g transform="translate(${s.x.toFixed(1)}, ${s.z.toFixed(1)})">
+          <rect x="-4.4" y="-2.5" width="8.8" height="5.0" rx="1.2" fill="#2a3556" stroke="#ffb347" stroke-width="0.65" />
+          <text x="0" y="0.9" text-anchor="middle" font-size="2.35" font-weight="700" fill="#fde68a">${shortShopName(s.name)}</text>
+        </g>`,
+      )
+      .join('');
+
+    const shardsSvg = snap.shards
+      .map((sh) => {
+        const fill = sh.collected ? '#34d399' : sh.color;
+        const mark = sh.collected ? '✓' : '◆';
+        return `
+        <g transform="translate(${sh.x.toFixed(1)}, ${sh.z.toFixed(1)})">
+          <circle r="3.6" fill="${fill}" fill-opacity="0.28" stroke="${fill}" stroke-width="0.9" />
+          <text x="0" y="1.3" text-anchor="middle" font-size="3.8" font-weight="800" fill="#fff">${mark}</text>
+          <text x="0" y="6.2" text-anchor="middle" font-size="2.7" font-weight="700" fill="${fill}">${sh.name}</text>
+        </g>`;
+      })
+      .join('');
+
+    const bossColor = snap.boss.defeated ? '#34d399' : '#f87171';
+    const bossMark = snap.boss.defeated ? '✓' : '★';
+
+    wrap.innerHTML = `
+      <svg class="town-map-svg" viewBox="-52 -52 104 104" role="img" aria-label="Midnight Citty Town Map">
+        <defs>
+          <radialGradient id="mapBg" cx="50%" cy="50%" r="60%">
+            <stop offset="0%" stop-color="#1b2642" />
+            <stop offset="100%" stop-color="#0b1020" />
+          </radialGradient>
+        </defs>
+        <rect x="-52" y="-52" width="104" height="104" rx="6" fill="url(#mapBg)" stroke="#334155" stroke-width="1" />
+
+        <!-- District zones -->
+        <rect x="-22" y="-22" width="44" height="44" rx="3" fill="#1e293b" fill-opacity="0.65" stroke="#475569" stroke-width="0.8" stroke-dasharray="2 1.5" />
+        <rect x="28" y="-14" width="22" height="28" rx="3" fill="#0f2942" fill-opacity="0.65" />
+        <rect x="-18" y="24" width="36" height="24" rx="3" fill="#1e1733" fill-opacity="0.7" />
+
+        <!-- Roads -->
+        <line x1="0" y1="-48" x2="0" y2="44" stroke="#3b4a6b" stroke-width="2.8" />
+        <line x1="-44" y1="0" x2="44" y2="0" stroke="#3b4a6b" stroke-width="2.8" />
+
+        <!-- District Labels -->
+        <text x="0" y="-46" text-anchor="middle" font-size="3.1" font-weight="700" fill="#94a3b8">${lang === 'de' ? 'Schattenwald' : 'Shadow Woods'}</text>
+        <text x="-28" y="-34" text-anchor="middle" font-size="2.9" font-weight="700" fill="#cbd5e1">${lang === 'de' ? 'Norddorf' : 'North Hamlet'}</text>
+        <text x="0" y="-15" text-anchor="middle" font-size="3.0" font-weight="700" fill="#e2e8f0">${lang === 'de' ? 'Burgplatz' : 'Citadel Square'}</text>
+        <text x="38" y="-16" text-anchor="middle" font-size="2.8" font-weight="700" fill="#7dd3fc">${lang === 'de' ? 'Docks' : 'Docks'}</text>
+        <text x="-35" y="-16" text-anchor="middle" font-size="2.8" font-weight="700" fill="#d8b4fe">${lang === 'de' ? 'Altstadt' : 'West Town'}</text>
+        <text x="0" y="29" text-anchor="middle" font-size="2.9" font-weight="700" fill="#fca5a5">${lang === 'de' ? 'Alter Friedhof' : 'Old Graveyard'}</text>
+
+        <!-- 6 Enterable Shops -->
+        ${shopsSvg}
+
+        <!-- Ollie the Owl -->
+        <g transform="translate(${snap.owl.x.toFixed(1)}, ${snap.owl.z.toFixed(1)})">
+          <circle r="2.7" fill="#ffb347" />
+          <text x="0" y="5.6" text-anchor="middle" font-size="2.6" font-weight="700" fill="#fde68a">Ollie</text>
+        </g>
+
+        <!-- Pip's Hat Shop -->
+        <g transform="translate(${snap.pip.x.toFixed(1)}, ${snap.pip.z.toFixed(1)})">
+          <circle r="2.7" fill="#ff70a6" />
+          <text x="0" y="5.6" text-anchor="middle" font-size="2.6" font-weight="700" fill="#fbcfe8">Pip</text>
+        </g>
+
+        <!-- Toby at Citadel Fountain -->
+        <g transform="translate(${snap.fountain.x.toFixed(1)}, ${snap.fountain.z.toFixed(1)})">
+          <circle r="2.5" fill="#62ffd0" />
+          <text x="0" y="5.4" text-anchor="middle" font-size="2.5" font-weight="700" fill="#a7f3d0">Toby</text>
+        </g>
+
+        <!-- 3 Moon-Lantern Shards -->
+        ${shardsSvg}
+
+        <!-- Endboss Bramble Shade -->
+        <g transform="translate(${snap.boss.x.toFixed(1)}, ${snap.boss.z.toFixed(1)})">
+          <circle r="4.0" fill="${bossColor}" fill-opacity="0.32" stroke="${bossColor}" stroke-width="0.9" />
+          <text x="0" y="1.4" text-anchor="middle" font-size="3.6" fill="#fff">${bossMark}</text>
+          <text x="0" y="6.8" text-anchor="middle" font-size="2.7" font-weight="700" fill="${bossColor}">${lang === 'de' ? 'Endboss' : 'Endboss'}</text>
+        </g>
+
+        <!-- Kitty Live Position -->
+        <g transform="translate(${snap.kittyX.toFixed(1)}, ${snap.kittyZ.toFixed(1)})">
+          <circle r="4.5" fill="#ff9f43" fill-opacity="0.32" />
+          <circle r="2.4" fill="#ff9f43" stroke="#ffffff" stroke-width="0.9" />
+        </g>
+      </svg>
+      <div class="map-legend">
+        <span><i style="background:#ff9f43"></i> ${lang === 'de' ? 'Kätzchen (Du)' : 'Kitty (You)'}</span>
+        <span><i style="background:#ffb347"></i> ${lang === 'de' ? 'Läden & Ollie' : 'Shops & Ollie'}</span>
+        <span><i style="background:#ff70a6"></i> ${lang === 'de' ? 'Pips Hutladen' : "Pip's Hats"}</span>
+        <span><i style="background:#62ffd0"></i> ${lang === 'de' ? 'Mond-Scherben' : 'Moon-Shards'}</span>
+        <span><i style="background:#f87171"></i> ${lang === 'de' ? 'Endboss' : 'Endboss'}</span>
+      </div>
+    `;
+    this.bodyEl.appendChild(wrap);
   }
 
   private renderBrowserTab(): void {

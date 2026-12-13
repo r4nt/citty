@@ -315,7 +315,27 @@ export class TrainingDummy {
   }
 }
 
-export type MonsterArchetype = 'slime' | 'bat' | 'rat' | 'imp';
+export type MonsterArchetype =
+  | 'slime'
+  | 'bat'
+  | 'rat'
+  | 'imp'
+  | 'spider'
+  | 'crab'
+  | 'pumpkin'
+  | 'lantern';
+
+export type ShardId = 'hamlet' | 'docks' | 'west';
+
+export interface MiniBossSpec {
+  id: ShardId;
+  name: { de: string; en: string };
+  district: { de: string; en: string };
+  archetype: 'gremlin' | 'king-crab' | 'scarecrow';
+  x: number;
+  z: number;
+  shardColor: number;
+}
 
 export interface MonsterSpec {
   id: string;
@@ -451,6 +471,88 @@ export class SpookyMonster {
         eye.position.set(s * 0.14, 0.36, 0.47);
         this.visual.add(eye);
       }
+    } else if (kind === 'spider') {
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1726, roughness: 0.7 });
+      const abd = makeBox(0.75, 0.52, 0.78, darkMat);
+      abd.position.set(0, 0.44, -0.18);
+      this.visual.add(abd);
+      const head = makeBox(0.46, 0.36, 0.42, darkMat);
+      head.position.set(0, 0.38, 0.36);
+      this.visual.add(head);
+      for (const s of [-1, 1]) {
+        for (const ey of [0.44, 0.34]) {
+          const eye = makeBox(0.08, 0.08, 0.04, new THREE.MeshBasicMaterial({ color: 0x56ffa8 }));
+          eye.position.set(s * 0.12, ey, 0.57);
+          this.visual.add(eye);
+        }
+        for (const lz of [-0.35, -0.1, 0.15, 0.35]) {
+          const leg = makeBox(0.55, 0.08, 0.08, darkMat);
+          leg.position.set(s * 0.5, 0.25, lz);
+          leg.rotation.z = -s * 0.45;
+          this.visual.add(leg);
+        }
+      }
+    } else if (kind === 'crab') {
+      const shellMat = new THREE.MeshStandardMaterial({
+        color: 0x3b8ea5,
+        emissive: 0x134254,
+        emissiveIntensity: 0.4,
+        roughness: 0.5,
+      });
+      const body = makeBox(0.92, 0.38, 0.68, shellMat);
+      body.position.y = 0.3;
+      this.visual.add(body);
+      for (const s of [-1, 1]) {
+        const claw = makeBox(0.32, 0.24, 0.38, shellMat);
+        claw.position.set(s * 0.55, 0.42, 0.42);
+        this.visual.add(claw);
+        const eye = makeBox(0.1, 0.14, 0.08, new THREE.MeshBasicMaterial({ color: 0xffd25a }));
+        eye.position.set(s * 0.22, 0.56, 0.28);
+        this.visual.add(eye);
+      }
+    } else if (kind === 'pumpkin') {
+      const pumpMat = new THREE.MeshStandardMaterial({
+        color: 0xe66a1f,
+        emissive: 0x7a2b00,
+        emissiveIntensity: 0.45,
+        roughness: 0.72,
+      });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.52, 8, 7), pumpMat);
+      bulb.scale.set(1.1, 0.9, 1.0);
+      bulb.position.y = 0.52;
+      bulb.castShadow = true;
+      this.visual.add(bulb);
+      const stem = makeBox(0.12, 0.24, 0.12, new THREE.MeshStandardMaterial({ color: 0x2f5e32 }));
+      stem.position.set(0, 1.02, 0);
+      this.visual.add(stem);
+      const glow = new THREE.MeshBasicMaterial({ color: 0xffe46b });
+      for (const s of [-1, 1]) {
+        const eye = makeBox(0.14, 0.12, 0.08, glow);
+        eye.position.set(s * 0.18, 0.6, 0.48);
+        eye.rotation.z = s * 0.25;
+        this.visual.add(eye);
+      }
+      const mouth = makeBox(0.38, 0.1, 0.08, glow);
+      mouth.position.set(0, 0.36, 0.49);
+      this.visual.add(mouth);
+    } else if (kind === 'lantern') {
+      const iron = new THREE.MeshStandardMaterial({ color: 0x1c202a, roughness: 0.6, metalness: 0.45 });
+      const flame = new THREE.MeshBasicMaterial({ color: 0xff70a6 });
+      const cage = makeBox(0.62, 0.82, 0.62, iron);
+      cage.position.y = 1.25;
+      this.visual.add(cage);
+      const core = makeBox(0.46, 0.56, 0.66, flame);
+      core.position.y = 1.25;
+      this.visual.add(core);
+      for (const s of [-1, 1]) {
+        const eye = makeBox(0.11, 0.11, 0.04, iron);
+        eye.position.set(s * 0.12, 1.32, 0.34);
+        this.visual.add(eye);
+      }
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.36, 4), iron);
+      cap.position.y = 1.82;
+      cap.rotation.y = Math.PI / 4;
+      this.visual.add(cap);
     } else {
       const boneMat = new THREE.MeshStandardMaterial({ color: 0xe6dec8, roughness: 0.85 });
       const cloakMat = new THREE.MeshStandardMaterial({ color: 0x45223e, roughness: 0.88 });
@@ -628,5 +730,150 @@ export class ChapterEndboss {
     });
 
     this.beacon.rotation.y = time * 0.5;
+  }
+}
+
+/**
+ * District Mini-Boss guarding one of the 3 Moon-Lantern Shards!
+ */
+export class ShardMiniBoss {
+  readonly root = new THREE.Group();
+  readonly spec: MiniBossSpec;
+  defeated = false;
+
+  private readonly body = new THREE.Group();
+  private readonly shardCrystal: THREE.Mesh;
+  private readonly beacon: THREE.Mesh;
+  private hitShake = 0;
+
+  constructor(spec: MiniBossSpec, groundY: number) {
+    this.spec = spec;
+    this.root.position.set(spec.x, groundY, spec.z);
+    this.root.add(this.body);
+
+    const primaryColor =
+      spec.archetype === 'gremlin'
+        ? 0x5d576b
+        : spec.archetype === 'king-crab'
+          ? 0x2d7d9a
+          : 0x6b472a;
+    const primary = new THREE.MeshStandardMaterial({
+      color: primaryColor,
+      emissive: primaryColor,
+      emissiveIntensity: 0.2,
+      roughness: 0.78,
+    });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: spec.shardColor });
+
+    if (spec.archetype === 'king-crab') {
+      const shell = makeBox(1.8, 0.78, 1.3, primary);
+      shell.position.y = 0.6;
+      this.body.add(shell);
+      for (const s of [-1, 1]) {
+        const claw = makeBox(0.56, 0.44, 0.75, primary);
+        claw.position.set(s * 1.08, 0.78, 0.75);
+        this.body.add(claw);
+        const eye = makeBox(0.18, 0.24, 0.12, eyeMat);
+        eye.position.set(s * 0.36, 1.12, 0.52);
+        this.body.add(eye);
+      }
+    } else if (spec.archetype === 'scarecrow') {
+      const pole = makeBox(0.24, 2.2, 0.24, primary);
+      pole.position.y = 1.1;
+      this.body.add(pole);
+      const arms = makeBox(2.2, 0.22, 0.22, primary);
+      arms.position.y = 1.72;
+      this.body.add(arms);
+      const coat = new THREE.Mesh(
+        new THREE.ConeGeometry(0.76, 1.5, 6),
+        new THREE.MeshStandardMaterial({ color: 0x3b2648, roughness: 0.9 }),
+      );
+      coat.position.y = 1.15;
+      this.body.add(coat);
+      const head = makeBox(0.76, 0.72, 0.72, new THREE.MeshStandardMaterial({ color: 0xd9b36c }));
+      head.position.y = 2.25;
+      this.body.add(head);
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.64, 0.85, 6), new THREE.MeshStandardMaterial({ color: 0x1d1a26 }));
+      hat.position.y = 2.95;
+      this.body.add(hat);
+      for (const s of [-1, 1]) {
+        const eye = makeBox(0.15, 0.14, 0.06, eyeMat);
+        eye.position.set(s * 0.18, 2.3, 0.37);
+        this.body.add(eye);
+      }
+    } else {
+      // Cobblestone Gremlin
+      const torso = makeBox(1.3, 1.25, 0.95, primary);
+      torso.position.y = 0.85;
+      this.body.add(torso);
+      const head = makeBox(0.92, 0.78, 0.86, primary);
+      head.position.y = 1.82;
+      this.body.add(head);
+      for (const s of [-1, 1]) {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 4), primary);
+        ear.position.set(s * 0.56, 2.02, 0);
+        ear.rotation.z = -s * 0.65;
+        this.body.add(ear);
+        const eye = makeBox(0.18, 0.14, 0.06, eyeMat);
+        eye.position.set(s * 0.2, 1.88, 0.44);
+        this.body.add(eye);
+      }
+    }
+
+    // Floating glowing Moon-Lantern Shard hovering above the guardian!
+    this.shardCrystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.36, 0),
+      new THREE.MeshBasicMaterial({ color: spec.shardColor }),
+    );
+    this.shardCrystal.position.y = 3.25;
+    this.root.add(this.shardCrystal);
+
+    this.beacon = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.1, 0.38, 16, 8, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: spec.shardColor,
+        transparent: true,
+        opacity: 0.1,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    this.beacon.position.y = 8;
+    this.root.add(this.beacon);
+
+    const badge = makeFloatingBadge('SHARD', `#${spec.shardColor.toString(16).padStart(6, '0')}`);
+    badge.position.set(0, 4.15, 0);
+    this.root.add(badge);
+  }
+
+  triggerHit(): void {
+    this.hitShake = 1.0;
+  }
+
+  markDefeated(): void {
+    this.defeated = true;
+    this.root.visible = false;
+  }
+
+  revive(): void {
+    this.defeated = false;
+    this.root.visible = true;
+  }
+
+  update(dt: number, time: number, kittyPos: THREE.Vector3): void {
+    if (this.defeated) return;
+    const dx = kittyPos.x - this.root.position.x;
+    const dz = kittyPos.z - this.root.position.z;
+    this.body.rotation.y = Math.atan2(dx, dz);
+
+    let shakeX = 0;
+    if (this.hitShake > 0) {
+      this.hitShake = Math.max(0, this.hitShake - dt * 2.5);
+      shakeX = Math.sin(this.hitShake * Math.PI * 8) * 0.3 * this.hitShake;
+    }
+    this.body.position.set(shakeX, Math.abs(Math.sin(time * 2.6)) * 0.14, 0);
+
+    this.shardCrystal.position.y = 3.25 + Math.sin(time * 3.0) * 0.22;
+    this.shardCrystal.rotation.y = time * 1.8;
   }
 }

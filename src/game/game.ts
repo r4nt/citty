@@ -1,20 +1,27 @@
 import * as THREE from 'three';
 import type { BiText } from '../i18n/strings';
+import type { MathBranch } from '../math/types';
 import { AssetLibrary } from './assets';
 import { SoundFX } from './audio';
 import { buildCity, BuiltCity, GROUND_Y } from './city';
+import type { ShardId } from './creatures';
 import { KittyCharacter } from './kitty';
+import type { OutdoorNpcAction } from './npcs';
 
 export interface InteractableTarget {
   id: string;
-  kind: 'fairy' | 'owl' | 'shopkeeper' | 'dummy' | 'monster' | 'boss';
+  kind: 'fairy' | 'owl' | 'shopkeeper' | 'dummy' | 'npc' | 'monster' | 'miniboss' | 'boss';
   icon: string;
   label: BiText;
   teacherName?: BiText;
   teacherShop?: BiText;
+  preferredBranch?: MathBranch;
+  npcAction?: OutdoorNpcAction;
+  npcDialogue?: BiText;
   monsterId?: string;
   monsterName?: BiText;
   monsterLife?: number;
+  shardId?: ShardId;
 }
 
 export interface HudCallbacks {
@@ -43,6 +50,8 @@ export class CittyGame {
   private moonLight!: THREE.DirectionalLight;
   private readonly shadowAnchor = new THREE.Vector2(999, 999);
   private kittyGlow!: THREE.PointLight;
+  private readonly compassArrow = new THREE.Group();
+  private compassTarget: THREE.Vector3 | null = null;
   private city!: BuiltCity;
   private rafId = 0;
   private lastTime = 0;
@@ -131,6 +140,19 @@ export class CittyGame {
     // Subtle warm lantern-like personal light around kitty so she stays clearly visible in dark alleys
     this.kittyGlow = new THREE.PointLight(0xffcf8a, 1.45, 13.5, 1.6);
     this.scene.add(this.kittyGlow);
+
+    // Floating glowing 3D Compass Arrow orbiting kitty to guide toward current story objective!
+    const arrowMat = new THREE.MeshBasicMaterial({
+      color: 0x62ffd0,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const arrowCone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 4), arrowMat);
+    arrowCone.rotation.x = Math.PI / 2;
+    arrowCone.position.set(0, 0.35, 1.55);
+    this.compassArrow.add(arrowCone);
+    this.compassArrow.visible = false;
+    this.scene.add(this.compassArrow);
   }
 
   private bindEvents(): void {
@@ -280,9 +302,103 @@ export class CittyGame {
     this.camYaw = Math.PI; // Camera behind kitty looking South!
     this.camTarget.copy(this.city.prologueSpawn);
     this.kitty.setCollarLevel(0);
+    this.kitty.setHat(null);
     for (const m of this.city.monsters) m.revive();
+    for (const mb of this.city.miniBosses) mb.revive();
     this.city.boss.revive();
     this.updateDistrict();
+  }
+
+  setKittyHat(hatId: string | null): void {
+    this.kitty.setHat(hatId);
+  }
+
+  setCompassObjective(targetPos: THREE.Vector3 | null): void {
+    this.compassTarget = targetPos;
+    this.compassArrow.visible = targetPos !== null;
+  }
+
+  getObjectivePositions(): {
+    owl: THREE.Vector3;
+    fountain: THREE.Vector3;
+    boss: THREE.Vector3;
+    shards: Record<ShardId, THREE.Vector3>;
+    kitty: THREE.Vector3;
+  } {
+    const shardMap = {} as Record<ShardId, THREE.Vector3>;
+    for (const mb of this.city.miniBosses) {
+      shardMap[mb.spec.id] = mb.root.position;
+    }
+    return {
+      owl: this.city.owl.root.position,
+      fountain: new THREE.Vector3(4, GROUND_Y, -4), // Toby at Citadel Fountain
+      boss: this.city.boss.root.position,
+      shards: shardMap,
+      kitty: this.kitty.root.position,
+    };
+  }
+
+  getMapSnapshot(): {
+    kittyX: number;
+    kittyZ: number;
+    owl: { x: number; z: number };
+    pip: { x: number; z: number };
+    fountain: { x: number; z: number };
+    shops: { name: string; x: number; z: number }[];
+    shards: { id: ShardId; name: string; x: number; z: number; collected: boolean; color: string }[];
+    boss: { x: number; z: number; defeated: boolean };
+  } | null {
+    if (!this.city) return null;
+    const pipNpc = this.city.outdoorNpcs.find((n) => n.spec.id === 'npc-pip');
+    return {
+      kittyX: this.kitty.root.position.x,
+      kittyZ: this.kitty.root.position.z,
+      owl: { x: this.city.owl.root.position.x, z: this.city.owl.root.position.z },
+      pip: { x: pipNpc?.root.position.x ?? 12, z: pipNpc?.root.position.z ?? -32 },
+      fountain: { x: 4, z: -4 },
+      shops: this.city.buildings.map((b) => ({
+        name: b.name,
+        x: b.center.x,
+        z: b.center.z,
+      })),
+      shards: this.city.miniBosses.map((mb) => ({
+        id: mb.spec.id,
+        name: mb.spec.district.en,
+        x: mb.root.position.x,
+        z: mb.root.position.z,
+        collected: mb.defeated,
+        color: `#${mb.spec.shardColor.toString(16).padStart(6, '0')}`,
+      })),
+      boss: {
+        x: this.city.boss.root.position.x,
+        z: this.city.boss.root.position.z,
+        defeated: this.city.boss.defeated,
+      },
+    };
+  }
+
+  defeatMiniBoss(shardId: ShardId): void {
+    const mb = this.city.miniBosses.find((x) => x.spec.id === shardId);
+    if (!mb) return;
+    const pos = mb.root.position.clone().add(new THREE.Vector3(0, 1.8, 0));
+    mb.markDefeated();
+    this.city.fairy.triggerCheer();
+    this.spawnMagicBurst(pos, mb.spec.shardColor, 28);
+  }
+
+  triggerMiniBossHitVisual(shardId: ShardId): void {
+    const mb = this.city.miniBosses.find((x) => x.spec.id === shardId);
+    if (!mb) return;
+    mb.triggerHit();
+    this.city.fairy.triggerCheer();
+    this.spawnMagicBurst(mb.root.position.clone().add(new THREE.Vector3(0, 1.8, 0)), mb.spec.shardColor, 18);
+  }
+
+  syncSavedDefeats(defeatedShards: Set<ShardId>, bossDefeated: boolean): void {
+    for (const mb of this.city.miniBosses) {
+      if (defeatedShards.has(mb.spec.id)) mb.markDefeated();
+    }
+    if (bossDefeated) this.city.boss.markDefeated();
   }
 
   enchantCollar(level: number): void {
@@ -700,10 +816,30 @@ export class CittyGame {
     this.city.fairy.update(dt, t, pos, this.facingYaw);
     this.city.owl.update(dt, t, pos);
     this.city.woodsDummy.update(dt);
+    for (const npc of this.city.outdoorNpcs) {
+      npc.update(dt, t, pos);
+    }
     for (const m of this.city.monsters) {
       m.update(dt, t, pos);
     }
+    for (const mb of this.city.miniBosses) {
+      mb.update(dt, t, pos);
+    }
     this.city.boss.update(dt, t, pos);
+
+    // Update 3D Objective Compass Arrow around kitty
+    if (this.compassTarget && this.activeBuildingIndex < 0) {
+      const dx = this.compassTarget.x - pos.x;
+      const dz = this.compassTarget.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      this.compassArrow.visible = dist > 5.0;
+      if (this.compassArrow.visible) {
+        this.compassArrow.position.set(pos.x, pos.y + Math.sin(t * 4) * 0.08, pos.z);
+        this.compassArrow.rotation.y = Math.atan2(dx, dz);
+      }
+    } else {
+      this.compassArrow.visible = false;
+    }
   }
 
   private updateInteractables(): void {
@@ -770,6 +906,16 @@ export class CittyGame {
         };
         bestDist = dDummy;
       } else {
+        const lower = b.name.toLowerCase();
+        const preferredBranch: MathBranch = lower.includes('alchem')
+          ? 'fractions'
+          : lower.includes('smith') || lower.includes('forge')
+            ? 'geometry'
+            : lower.includes('apothe') || lower.includes('herb')
+              ? 'measures'
+              : lower.includes('occult') || lower.includes('curio') || lower.includes('arcane')
+                ? 'logic'
+                : 'arithmetic';
         best = {
           id: `keeper-${b.name}`,
           kind: 'shopkeeper',
@@ -783,12 +929,43 @@ export class CittyGame {
             en: `${b.shopkeeper.displayName} (${b.shopkeeper.title})`,
           },
           teacherShop: { de: b.name, en: b.name },
+          preferredBranch,
         };
         bestDist = 1.0;
       }
     }
 
-    // 4. Roaming Monsters
+    // 4. Outdoor Animals & Townsfolk
+    for (const npc of this.city.outdoorNpcs) {
+      const d = pos.distanceTo(npc.root.position);
+      if (d < 4.2 && d < bestDist) {
+        bestDist = d;
+        const icon =
+          npc.spec.action === 'hat-shop'
+            ? '🎩'
+            : npc.spec.action === 'teach'
+              ? '✨'
+              : npc.spec.action === 'study-hub'
+                ? '🐾'
+                : '💬';
+        best = {
+          id: npc.spec.id,
+          kind: 'npc',
+          icon,
+          label:
+            npc.spec.action === 'hat-shop'
+              ? { de: 'Pips Hutladen öffnen', en: "Open Pip's Hat Shop" }
+              : { de: `Mit ${npc.spec.name.de} sprechen`, en: `Talk to ${npc.spec.name.en}` },
+          teacherName: npc.spec.name,
+          teacherShop: npc.spec.name,
+          preferredBranch: npc.spec.preferredBranch,
+          npcAction: npc.spec.action,
+          npcDialogue: npc.spec.dialogue,
+        };
+      }
+    }
+
+    // 5. Roaming Monsters
     for (const m of this.city.monsters) {
       if (m.defeated) continue;
       const d = pos.distanceTo(m.root.position);
@@ -809,7 +986,27 @@ export class CittyGame {
       }
     }
 
-    // 5. Chapter 1 Endboss (Bramble Shade)
+    // 6. 3 District Shard Mini-Bosses
+    for (const mb of this.city.miniBosses) {
+      if (mb.defeated) continue;
+      const d = pos.distanceTo(mb.root.position);
+      if (d < 5.0 && d < bestDist + 0.8) {
+        bestDist = d;
+        best = {
+          id: `miniboss-${mb.spec.id}`,
+          kind: 'miniboss',
+          icon: '💎',
+          label: {
+            de: `${mb.spec.name.de} (Mond-Scherben!)`,
+            en: `Battle ${mb.spec.name.en} (Moon-Shard!)`,
+          },
+          shardId: mb.spec.id,
+          monsterName: mb.spec.name,
+        };
+      }
+    }
+
+    // 7. Chapter 1 Endboss (Bramble Shade)
     if (!this.city.boss.defeated) {
       const dBoss = pos.distanceTo(this.city.boss.root.position);
       if (dBoss < 5.2 && dBoss < bestDist + 1.2) {
