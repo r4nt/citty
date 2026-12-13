@@ -68,6 +68,10 @@ export interface SpellDef {
   id: string;
   grade: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   branch: MathBranch;
+  /** Official LehrplanPLUS Bayern Lernbereich code(s), e.g. 'M1/2 LB 1.2' or 'M7 LB 3'. */
+  lehrplanRef: string;
+  /** Optional secondary LehrplanPLUS Bayern Lernbereich codes also covered by this spell. */
+  lehrplanSecondaryRefs?: readonly string[];
   name: BiText;
   topic: BiText;
   teacherName: BiText;

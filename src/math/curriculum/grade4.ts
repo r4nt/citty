@@ -1,0 +1,419 @@
+import type { IntensityLevel, SpellDef } from '../types';
+import { pickOne, randInt, TEACHERS } from './helpers';
+
+export const GRADE4_SPELLS: readonly SpellDef[] = [
+  {
+    id: 'g4-million-place',
+    grade: 4,
+    branch: 'arithmetic',
+    lehrplanRef: 'M3/4 LB 1.1',
+    name: { de: 'Millionen-Stern', en: 'Million Star' },
+    topic: { de: 'Kl. 4 · Zahlen bis 1.000.000 & Überschlag', en: 'Gr. 4 · Numbers up to 1,000,000' },
+    teacherName: TEACHERS.ollie.name,
+    teacherShop: TEACHERS.ollie.shop,
+    basePower: 18,
+    accentColor: '#7eb6ff',
+    explanationCards: [
+      {
+        text: {
+          de: 'Bis zur Million gruppieren wir immer 3 Ziffern: Tausender-Päckchen + Hunderter/Zehner/Einer! 1000 · 1000 = 1.000.000.',
+          en: 'Up to one million, digits group in threes: thousands + hundreds/tens/ones! 1000 × 1000 = 1,000,000.',
+        },
+      },
+      {
+        text: {
+          de: 'Mit großen runden Zahlen rechnest du wie mit kleinen: 40.000 + 35.000 = 75.000 (einfach 40 + 35 Tausender)!',
+          en: 'Round big numbers work just like small ones: 40,000 + 35,000 = 75,000 (just 40 + 35 thousands)!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia zählt die Nullen: „Tausend hat 3 Nullen, eine Million hat 6 Nullen!“',
+      en: 'Lumia counts zeros: “A thousand has 3 zeros, a million has 6 zeros!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity === -1) {
+        const a = randInt(2, 6) * 1000;
+        const b = randInt(1, 5) * 1000;
+        return {
+          prompt: { de: 'Addiere die Tausender!', en: 'Add the thousands!' },
+          expression: `${a} + ${b} = ?`,
+          expected: { kind: 'integer', numberValue: a + b },
+          hint: {
+            de: `Rechne ${a / 1000} + ${b / 1000} und hänge drei Nullen an!`,
+            en: `Add ${a / 1000} + ${b / 1000} and attach three zeros!`,
+          },
+          expectedSeconds: 12,
+        };
+      }
+      if (intensity === 0) {
+        const a = randInt(12, 48) * 1000;
+        const b = randInt(15, 45) * 1000;
+        return {
+          prompt: { de: 'Rechne mit Zehntausendern!', en: 'Add ten-thousands!' },
+          expression: `${a} + ${b} = ?`,
+          expected: { kind: 'integer', numberValue: a + b },
+          hint: {
+            de: `${a / 1000} Tausender + ${b / 1000} Tausender!`,
+            en: `${a / 1000} thousand + ${b / 1000} thousand!`,
+          },
+          expectedSeconds: 14,
+        };
+      }
+      const target = intensity === 1 ? 100000 : 1000000;
+      const step = intensity === 1 ? 5000 : 50000;
+      const part = randInt(2, target / step - 2) * step;
+      return {
+        prompt: {
+          de: `Ergänze bis ${target === 100000 ? '100.000' : '1.000.000'}!`,
+          en: `Complement up to ${target.toLocaleString('en-US')}!`,
+        },
+        expression: `${part} + ? = ${target}`,
+        expected: { kind: 'integer', numberValue: target - part },
+        hint: {
+          de: `Wie viel fehlt von ${part / 1000} Tausend bis ${target / 1000} Tausend?`,
+          en: `How many thousands from ${part / 1000}k to ${target / 1000}k?`,
+        },
+        expectedSeconds: 15,
+      };
+    },
+  },
+  {
+    id: 'g4-area-perim',
+    grade: 4,
+    branch: 'geometry',
+    lehrplanRef: 'M3/4 LB 2.5',
+    name: { de: 'Schmiede-Quadrat', en: 'Forge Blueprint' },
+    topic: { de: 'Kl. 4 · Fläche & Umfang von Rechtecken', en: 'Gr. 4 · Rectangle Area & Perimeter' },
+    teacherName: TEACHERS.silas.name,
+    teacherShop: TEACHERS.silas.shop,
+    basePower: 20,
+    accentColor: '#ffd25a',
+    explanationCards: [
+      {
+        text: {
+          de: 'Der FLÄCHENINHALT A zählt, wie viele 1×1-Quadrate innen hineinpassen: Länge mal Breite → A = a · b! Bei 6 cm × 4 cm sind das 24 cm².',
+          en: 'AREA (A) counts how many 1×1 unit squares fit INSIDE: length × width → A = a × b! For 6 cm × 4 cm, that is 24 cm².',
+        },
+        diagram: { kind: 'rectangle-area', width: 6, height: 4, unit: 'cm', ask: 'area' },
+      },
+      {
+        text: {
+          de: 'Der UMFANG U ist der Zaun einmal rundherum: U = 2 · (a + b) = a + b + a + b! Bei 6 cm und 4 cm ist U = 2 · 10 = 20 cm.',
+          en: 'PERIMETER (P) is the fence ALL AROUND the outside: P = 2 × (a + b)! For 6 cm and 4 cm, P = 2 × 10 = 20 cm.',
+        },
+        diagram: { kind: 'rectangle-area', width: 6, height: 4, unit: 'cm', ask: 'perimeter' },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia zeichnet ein Rechteck: „Fläche = innen (a · b), Umfang = Zaun rundherum (2 · (a + b))!“',
+      en: 'Lumia sketches a rectangle: “Area = inside (a × b), Perimeter = fence around (2 × (a + b))!”',
+    },
+    lumiaMistake: {
+      wrongAttempt: {
+        de: 'Lumia sagt: „Ein Rechteck ist 6 cm lang und 4 cm breit — dann ist der Umfang 6 + 4 = 10 cm!“ Was hat sie vergessen?',
+        en: 'Lumia says: “A 6 cm by 4 cm rectangle has perimeter 6 + 4 = 10 cm!” What did she forget?',
+      },
+      expression: 'U = ? cm (a = 6 cm, b = 4 cm)',
+      expected: { kind: 'integer', numberValue: 20, unit: 'cm' },
+      hint: {
+        de: 'Ein Rechteck hat 4 Seiten (zweimal 6 und zweimal 4): 2 · (6 + 4)!',
+        en: 'A rectangle has 4 sides (two 6s and two 4s): 2 × (6 + 4)!',
+      },
+    },
+    generate(intensity: IntensityLevel) {
+      const askPerim = intensity === 1 || (intensity === 2 && Math.random() < 0.5);
+      const w = intensity === -1 ? randInt(3, 6) : intensity === 0 ? randInt(4, 9) : randInt(6, 14);
+      const h = intensity === -1 ? randInt(2, 4) : intensity === 0 ? randInt(3, 7) : randInt(4, 11);
+      if (askPerim) {
+        return {
+          prompt: { de: 'Berechne den UMFANG (einmal rundherum)!', en: 'Calculate the PERIMETER (all around)!' },
+          expression: `a = ${w} cm, b = ${h} cm → U = ?`,
+          expected: { kind: 'integer', numberValue: 2 * (w + h), unit: 'cm' },
+          hint: {
+            de: `Umfang = ${w} + ${h} + ${w} + ${h} = 2 · (${w} + ${h}).`,
+            en: `Perimeter = ${w} + ${h} + ${w} + ${h} = 2 × (${w} + ${h}).`,
+          },
+          diagram: { kind: 'rectangle-area', width: w, height: h, unit: 'cm', ask: 'perimeter' },
+          expectedSeconds: 14,
+        };
+      }
+      return {
+        prompt: { de: 'Berechne den FLÄCHENINHALT!', en: 'Calculate the AREA!' },
+        expression: `a = ${w} cm, b = ${h} cm → A = ?`,
+        expected: { kind: 'integer', numberValue: w * h, unit: 'cm²' },
+        hint: {
+          de: `Fläche = Länge · Breite = ${w} · ${h}.`,
+          en: `Area = length × width = ${w} × ${h}.`,
+        },
+        diagram: { kind: 'rectangle-area', width: w, height: h, unit: 'cm', ask: 'area' },
+        expectedSeconds: 14,
+      };
+    },
+  },
+  {
+    id: 'g4-big-div',
+    grade: 4,
+    branch: 'arithmetic',
+    lehrplanRef: 'M3/4 LB 1.2',
+    name: { de: 'Tausender-Teiler', en: 'Grand Divider' },
+    topic: { de: 'Kl. 4 · Schriftliches Dividieren & Umkehr-Logik', en: 'Gr. 4 · Multi-Digit Division & Inverse Logic' },
+    teacherName: TEACHERS.vander.name,
+    teacherShop: TEACHERS.vander.shop,
+    basePower: 22,
+    accentColor: '#7eb6ff',
+    explanationCards: [
+      {
+        text: {
+          de: 'Bei 368 : 4 schaust du Stellenwert für Stellenwert: Wie oft passt 4 in 36? Genau 9-mal (→ 90)! Und wie oft in 8? 2-mal! Also 92!',
+          en: 'For 368 ÷ 4, work chunk by chunk: how many 4s fit into 360? Exactly 90! And into 8? 2! Total: 92!',
+        },
+      },
+      {
+        text: {
+          de: 'Logik-Check: Jede Division ist eine versteckte Malaufgabe! 92 · 4 = 360 + 8 = 368 — stimmt exakt!',
+          en: 'Logic check: every division is a hidden multiplication! 92 × 4 = 360 + 8 = 368 — exact match!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia strahlt: „Große Zahlen einfach in schlaue Vielfache des Teilers zerlegen!“',
+      en: 'Lumia beams: “Split big dividends into friendly multiples of the divisor!”',
+    },
+    generate(intensity: IntensityLevel) {
+      const d = intensity === -1 ? pickOne([2, 3, 4]) : intensity === 0 ? randInt(3, 6) : randInt(4, 9);
+      const q =
+        intensity === -1
+          ? randInt(12, 24)
+          : intensity === 0
+            ? randInt(21, 59)
+            : intensity === 1
+              ? randInt(45, 125)
+              : randInt(112, 248);
+      const dividend = d * q;
+      const chunk = Math.floor(q / 10) * 10 * d;
+      return {
+        prompt: { de: 'Teile Schritt für Schritt!', en: 'Divide chunk by chunk!' },
+        expression: `${dividend} : ${d} = ?`,
+        expected: { kind: 'integer', numberValue: q },
+        hint: {
+          de: `Zerlege ${dividend} = ${chunk} + ${dividend - chunk}, und teile beide Teile durch ${d}!`,
+          en: `Split ${dividend} = ${chunk} + ${dividend - chunk}, then divide both parts by ${d}!`,
+        },
+        expectedSeconds: 20,
+      };
+    },
+  },
+  {
+    id: 'g4-divisibility',
+    grade: 4,
+    branch: 'logic',
+    lehrplanRef: 'M3/4 LB 1.1',
+    name: { de: 'Quersummen-Spürhund', en: 'Divisibility Sleuth' },
+    topic: { de: 'Kl. 4 · Teilbarkeitsregeln (2, 3, 5, 9, 10)', en: 'Gr. 4 · Divisibility Rules (2, 3, 5, 9, 10)' },
+    teacherName: TEACHERS.vander.name,
+    teacherShop: TEACHERS.vander.shop,
+    basePower: 22,
+    accentColor: '#62ffd0',
+    explanationCards: [
+      {
+        text: {
+          de: 'Ohne zu rechnen erkennst du Teiler! Durch 2: letzte Ziffer gerade. Durch 5: endet auf 0 oder 5. Durch 10: endet auf 0.',
+          en: 'Spot divisors without dividing! By 2: even last digit. By 5: ends in 0 or 5. By 10: ends in 0.',
+        },
+      },
+      {
+        text: {
+          de: 'Der Quersummen-Zauber für 3 und 9: Addiere alle Ziffern! Bei 243 ist 2 + 4 + 3 = 9 → durch 3 UND durch 9 teilbar!',
+          en: 'Digit-sum magic for 3 and 9: add all digits! For 243, 2 + 4 + 3 = 9 → divisible by BOTH 3 and 9!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia staunt: „Die Quersumme verrät sofort, ob 3 oder 9 hineinpasst — wie Zauberei!“',
+      en: 'Lumia gasps: “The digit sum instantly tells if 3 or 9 divides it — pure magic!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity <= 0) {
+        const d1 = randInt(1, 9);
+        const d2 = randInt(0, 9);
+        const d3 = randInt(1, 9);
+        const num = d1 * 100 + d2 * 10 + d3;
+        return {
+          prompt: { de: 'Berechne die Quersumme der Zahl!', en: 'Compute the digit sum of this number!' },
+          expression: `Quersumme(${num}) = ?`,
+          expected: { kind: 'integer', numberValue: d1 + d2 + d3 },
+          hint: {
+            de: `Addiere alle Ziffern: ${d1} + ${d2} + ${d3}.`,
+            en: `Add every digit: ${d1} + ${d2} + ${d3}.`,
+          },
+          expectedSeconds: 11,
+        };
+      }
+      const div = intensity === 1 ? 3 : 9;
+      const d1 = randInt(1, 8);
+      const d2 = randInt(1, 8);
+      const rem = (d1 + d2) % div;
+      const missing = rem === 0 ? div : div - rem;
+      return {
+        prompt: {
+          de: `Welche Ziffer (1–9) fehlt, damit die Zahl durch ${div} teilbar ist?`,
+          en: `Which single digit (1–9) makes this number divisible by ${div}?`,
+        },
+        expression: `${d1}${d2}_  ist durch ${div} teilbar`,
+        expected: { kind: 'integer', numberValue: missing },
+        hint: {
+          de: `Die Quersumme ${d1} + ${d2} + ? muss durch ${div} teilbar sein!`,
+          en: `The digit sum ${d1} + ${d2} + ? must be a multiple of ${div}!`,
+        },
+        expectedSeconds: 15,
+      };
+    },
+  },
+  {
+    id: 'g4-scale-map',
+    grade: 4,
+    branch: 'measures',
+    lehrplanRef: 'M3/4 LB 3.3',
+    lehrplanSecondaryRefs: ['M3/4 LB 1.3'],
+    name: { de: 'Karten-Maßstab', en: 'Map Scale' },
+    topic: { de: 'Kl. 4 · Maßstab & Sachaufgaben', en: 'Gr. 4 · Map Scale (1 : n)' },
+    teacherName: TEACHERS.vander.name,
+    teacherShop: TEACHERS.vander.shop,
+    basePower: 21,
+    accentColor: '#ff9f43',
+    explanationCards: [
+      {
+        text: {
+          de: 'Der Maßstab 1 : 100 bedeutet: 1 cm auf der Karte sind in Wirklichkeit 100 cm (= 1 m)! Alles ist 100-mal größer in echt.',
+          en: 'Scale 1 : 100 means: 1 cm on the map equals 100 cm (= 1 m) in real life! Everything real is 100× bigger.',
+        },
+      },
+      {
+        text: {
+          de: 'Beispiel: Bei Maßstab 1 : 200 sind 3 cm auf dem Plan genau 3 · 200 cm = 600 cm = 6 m in Wirklichkeit!',
+          en: 'Example: at scale 1 : 200, 3 cm on the map equals 3 × 200 cm = 600 cm = 6 m in real life!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia rollt die Stadtkarte aus: „1 : 100 heißt einfach: Karten-Zentimeter mal 100!“',
+      en: 'Lumia unrolls the town map: “1 : 100 simply means multiply map cm by 100!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity <= 0) {
+        const scaleM = intensity === -1 ? 1 : pickOne([2, 5]); // 1:100, 1:200, 1:500 -> 1cm = scaleM meters
+        const mapCm = randInt(2, 9);
+        const realM = mapCm * scaleM;
+        return {
+          prompt: {
+            de: `Maßstab 1 : ${scaleM * 100} (1 cm = ${scaleM} m). Wie viele Meter sind ${mapCm} cm auf der Karte?`,
+            en: `Scale 1 : ${scaleM * 100} (1 cm = ${scaleM} m). How many real meters is ${mapCm} cm on the map?`,
+          },
+          expression: `${mapCm} cm  (1 : ${scaleM * 100})  =  ? m`,
+          expected: { kind: 'integer', numberValue: realM, unit: 'm' },
+          hint: {
+            de: `1 cm entspricht ${scaleM} m → rechne ${mapCm} · ${scaleM} m!`,
+            en: `1 cm equals ${scaleM} m → compute ${mapCm} × ${scaleM} m!`,
+          },
+          expectedSeconds: 14,
+        };
+      }
+      // Reverse: real meters -> map cm!
+      const scaleM = intensity === 1 ? pickOne([2, 5]) : pickOne([10, 20]);
+      const mapCm = randInt(3, 12);
+      const realM = mapCm * scaleM;
+      return {
+        prompt: {
+          de: `Maßstab 1 : ${scaleM * 100} (1 cm = ${scaleM} m). Wie viele cm sind ${realM} m auf der Karte?`,
+          en: `Scale 1 : ${scaleM * 100} (1 cm = ${scaleM} m). How many cm on the map represent ${realM} m?`,
+        },
+        expression: `${realM} m  (1 : ${scaleM * 100})  =  ? cm`,
+        expected: { kind: 'integer', numberValue: mapCm, unit: 'cm' },
+        hint: {
+          de: `Teile die echten Meter durch ${scaleM}: ${realM} : ${scaleM}!`,
+          en: `Divide the real meters by ${scaleM}: ${realM} ÷ ${scaleM}!`,
+        },
+        expectedSeconds: 16,
+      };
+    },
+  },
+  {
+    id: 'g4-charts-chance',
+    grade: 4,
+    branch: 'logic',
+    lehrplanRef: 'M3/4 LB 4.1',
+    lehrplanSecondaryRefs: ['M3/4 LB 4.2'],
+    name: { de: 'Glücksrad-Tabelle', en: 'Spinner & Table' },
+    topic: { de: 'Kl. 4 · Diagramme, Tabellen & Gewinnchancen', en: 'Gr. 4 · Reading Charts & Spinners' },
+    teacherName: TEACHERS.griselda.name,
+    teacherShop: TEACHERS.griselda.shop,
+    basePower: 20,
+    accentColor: '#c578ff',
+    explanationCards: [
+      {
+        text: {
+          de: 'Aus Tabellen liest du Gesamtwerte und Unterschiede ab: Wenn am Montag 18, Dienstag 24 und Mittwoch 15 Laternen leuchteten, sind das 18 + 24 + 15 = 57 zusammen!',
+          en: 'From tables you read totals and differences: if 18 lanterns glowed Monday, 24 Tuesday, and 15 Wednesday, that’s 18 + 24 + 15 = 57 total!',
+        },
+      },
+      {
+        text: {
+          de: 'Bei einem Glücksrad mit 8 gleich großen Feldern, davon 3 Goldfelder, ist die Gewinnchance 3 von 8 (also 3/8)!',
+          en: 'On a spinner with 8 equal slices where 3 are gold, the winning chance is 3 out of 8 (3/8)!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia dreht das Glücksrad: „Günstige Felder geteilt durch alle Felder — das ist schon ein Bruch!“',
+      en: 'Lumia spins the wheel: “Winning slices over total slices — that’s already a fraction!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity <= 0) {
+        const a = randInt(12, 35);
+        const b = randInt(15, 40);
+        const c = randInt(10, 30);
+        const askDiff = intensity === 0 && Math.random() < 0.5;
+        if (askDiff) {
+          const big = Math.max(a, b);
+          const small = Math.min(a, b);
+          return {
+            prompt: {
+              de: `Tabelle: Mo = ${a}, Di = ${b}. Wie viele mehr am stärkeren Tag?`,
+              en: `Table: Mon = ${a}, Tue = ${b}. How many more on the busier day?`,
+            },
+            expression: `${big} − ${small} = ?`,
+            expected: { kind: 'integer', numberValue: big - small },
+            hint: { de: `Ziehe die kleinere Zahl von der größeren ab.`, en: `Subtract the smaller from the bigger.` },
+            expectedSeconds: 12,
+          };
+        }
+        return {
+          prompt: {
+            de: `Laternentabelle: Mo = ${a}, Di = ${b}, Mi = ${c}. Wie viele insgesamt?`,
+            en: `Lantern table: Mon = ${a}, Tue = ${b}, Wed = ${c}. Total altogether?`,
+          },
+          expression: `${a} + ${b} + ${c} = ?`,
+          expected: { kind: 'integer', numberValue: a + b + c },
+          hint: { de: `Addiere erst ${a} + ${b} = ${a + b}, dann + ${c}.`, en: `Add ${a} + ${b} = ${a + b}, then + ${c}.` },
+          expectedSeconds: 15,
+        };
+      }
+      const total = pickOne(intensity === 1 ? [6, 8, 10] : [8, 10, 12]);
+      const good = randInt(1, total - 1);
+      return {
+        prompt: {
+          de: `Ein Glücksrad hat ${total} gleiche Felder, davon ${good} Goldfelder. Gewinnchance als Bruch?`,
+          en: `A spinner has ${total} equal slices, with ${good} gold slices. Winning chance as a fraction?`,
+        },
+        expression: `P(Gold) = ? / ?`,
+        expected: { kind: 'fraction', num: good, den: total },
+        hint: {
+          de: `Zähler = günstige Felder (${good}), Nenner = alle Felder (${total}).`,
+          en: `Numerator = winning slices (${good}), denominator = total slices (${total}).`,
+        },
+        expectedSeconds: 13,
+      };
+    },
+  },
+];

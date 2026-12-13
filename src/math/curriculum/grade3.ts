@@ -1,0 +1,370 @@
+import type { IntensityLevel, SpellDef } from '../types';
+import { pickOne, randInt, TEACHERS } from './helpers';
+
+export const GRADE3_SPELLS: readonly SpellDef[] = [
+  {
+    id: 'g3-round-place',
+    grade: 3,
+    branch: 'logic',
+    lehrplanRef: 'M3/4 LB 1.1',
+    name: { de: 'Stellen-Kompass', en: 'Place-Value Compass' },
+    topic: { de: 'Kl. 3 · Stellenwerte & Runden bis 1000', en: 'Gr. 3 · Place Value & Rounding to 1000' },
+    teacherName: TEACHERS.ollie.name,
+    teacherShop: TEACHERS.ollie.shop,
+    basePower: 11,
+    accentColor: '#ffd25a',
+    explanationCards: [
+      {
+        text: {
+          de: 'Jede Ziffer hat ihren Platz: In 473 steht die 4 für 4 Hunderter (400), die 7 für 7 Zehner (70) und die 3 für 3 Einer (3).',
+          en: 'Every digit has its place: in 473, 4 means 4 hundreds (400), 7 means 7 tens (70), and 3 means 3 ones (3).',
+        },
+      },
+      {
+        text: {
+          de: 'Rundungs-Regel: Bei 0, 1, 2, 3, 4 runden wir AB — bei 5, 6, 7, 8, 9 runden wir AUF! 368 auf Hunderter gerundet ist 400 (weil die 6 aufrundet).',
+          en: 'Rounding rule: 0–4 rounds DOWN, 5–9 rounds UP! 368 rounded to the nearest hundred is 400 (because 6 rounds up).',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia merkt sich: „Ab der 5 wird aufgerundet — darunter bleibt es unten!“',
+      en: 'Lumia remembers: “5 or more, raise the score — 4 or less, let it rest!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity === -1) {
+        const h = randInt(1, 9);
+        const t = randInt(1, 9);
+        const o = randInt(1, 9);
+        return {
+          prompt: { de: 'Setze die Zahl aus H, Z, E zusammen!', en: 'Build the number from H, T, O!' },
+          expression: `${h} H + ${t} Z + ${o} E = ?`,
+          expected: { kind: 'integer', numberValue: h * 100 + t * 10 + o },
+          hint: {
+            de: `${h * 100} + ${t * 10} + ${o}.`,
+            en: `${h * 100} + ${t * 10} + ${o}.`,
+          },
+          expectedSeconds: 10,
+        };
+      }
+      if (intensity === 0) {
+        const n = randInt(12, 98);
+        const rounded = Math.round(n / 10) * 10;
+        return {
+          prompt: { de: 'Runde auf volle Zehner!', en: 'Round to the nearest ten!' },
+          expression: `${n} ≈ ? (Z)`,
+          expected: { kind: 'integer', numberValue: rounded },
+          hint: {
+            de: `Schau auf die Einerziffer ${n % 10}: ab 5 aufrunden, sonst abrunden.`,
+            en: `Look at the ones digit ${n % 10}: 5+ rounds up, 0–4 rounds down.`,
+          },
+          expectedSeconds: 10,
+        };
+      }
+      const n = randInt(115, 949);
+      const rounded = Math.round(n / 100) * 100;
+      return {
+        prompt: { de: 'Runde auf volle Hunderter!', en: 'Round to the nearest hundred!' },
+        expression: `${n} ≈ ? (H)`,
+        expected: { kind: 'integer', numberValue: rounded },
+        hint: {
+          de: `Schau auf die Zehnerziffer ${Math.floor((n % 100) / 10)}: ab 5 aufrunden!`,
+          en: `Look at the tens digit ${Math.floor((n % 100) / 10)}: 5 or higher rounds up!`,
+        },
+        expectedSeconds: 12,
+      };
+    },
+  },
+  {
+    id: 'g3-add-1000',
+    grade: 3,
+    branch: 'arithmetic',
+    lehrplanRef: 'M3/4 LB 1.2',
+    name: { de: 'Tausender-Strahl', en: 'Thousand Ray' },
+    topic: { de: 'Kl. 3 · Addieren bis 1000', en: 'Gr. 3 · Addition up to 1000' },
+    teacherName: TEACHERS.morganna.name,
+    teacherShop: TEACHERS.morganna.shop,
+    basePower: 13,
+    accentColor: '#c578ff',
+    explanationCards: [
+      {
+        text: {
+          de: 'Große Zahlen zerlegen wir nach Stellenwerten: Hunderter, Zehner, Einer! Bei 340 + 280 rechnest du erst 300 + 200 = 500.',
+          en: 'Split big numbers by place value: hundreds, tens, ones! For 340 + 280, first add 300 + 200 = 500.',
+        },
+      },
+      {
+        text: {
+          de: 'Dann die Zehner: 40 + 80 = 120! Alles zusammen: 500 + 120 = 620. Auch beim schriftlichen Addieren merkst du dir einfach den Übertrag!',
+          en: 'Then the tens: 40 + 80 = 120! Together: 500 + 120 = 620. Or align columns and carry 1 whenever a column reaches 10!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia nickt eifrig: „Hunderter zu Hundertern, Zehner zu Zehnern — und Übertrag nicht vergessen!“',
+      en: 'Lumia nods eagerly: “Hundreds with hundreds, tens with tens — and don’t forget the carry!”',
+    },
+    generate(intensity: IntensityLevel) {
+      let a: number;
+      let b: number;
+      if (intensity === -1) {
+        a = randInt(1, 5) * 100 + randInt(1, 4) * 10;
+        b = randInt(1, 3) * 100 + randInt(1, 4) * 10;
+      } else if (intensity === 0) {
+        a = randInt(12, 48) * 10;
+        b = randInt(12, 45) * 10;
+      } else if (intensity === 1) {
+        a = randInt(135, 560);
+        b = randInt(125, 380);
+      } else {
+        a = randInt(268, 689);
+        b = randInt(245, 598);
+      }
+      return {
+        prompt: { de: 'Addiere im Zahlenraum bis 1000!', en: 'Add up to 1000!' },
+        expression: `${a} + ${b} = ?`,
+        expected: { kind: 'integer', numberValue: a + b },
+        hint: {
+          de: `Rechne erst die Hunderter, dann die Zehner, dann die Einer zusammen.`,
+          en: `Add hundreds first, then tens, then ones.`,
+        },
+        expectedSeconds: 16,
+      };
+    },
+  },
+  {
+    id: 'g3-written-sub',
+    grade: 3,
+    branch: 'arithmetic',
+    lehrplanRef: 'M3/4 LB 1.2',
+    name: { de: 'Kessel-Abzug', en: 'Cauldron Subtraction' },
+    topic: { de: 'Kl. 3 · Schriftliches Subtrahieren bis 1000', en: 'Gr. 3 · Written Subtraction up to 1000' },
+    teacherName: TEACHERS.morganna.name,
+    teacherShop: TEACHERS.morganna.shop,
+    basePower: 14,
+    accentColor: '#ff70a6',
+    explanationCards: [
+      {
+        text: {
+          de: 'Bei 542 − 168 schreibst du die Stellen sauber untereinander (H, Z, E) oder gehst schrittweise zurück: −100 (= 442), −60 (= 382), −8 (= 374)!',
+          en: 'For 542 − 168, line up H, T, O columns or step down cleanly: −100 (= 442), −60 (= 382), −8 (= 374)!',
+        },
+      },
+      {
+        text: {
+          de: 'Super-Trick bei glatten Zahlen: Für 500 − 198 rechne erst 500 − 200 = 300, und gib 2 zurück → 302!',
+          en: 'Smart trick near round numbers: for 500 − 198, do 500 − 200 = 300 and add 2 back → 302!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia rechnet nach: „374 + 168 = 542 — die Plus-Probe passt immer!“',
+      en: 'Lumia checks: “374 + 168 = 542 — the addition reverse check always works!”',
+    },
+    generate(intensity: IntensityLevel) {
+      let a: number;
+      let b: number;
+      if (intensity === -1) {
+        a = randInt(4, 9) * 100 + randInt(5, 9) * 10;
+        b = randInt(1, 3) * 100 + randInt(1, 4) * 10;
+      } else if (intensity === 0) {
+        a = randInt(350, 890);
+        b = randInt(110, Math.min(340, a - 50));
+      } else if (intensity === 1) {
+        a = randInt(420, 950);
+        b = randInt(145, a - 80);
+      } else {
+        a = randInt(600, 999);
+        b = randInt(237, a - 120);
+      }
+      return {
+        prompt: { de: 'Subtrahiere im Zahlenraum bis 1000!', en: 'Subtract within 1000!' },
+        expression: `${a} − ${b} = ?`,
+        expected: { kind: 'integer', numberValue: a - b },
+        hint: {
+          de: `Ziehe schrittweise Hunderter, Zehner und Einer ab (oder ergänze von ${b} bis ${a}).`,
+          en: `Subtract hundreds, tens, then ones step-by-step (or count up from ${b} to ${a}).`,
+        },
+        expectedSeconds: 18,
+      };
+    },
+  },
+  {
+    id: 'g3-semi-mult',
+    grade: 3,
+    branch: 'arithmetic',
+    lehrplanRef: 'M3/4 LB 1.2',
+    name: { de: 'Amboss-Spalter', en: 'Anvil Splitter' },
+    topic: { de: 'Kl. 3 · Halbschriftliches Multiplizieren', en: 'Gr. 3 · Distributive Split-Multiplication' },
+    teacherName: TEACHERS.silas.name,
+    teacherShop: TEACHERS.silas.shop,
+    basePower: 16,
+    accentColor: '#ff70a6',
+    explanationCards: [
+      {
+        text: {
+          de: 'Wie rechnet man 4 · 27 ganz leicht im Kopf? Spalte die 27 in Zehner und Einer: 27 = 20 + 7!',
+          en: 'How do you solve 4 × 27 easily in your head? Split 27 into tens and ones: 27 = 20 + 7!',
+        },
+      },
+      {
+        text: {
+          de: 'Rechne beide Teile mal 4: 4 · 20 = 80 und 4 · 7 = 28. Zusammen: 80 + 28 = 108! (Das ist schon das Distributivgesetz!)',
+          en: 'Multiply each part by 4: 4 × 20 = 80 and 4 × 7 = 28. Add them: 80 + 28 = 108! (That’s the distributive law!)',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia staunt: „Große Zahl in Zehner + Einer spalten, beide malnehmen, addieren — genial!“',
+      en: 'Lumia marvels: “Split into tens + ones, multiply both, then add — genius!”',
+    },
+    generate(intensity: IntensityLevel) {
+      const f = intensity === -1 ? randInt(2, 4) : intensity === 0 ? randInt(3, 6) : intensity === 1 ? randInt(4, 8) : randInt(6, 9);
+      const n = intensity === -1 ? randInt(12, 19) : intensity === 0 ? randInt(14, 38) : intensity === 1 ? randInt(23, 68) : randInt(42, 96);
+      const tens = Math.floor(n / 10) * 10;
+      const ones = n % 10;
+      return {
+        prompt: { de: 'Spalte die Zahl in Zehner und Einer!', en: 'Split into tens and ones!' },
+        expression: `${f} · ${n} = ?`,
+        expected: { kind: 'integer', numberValue: f * n },
+        hint: {
+          de: `${f} · ${tens} = ${f * tens} und ${f} · ${ones} = ${f * ones}. Jetzt zusammenzählen!`,
+          en: `${f} × ${tens} = ${f * tens} and ${f} × ${ones} = ${f * ones}. Now add them!`,
+        },
+        expectedSeconds: 16,
+      };
+    },
+  },
+  {
+    id: 'g3-units',
+    grade: 3,
+    branch: 'measures',
+    lehrplanRef: 'M3/4 LB 3.2',
+    name: { de: 'Einheiten-Wandler', en: 'Unit Alchemist' },
+    topic: { de: 'Kl. 3 · Längen & Gewichte (m, cm, kg, g)', en: 'Gr. 3 · Metric Units (m, cm, kg, g)' },
+    teacherName: TEACHERS.morganna.name,
+    teacherShop: TEACHERS.morganna.shop,
+    basePower: 14,
+    accentColor: '#56f5a8',
+    explanationCards: [
+      {
+        text: {
+          de: 'Merke dir die Zauber-Schlüssel der Maßeinheiten: 1 m = 100 cm, 1 km = 1000 m, und 1 kg = 1000 g!',
+          en: 'Remember the magic conversion keys: 1 m = 100 cm, 1 km = 1000 m, and 1 kg = 1000 g!',
+        },
+      },
+      {
+        text: {
+          de: 'Beispiel: 2 m 35 cm = 200 cm + 35 cm = 235 cm! Und 3 kg 400 g = 3400 g.',
+          en: 'Example: 2 m 35 cm = 200 cm + 35 cm = 235 cm! And 3 kg 400 g = 3400 g.',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia reimt: „Zenti heißt 100, Kilo heißt 1000 — so verwechsle ich sie nie!“',
+      en: 'Lumia rhymes: “Centi means 100, Kilo means 1000 — I’ll never mix them up!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity <= 0) {
+        const m = randInt(1, intensity === -1 ? 4 : 8);
+        const cm = intensity === -1 ? pickOne([10, 20, 50]) : randInt(5, 95);
+        return {
+          prompt: { de: 'Wandle alles in Zentimeter (cm) um!', en: 'Convert everything into centimeters (cm)!' },
+          expression: `${m} m ${cm} cm = ? cm`,
+          expected: { kind: 'integer', numberValue: m * 100 + cm, unit: 'cm' },
+          hint: {
+            de: `${m} m = ${m * 100} cm. Zähle ${cm} cm dazu!`,
+            en: `${m} m = ${m * 100} cm. Add ${cm} cm!`,
+          },
+          expectedSeconds: 12,
+        };
+      }
+      const kg = randInt(1, 6);
+      const g = intensity === 1 ? pickOne([250, 500, 750]) : randInt(50, 950);
+      return {
+        prompt: { de: 'Wandle alles in Gramm (g) um!', en: 'Convert everything into grams (g)!' },
+        expression: `${kg} kg ${g} g = ? g`,
+        expected: { kind: 'integer', numberValue: kg * 1000 + g, unit: 'g' },
+        hint: {
+          de: `1 kg = 1000 g, also ${kg} kg = ${kg * 1000} g!`,
+          en: `1 kg = 1000 g, so ${kg} kg = ${kg * 1000} g!`,
+        },
+        expectedSeconds: 13,
+      };
+    },
+  },
+  {
+    id: 'g3-symmetry-grid',
+    grade: 3,
+    branch: 'geometry',
+    lehrplanRef: 'M3/4 LB 2.3',
+    lehrplanSecondaryRefs: ['M3/4 LB 2.1'],
+    name: { de: 'Spiegel-Plan', en: 'Mirror Blueprint' },
+    topic: { de: 'Kl. 3 · Symmetrieachsen & Gitter-Pläne', en: 'Gr. 3 · Symmetry Axes & Grid Moves' },
+    teacherName: TEACHERS.silas.name,
+    teacherShop: TEACHERS.silas.shop,
+    basePower: 15,
+    accentColor: '#62ffd0',
+    explanationCards: [
+      {
+        text: {
+          de: 'Eine Symmetrieachse ist eine Faltlinie, an der beide Hälften exakt aufeinanderpassen! Ein Quadrat hat 4 Symmetrieachsen, ein Rechteck 2, ein gleichseitiges Dreieck 3.',
+          en: 'An axis of symmetry is a fold line where both halves match identically! A square has 4 axes, a rectangle has 2, an equilateral triangle has 3.',
+        },
+      },
+      {
+        text: {
+          de: 'Auf einem Gitter-Plan zählst du Schritte nach rechts (+x) oder links (−x): Start bei Feld 3, dann 5 Schritte nach rechts → 3 + 5 = 8!',
+          en: 'On a grid map, count steps right (+) or left (−): start at tile 3, walk 5 steps right → 3 + 5 = 8!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia faltet ein Papier-Quadrat: „Senkrecht, waagrecht und beide Diagonalen — genau 4 Achsen!“',
+      en: 'Lumia folds a paper square: “Vertical, horizontal, and both diagonals — 4 axes!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity <= 0) {
+        const items = [
+          { de: 'Rechteck (kein Quadrat)', en: 'rectangle (not a square)', axes: 2 },
+          { de: 'Quadrat', en: 'square', axes: 4 },
+          { de: 'gleichseitiges Dreieck', en: 'equilateral triangle', axes: 3 },
+          { de: 'gleichschenkliges Dreieck (nicht gleichseitig)', en: 'isosceles triangle', axes: 1 },
+          { de: 'regelmäßiges Sechseck', en: 'regular hexagon', axes: 6 },
+        ];
+        const chosen = pickOne(intensity === -1 ? items.slice(0, 3) : items);
+        return {
+          prompt: {
+            de: `Wie viele Symmetrieachsen hat ein ${chosen.de}?`,
+            en: `How many axes of symmetry does a ${chosen.en} have?`,
+          },
+          expression: `${chosen.de} → ?`,
+          expected: { kind: 'integer', numberValue: chosen.axes },
+          hint: {
+            de: 'Überlege, entlang welcher geraden Linien du die Figur exakt deckungsgleich falten kannst.',
+            en: 'Imagine folding the shape along straight lines so both halves match exactly.',
+          },
+          expectedSeconds: 12,
+        };
+      }
+      // Reflection across a vertical mirror line x = m on a grid!
+      const mirror = randInt(5, 10);
+      const dist = randInt(1, intensity === 2 ? 5 : 4);
+      const px = mirror - dist;
+      const reflected = mirror + dist;
+      return {
+        prompt: {
+          de: `Ein Punkt liegt auf Spalte ${px}. Die Spiegelachse liegt bei Spalte ${mirror}. Wo liegt der Spiegelpunkt?`,
+          en: `A point sits at column ${px}. The mirror line is at column ${mirror}. Which column is its reflection?`,
+        },
+        expression: `Spiegel(${px} an ${mirror}) = ?`,
+        expected: { kind: 'integer', numberValue: reflected },
+        hint: {
+          de: `Der Abstand zur Spiegelachse ist ${mirror} − ${px} = ${dist}. Geh auf der anderen Seite genauso weit: ${mirror} + ${dist}!`,
+          en: `Distance to the mirror is ${mirror} − ${px} = ${dist}. Step the same distance past it: ${mirror} + ${dist}!`,
+        },
+        expectedSeconds: 14,
+      };
+    },
+  },
+];

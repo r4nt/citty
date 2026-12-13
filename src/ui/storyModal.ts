@@ -3,6 +3,12 @@ import type { ShardId } from '../game/creatures';
 import { CURRICULUM_SPELLS } from '../math/curriculum';
 import { AdaptivePacingEngine } from '../math/pacing';
 import {
+  computeEndbossConfig,
+  computeMiniBossConfig,
+  getBestLearnedBasePower,
+  getRecommendedMonsterPower,
+} from '../math/scaling';
+import {
   computeSpellPower,
   IntensityLevel,
   MathBranch,
@@ -324,47 +330,28 @@ export class StoryModalUI {
       };
     }
     return {
-      de: 'Kapitel 1 geschafft! Erkunde alle 27 Zauber & Pips Hutladen!',
-      en: 'Chapter 1 complete! Keep exploring all 27 spells & Pip’s Hat Shop!',
+      de: `Kapitel 1 geschafft! Erkunde alle ${CURRICULUM_SPELLS.length} Zauber & Pips Hutladen!`,
+      en: `Chapter 1 complete! Keep exploring all ${CURRICULUM_SPELLS.length} spells & Pip’s Hat Shop!`,
     };
   }
 
   /** Computes Chapter 1 Endboss HP strictly from the player's actual learned spells! */
   getBossConfig(): { maxHp: number; maxTurns: number; maxMistakes: number } {
-    const refPower = Math.max(this.getBestLearnedBasePower(), 3);
-    if (refPower <= 5) {
-      return { maxHp: 15, maxTurns: 5, maxMistakes: 2 };
-    }
-    return {
-      maxHp: Math.round(refPower * 3.7),
-      maxTurns: 4,
-      maxMistakes: 2,
-    };
+    return computeEndbossConfig(this.getBestLearnedBasePower());
   }
 
   /** Computes District Mini-Boss HP strictly from learned spells (2 turns, 2 mistakes). */
   getMiniBossConfig(): { maxHp: number; maxTurns: number; maxMistakes: number } {
-    const refPower = Math.max(this.getBestLearnedBasePower(), 3);
-    return {
-      maxHp: Math.max(6, Math.round(refPower * 1.9)),
-      maxTurns: 2,
-      maxMistakes: 2,
-    };
+    return computeMiniBossConfig(this.getBestLearnedBasePower());
   }
 
   /** Scales roaming monsters strictly from the strongest spell actually learned so far. */
   getRecommendedMonsterPower(): number {
-    return Math.max(3, this.getBestLearnedBasePower());
+    return getRecommendedMonsterPower(this.getBestLearnedBasePower());
   }
 
   private getBestLearnedBasePower(): number {
-    let best = 0;
-    for (const s of CURRICULUM_SPELLS) {
-      if (this.pacing.learnedSpellIds.has(s.id)) {
-        if (s.basePower > best) best = s.basePower;
-      }
-    }
-    return best;
+    return getBestLearnedBasePower(CURRICULUM_SPELLS, this.pacing.learnedSpellIds);
   }
 
   private getLearnedSpellIndices(): number[] {
@@ -1027,7 +1014,7 @@ export class StoryModalUI {
             </div>
             <div class="choice-card-name">${BRANCH_ICON[s.branch]} ${pick(s.name, lang)}</div>
             <div class="choice-card-topic">${pick(s.topic, lang)}</div>
-            <div class="choice-card-grade">${pick(UI_STRINGS.gradeLabel, lang)} ${s.grade}</div>
+            <div class="choice-card-grade">${pick(UI_STRINGS.gradeLabel, lang)} ${s.grade} · ${s.lehrplanRef}</div>
           `;
           card.addEventListener('click', () => {
             this.callbacks.onSoundClick();
@@ -1046,8 +1033,8 @@ export class StoryModalUI {
         doneNote.className = 'math-feedback info';
         doneNote.textContent =
           lang === 'de'
-            ? 'Unglaublich! Du hast schon alle 27 Zauber aus Klasse 1–7 gelernt! Übe sie jederzeit an der Puppe!'
-            : 'Amazing! You already learned all 27 spells from Grades 1–7! Practice any of them on the Training Dummy!';
+            ? `Unglaublich! Du hast schon alle ${CURRICULUM_SPELLS.length} Zauber aus Klasse 1–7 gelernt! Übe sie jederzeit an der Puppe!`
+            : `Amazing! You already learned all ${CURRICULUM_SPELLS.length} spells from Grades 1–7! Practice any of them on the Training Dummy!`;
         body.appendChild(doneNote);
       }
 
@@ -1101,7 +1088,7 @@ export class StoryModalUI {
     head.className = 'spell-stage-head';
     head.innerHTML = `
       <div>
-        <div class="spell-topic">${BRANCH_ICON[spell.branch]} ${pick(spell.topic, lang)} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}</div>
+        <div class="spell-topic">${BRANCH_ICON[spell.branch]} ${pick(spell.topic, lang)} · ${spell.lehrplanRef}</div>
         <h3 class="spell-name">${pick(spell.name, lang)}</h3>
       </div>
       <div class="spell-power-chip">⚡ ${power}</div>

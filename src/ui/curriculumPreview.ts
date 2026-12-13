@@ -113,6 +113,7 @@ export class CurriculumPreviewUI {
 
   private isOpen = false;
   private activeTab: PreviewTab = 'adaptive';
+  private browserGradeFilter: number | 'all' = 'all';
 
   // Lesson & Dummy state
   private activeSpellIndex = 0;
@@ -426,7 +427,7 @@ export class CurriculumPreviewUI {
     head.className = 'spell-stage-head';
     head.innerHTML = `
       <div>
-        <div class="spell-topic">${pick(spell.topic, lang)}</div>
+        <div class="spell-topic">${pick(spell.topic, lang)} · <span class="lp-ref">${spell.lehrplanRef}</span></div>
         <h3 class="spell-name">${pick(spell.name, lang)}</h3>
         <div class="spell-teacher">${pick(UI_STRINGS.teacherLabel, lang)}: <strong>${pick(spell.teacherName, lang)}</strong> · ${pick(spell.teacherShop, lang)}</div>
       </div>
@@ -782,10 +783,37 @@ export class CurriculumPreviewUI {
 
   private renderBrowserTab(): void {
     const lang = getLang();
+
+    // Grade filter row (All + Grades 1..7)
+    const filterRow = document.createElement('div');
+    filterRow.className = 'preview-tier-row';
+    const filterOptions: (number | 'all')[] = ['all', 1, 2, 3, 4, 5, 6, 7];
+    for (const opt of filterOptions) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mini-btn ${this.browserGradeFilter === opt ? 'mini-btn-primary' : ''}`;
+      btn.style.flex = '0 0 auto';
+      btn.textContent =
+        opt === 'all'
+          ? lang === 'de'
+            ? `Alle (${CURRICULUM_SPELLS.length})`
+            : `All (${CURRICULUM_SPELLS.length})`
+          : `${lang === 'de' ? 'Kl.' : 'Gr.'} ${opt}`;
+      btn.addEventListener('click', () => {
+        this.browserGradeFilter = opt;
+        this.render();
+      });
+      filterRow.appendChild(btn);
+    }
+    this.bodyEl.appendChild(filterRow);
+
     const grid = document.createElement('div');
     grid.className = 'curriculum-grid';
 
     CURRICULUM_SPELLS.forEach((spell, idx) => {
+      if (this.browserGradeFilter !== 'all' && spell.grade !== this.browserGradeFilter) {
+        return;
+      }
       const card = document.createElement('div');
       card.className = 'curriculum-card';
       card.style.setProperty('--spell-accent', spell.accentColor);
@@ -796,10 +824,10 @@ export class CurriculumPreviewUI {
 
       card.innerHTML = `
         <div class="curriculum-card-top">
-          <span class="grade-chip">${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}</span>
+          <span class="grade-chip">${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade} · ${spell.lehrplanRef}</span>
           <span class="power-mini">⚡ ${spell.basePower}</span>
         </div>
-        <div class="curriculum-card-name">${pick(spell.name, lang)} ${ratingBadge}</div>
+        <div class="curriculum-card-name">${BRANCH_ICON[spell.branch]} ${pick(spell.name, lang)} ${ratingBadge}</div>
         <div class="curriculum-card-topic">${pick(spell.topic, lang)}</div>
         <div class="curriculum-card-teacher">${pick(spell.teacherName, lang)}</div>
       `;

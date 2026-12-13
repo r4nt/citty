@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { BiText } from '../i18n/strings';
+import { scaleMonsterLife } from '../math/scaling';
 import type { MathBranch } from '../math/types';
 import { AssetLibrary } from './assets';
 import { SoundFX } from './audio';
@@ -438,8 +439,7 @@ export class CittyGame {
     if (!this.city) return;
     for (const m of this.city.monsters) {
       if (m.defeated) continue;
-      const scaled = Math.max(m.baseLife, Math.round(bestLearnedBasePower * m.powerScale));
-      m.setLife(scaled);
+      m.setLife(scaleMonsterLife(m.baseLife, m.powerScale, bestLearnedBasePower));
     }
   }
 
