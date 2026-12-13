@@ -757,7 +757,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
   group.add(woodsDummy.root);
   addBox(woodsX + 2.6, woodsZ + 7.2, 0.45, 0.45);
 
-  // 6 Roaming 3D Spooky Monsters patrolling Citty
+  // 6 Roaming 3D Spooky Monsters patrolling Citty (scaled relative to player's strongest LEARNED spell!)
   const monsterSpecs: MonsterSpec[] = [
     {
       id: 'm-north-slime',
@@ -766,7 +766,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
       homeX: 0,
       homeZ: -32,
       baseLife: 3,
-      powerScale: 1.0,
+      powerScale: 0.65,
       patrolRadius: 2.2,
     },
     {
@@ -775,8 +775,8 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
       name: { de: 'Laternenfledermaus', en: 'Lantern Bat' },
       homeX: 8,
       homeZ: -24,
-      baseLife: 4,
-      powerScale: 1.1,
+      baseLife: 3,
+      powerScale: 0.8,
       patrolRadius: 2.6,
     },
     {
@@ -785,8 +785,8 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
       name: { de: 'Moos-Schleim', en: 'Moss Slime' },
       homeX: 8,
       homeZ: 0,
-      baseLife: 5,
-      powerScale: 1.2,
+      baseLife: 3,
+      powerScale: 0.95,
       patrolRadius: 2.0,
     },
     {
@@ -795,8 +795,8 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
       name: { de: 'Hafen-Geisterratte', en: 'Dock Ghost-Rat' },
       homeX: 28,
       homeZ: 0,
-      baseLife: 5,
-      powerScale: 1.3,
+      baseLife: 3,
+      powerScale: 1.0,
       patrolRadius: 1.8,
     },
     {
@@ -805,8 +805,8 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
       name: { de: 'Gassen-Fledermaus', en: 'Alley Bat' },
       homeX: -28,
       homeZ: 0,
-      baseLife: 6,
-      powerScale: 1.4,
+      baseLife: 4,
+      powerScale: 1.15,
       patrolRadius: 2.4,
     },
     {
@@ -815,8 +815,8 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
       name: { de: 'Knochenwicht', en: 'Bone Imp' },
       homeX: -8,
       homeZ: 24,
-      baseLife: 7,
-      powerScale: 1.5,
+      baseLife: 4,
+      powerScale: 1.35,
       patrolRadius: 2.2,
     },
   ];

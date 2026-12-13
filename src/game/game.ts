@@ -318,11 +318,11 @@ export class CittyGame {
     }
   }
 
-  scaleMonstersForPower(basePower: number): void {
+  scaleMonstersForPower(bestLearnedBasePower: number): void {
     if (!this.city) return;
     for (const m of this.city.monsters) {
       if (m.defeated) continue;
-      const scaled = Math.max(m.baseLife, Math.round(basePower * m.powerScale));
+      const scaled = Math.max(m.baseLife, Math.round(bestLearnedBasePower * m.powerScale));
       m.setLife(scaled);
     }
   }

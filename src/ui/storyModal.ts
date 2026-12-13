@@ -182,33 +182,30 @@ export class StoryModalUI {
     };
   }
 
-  /** Computes the Chapter 1 Endboss HP dynamically so fast-paced older kids STILL need 3-5 strong casts! */
+  /** Computes the Chapter 1 Endboss HP strictly from the player's actual learned spells! */
   getBossConfig(): { maxHp: number; maxTurns: number; maxMistakes: number } {
-    const curSpell = CURRICULUM_SPELLS[this.pacing.cursorIndex];
-    const bestLearnedPower = this.getBestLearnedPower();
-    const refPower = Math.max(curSpell.basePower, bestLearnedPower, 3);
+    const refPower = Math.max(this.getBestLearnedBasePower(), 3);
     // Grade 1 (refPower=3..5): 15 HP in 5 turns -> needs 5x3 or 3x5!
     if (refPower <= 5) {
       return { maxHp: 15, maxTurns: 5, maxMistakes: 2 };
     }
     return {
-      maxHp: Math.round(refPower * 4.2),
+      maxHp: Math.round(refPower * 3.8),
       maxTurns: 4,
       maxMistakes: 2,
     };
   }
 
+  /** Scales roaming monsters strictly from the strongest spell actually learned so far. */
   getRecommendedMonsterPower(): number {
-    const curSpell = CURRICULUM_SPELLS[this.pacing.cursorIndex];
-    return Math.max(3, curSpell.basePower);
+    return Math.max(3, this.getBestLearnedBasePower());
   }
 
-  private getBestLearnedPower(): number {
+  private getBestLearnedBasePower(): number {
     let best = 0;
     for (const s of CURRICULUM_SPELLS) {
       if (this.pacing.learnedSpellIds.has(s.id)) {
-        const p = computeSpellPower(s.basePower, this.pacing.getIntensity(s.id));
-        if (p > best) best = p;
+        if (s.basePower > best) best = s.basePower;
       }
     }
     return best;
@@ -307,7 +304,8 @@ export class StoryModalUI {
       }
     }
     const spell = CURRICULUM_SPELLS[bestIdx];
-    const intensity = this.pacing.getIntensity(spell.id);
+    const savedIntensity = this.pacing.getIntensity(spell.id);
+    const intensity: IntensityLevel = savedIntensity < 0 ? 0 : savedIntensity;
     this.openMode({
       kind: 'monster',
       monsterId,
@@ -330,7 +328,8 @@ export class StoryModalUI {
     const cfg = this.getBossConfig();
     const bestIdx = learned[learned.length - 1];
     const spell = CURRICULUM_SPELLS[bestIdx];
-    const intensity = this.pacing.getIntensity(spell.id);
+    const savedIntensity = this.pacing.getIntensity(spell.id);
+    const intensity: IntensityLevel = savedIntensity < 0 ? 0 : savedIntensity;
     this.openMode({
       kind: 'boss',
       maxHp: cfg.maxHp,
