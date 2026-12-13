@@ -23,6 +23,8 @@ function toCorrectUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
       return { numText: String(expected.num), denText: String(expected.den) };
     case 'term':
       return { text: expected.termExpr };
+    case 'equation':
+      return { solvedEquationX: expected.equationSpec?.targetX };
   }
 }
 
@@ -101,7 +103,7 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
 describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () => {
   it('generates valid, self-consistent bilingual word problems across all registered spells', () => {
     const ids = getWordProblemSpellIds();
-    expect(ids.length).toBeGreaterThanOrEqual(18);
+    expect(ids.length).toBeGreaterThanOrEqual(17);
     const intensities: IntensityLevel[] = [-1, 0, 1, 2];
 
     for (const id of ids) {

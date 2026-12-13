@@ -1,0 +1,197 @@
+import { describe, expect, it } from 'vitest';
+import { CURRICULUM_SPELLS } from '../curriculum';
+import {
+  applyOperationToBothSides,
+  clickSingleTile,
+  combineTwoTiles,
+  createEquationState,
+  formatTile,
+  getEquationStepHint,
+  isEquationSolved,
+  parseAndValidateUserEquation,
+  undoEquationStep,
+} from '../equationEngine';
+
+describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', () => {
+  it('solves a 1-step equation (x − 5 = 20) by adding 5 to both sides and clicking tiles to cancel & combine', () => {
+    const st = createEquationState({
+      left: [
+        { kind: 'x', coeff: 1 },
+        { kind: 'const', value: -5 },
+      ],
+      right: [{ kind: 'const', value: 20 }],
+      targetX: 25,
+    });
+    expect(isEquationSolved(st)).toBe(false);
+
+    // Apply +5 to both sides
+    const addRes = applyOperationToBothSides(st, 'add', 5, false);
+    expect(addRes.ok).toBe(true);
+    expect(st.left.length).toBe(3); // x, -5, +5
+    expect(st.right.length).toBe(2); // 20, +5
+
+    // Cancel -5 and +5 on left side!
+    const cancelRes = combineTwoTiles(st, 'left', st.left[1].id, st.left[2].id);
+    expect(cancelRes.ok).toBe(true);
+    expect(cancelRes.outcome).toBe('cancelled');
+    expect(st.left.length).toBe(1);
+    expect(formatTile(st.left[0], true)).toBe('x');
+
+    // Combine 20 and +5 on right side!
+    const combRes = combineTwoTiles(st, 'right', st.right[0].id, st.right[1].id);
+    expect(combRes.ok).toBe(true);
+    expect(combRes.outcome).toBe('combined');
+    expect(isEquationSolved(st)).toBe(true);
+  });
+
+  it('solves a 2-step equation (2x + 3 = 11) and rejects non-divisible division early', () => {
+    const st = createEquationState({
+      left: [
+        { kind: 'x', coeff: 2 },
+        { kind: 'const', value: 3 },
+      ],
+      right: [{ kind: 'const', value: 11 }],
+      targetX: 4,
+    });
+
+    // Reject dividing by 2 while +3 and 11 are still there!
+    expect(applyOperationToBothSides(st, 'div', 2, false).ok).toBe(false);
+
+    // Reject combining unlike terms (2x and +3)
+    expect(combineTwoTiles(st, 'left', st.left[0].id, st.left[1].id).ok).toBe(false);
+
+    // Step 1: subtract 3 from both sides
+    expect(applyOperationToBothSides(st, 'sub', 3, false).ok).toBe(true);
+    expect(combineTwoTiles(st, 'left', st.left[1].id, st.left[2].id).outcome).toBe('cancelled');
+    expect(combineTwoTiles(st, 'right', st.right[0].id, st.right[1].id).outcome).toBe('combined');
+
+    // Step 2: divide both sides by 2, then click division tiles to simplify!
+    expect(applyOperationToBothSides(st, 'div', 2, false).ok).toBe(true);
+    expect(st.left[0].kind).toBe('div');
+    expect(st.right[0].kind).toBe('div');
+    expect(clickSingleTile(st, 'left', st.left[0].id).outcome).toBe('simplified');
+    expect(clickSingleTile(st, 'right', st.right[0].id).outcome).toBe('simplified');
+    expect(isEquationSolved(st)).toBe(true);
+  });
+
+  it('solves a bracket + x-on-both-sides equation: 3(x + 2) = x + 14 (x = 4) and supports Undo', () => {
+    const st = createEquationState({
+      left: [{ kind: 'bracket', mult: 3, xCoeff: 1, constVal: 2 }],
+      right: [
+        { kind: 'x', coeff: 1 },
+        { kind: 'const', value: 14 },
+      ],
+      targetX: 4,
+    });
+
+    // Hint should tell student to click the bracket first
+    expect(getEquationStepHint(st).en.toLowerCase()).toContain('bracket');
+
+    // Expand 3(x + 2) -> 3x, +6
+    const expRes = clickSingleTile(st, 'left', st.left[0].id);
+    expect(expRes.ok).toBe(true);
+    expect(st.left.length).toBe(2);
+
+    // Undo restores bracket!
+    expect(undoEquationStep(st)).toBe(true);
+    expect(st.left.length).toBe(1);
+    expect(st.left[0].kind).toBe('bracket');
+
+    // Re-expand and finish solving
+    clickSingleTile(st, 'left', st.left[0].id);
+    // Subtract x from both sides
+    expect(applyOperationToBothSides(st, 'sub', 1, true).ok).toBe(true);
+    // Combine 3x and -x on left
+    expect(combineTwoTiles(st, 'left', st.left[0].id, st.left[2].id).outcome).toBe('combined');
+    // Cancel x and -x on right
+    expect(combineTwoTiles(st, 'right', st.right[0].id, st.right[2].id).outcome).toBe('cancelled');
+    // Subtract 6 from both sides
+    expect(applyOperationToBothSides(st, 'sub', 6, false).ok).toBe(true);
+    expect(combineTwoTiles(st, 'left', st.left[1].id, st.left[2].id).outcome).toBe('cancelled');
+    expect(combineTwoTiles(st, 'right', st.right[0].id, st.right[1].id).outcome).toBe('combined');
+    // Divide by 2
+    expect(applyOperationToBothSides(st, 'div', 2, false).ok).toBe(true);
+    clickSingleTile(st, 'left', st.left[0].id);
+    clickSingleTile(st, 'right', st.right[0].id);
+    expect(isEquationSolved(st)).toBe(true);
+  });
+
+  it('validates student-written equations (Phase 1) and turns THEIR equation into solvable balance tiles (Phase 2)', () => {
+    // Classic rectangle perimeter: 2(x + 2x) = 36 -> x = 6
+    const form1 = parseAndValidateUserEquation('2(x + 2x) = 36', 6);
+    expect(form1.valid).toBe(true);
+    expect(form1.state).toBeDefined();
+    expect(form1.state!.left[0].kind).toBe('bracket');
+
+    // Student writes unsimplified sum form: x + 2x + x + 2x = 36
+    const form2 = parseAndValidateUserEquation('x + 2x + x + 2x = 36', 6);
+    expect(form2.valid).toBe(true);
+    expect(form2.state!.left.length).toBe(4); // 4 clickable x tiles!
+
+    // Swapped sides work too: 36 = 6x
+    const form3 = parseAndValidateUserEquation('36 = 6x', 6);
+    expect(form3.valid).toBe(true);
+
+    // Wrong equation rejected
+    expect(parseAndValidateUserEquation('2x + 2x = 36', 6).valid).toBe(false);
+    // Missing x rejected
+    expect(parseAndValidateUserEquation('36 = 36', 6).valid).toBe(false);
+    // Missing equals rejected
+    expect(parseAndValidateUserEquation('6x', 6).valid).toBe(false);
+
+    // Phase 2 solve of student's own written equation `2(x + 2x) = 36`!
+    const s = form1.state!;
+    expect(clickSingleTile(s, 'left', s.left[0].id).outcome).toBe('expanded');
+    expect(applyOperationToBothSides(s, 'div', 6, false).ok).toBe(true);
+    clickSingleTile(s, 'left', s.left[0].id);
+    clickSingleTile(s, 'right', s.right[0].id);
+    expect(isEquationSolved(s)).toBe(true);
+  });
+
+  it('guarantees strict monotonic difficulty scaling on g7-equations & 2-phase modeling on g7-word-equations', () => {
+    const eqSpell = CURRICULUM_SPELLS.find((s) => s.id === 'g7-equations')!;
+    const wordEqSpell = CURRICULUM_SPELLS.find((s) => s.id === 'g7-word-equations')!;
+    expect(eqSpell).toBeDefined();
+    expect(wordEqSpell).toBeDefined();
+
+    for (let i = 0; i < 15; i++) {
+      // -1: 1-step (coeff 1, no brackets, no x on right, never hijacked by word problem)
+      const rMinus1 = eqSpell.generate(-1);
+      expect(rMinus1.riddleStyle).not.toBe('word-problem');
+      expect(rMinus1.expected.kind).toBe('equation');
+      expect(rMinus1.expected.equationSpec!.left.some((t) => t.kind === 'x' && t.coeff === 1)).toBe(true);
+      expect(rMinus1.expected.equationSpec!.right.some((t) => t.kind === 'x')).toBe(false);
+
+      // 0: 2-step (coeff >= 2, no brackets, no x on right, never hijacked by word problem)
+      const rZero = eqSpell.generate(0);
+      expect(rZero.riddleStyle).not.toBe('word-problem');
+      expect(rZero.expected.kind).toBe('equation');
+      expect(rZero.expected.equationSpec!.left.some((t) => t.kind === 'x' && t.coeff >= 2)).toBe(true);
+      expect(rZero.expected.equationSpec!.right.some((t) => t.kind === 'x')).toBe(false);
+
+      // +1: x on BOTH sides, no brackets
+      const rPlus1 = eqSpell.generate(1);
+      expect(rPlus1.expected.kind).toBe('equation');
+      expect(rPlus1.expected.equationSpec!.left.some((t) => t.kind === 'x')).toBe(true);
+      expect(rPlus1.expected.equationSpec!.right.some((t) => t.kind === 'x')).toBe(true);
+
+      // +2: brackets + x on both sides!
+      const rPlus2 = eqSpell.generate(2);
+      expect(rPlus2.expected.kind).toBe('equation');
+      expect(rPlus2.expected.equationSpec!.left.some((t) => t.kind === 'bracket')).toBe(true);
+      expect(rPlus2.expected.equationSpec!.right.some((t) => t.kind === 'x')).toBe(true);
+
+      // g7-word-equations: ALWAYS requires writing equation first & sampleEquation validates!
+      for (const lvl of [-1, 0, 1, 2] as const) {
+        const wr = wordEqSpell.generate(lvl);
+        expect(wr.riddleStyle).toBe('word-problem');
+        expect(wr.expected.kind).toBe('equation');
+        const spec = wr.expected.equationSpec!;
+        expect(spec.requireWriteFirst).toBe(true);
+        expect(spec.sampleEquation).toBeTruthy();
+        const check = parseAndValidateUserEquation(spec.sampleEquation!, spec.targetX);
+        expect(check.valid, `sampleEquation "${spec.sampleEquation}" failed for targetX=${spec.targetX}`).toBe(true);
+      }
+    }
+  });
+});

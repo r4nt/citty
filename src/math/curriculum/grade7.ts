@@ -396,7 +396,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     requires: ['g7-terms', 'g5-integers'],
     trains: ['g5-integers', 'g2-add-100', 'g2-mult'],
     name: { de: 'Gleichgewichts-Waage', en: 'Balance of X' },
-    topic: { de: 'Kl. 7 · Lineare Gleichungen & Zahlenrätsel', en: 'Gr. 7 · Solving Linear Equations & Riddles' },
+    topic: { de: 'Kl. 7 · Lineare Gleichungen (Schritt-für-Schritt-Waage)', en: 'Gr. 7 · Linear Equations (Interactive Balance Scale)' },
     teacherName: TEACHERS.mortimer.name,
     teacherShop: TEACHERS.mortimer.shop,
     basePower: 74,
@@ -404,32 +404,32 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Eine Gleichung ist eine exakt ausgeglichene Waage! Was du links tust, musst du auch rechts tun, damit sie im Gleichgewicht bleibt!',
-          en: 'An equation is a perfectly balanced scale! Whatever you do to the left side, do the EXACT same to the right side!',
+          de: 'Eine Gleichung ist eine exakt ausgeglichene Waage! Wähle eine Umformung (+, −, ·, :) für BEIDE Seiten und klicke dann passende Kacheln an, um Gegenzahlen wegzukürzen (+3 & −3 → weg!) oder zusammenzufassen!',
+          en: 'An equation is a balanced scale! Pick an operation (+, −, ·, :) for BOTH sides, then click matching tiles to cancel opposites (+3 & −3 → poof!) or combine like terms!',
         },
         diagram: {
           kind: 'balance-scale',
           leftLabel: '2x + 3',
           rightLabel: '11',
-          stepNote: { de: 'Schritt 1: Beide Seiten − 3', en: 'Step 1: Subtract 3 from both sides' },
+          stepNote: { de: 'Schritt 1: Beide Seiten − 3 → +3 & −3 kürzen sich weg!', en: 'Step 1: Both sides − 3 → +3 & −3 cancel out!' },
         },
       },
       {
         text: {
-          de: 'Bei 2x + 3 = 11: Erst beide Seiten − 3 → 2x = 8. Dann beide Seiten : 2 → x = 4! Auch Texträtsel übersetzt du einfach in eine x-Gleichung!',
-          en: 'For 2x + 3 = 11: subtract 3 → 2x = 8, then divide by 2 → x = 4! Word riddles translate directly into an x-equation too!',
+          de: 'Bei 2x = 8 teilst du beide Seiten durch 2 (: 2) und klickst auf die Geteilt-Kacheln → x = 4! Steht eine Klammer da (z.B. 3(x + 2)), klicke sie einfach an zum Ausmultiplizieren!',
+          en: 'For 2x = 8, divide both sides by 2 (: 2) and click the division tiles → x = 4! If there’s a bracket tile like 3(x + 2), click it first to expand!',
         },
         diagram: {
           kind: 'balance-scale',
           leftLabel: '2x',
           rightLabel: '8',
-          stepNote: { de: 'Schritt 2: Beide Seiten : 2 → x = 4', en: 'Step 2: Divide both sides by 2 → x = 4' },
+          stepNote: { de: 'Schritt 2: Beide Seiten : 2 → x = 4', en: 'Step 2: Both sides : 2 → x = 4' },
         },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia jubelt: „Immer auf beiden Seiten der Waage dasselbe tun — und am Ende die Probe machen!“',
-      en: 'Lumia cheers: “Always do the exact same to both sides of the scale — then plug x back in to check!”',
+      de: 'Lumia jubelt: „Immer auf beiden Seiten der Waage dasselbe tun, dann Kacheln wegkürzen und zusammenfassen!“',
+      en: 'Lumia cheers: “Always apply the same step to both sides of the scale, then click tiles to cancel and combine!”',
     },
     lumiaMistake: {
       wrongAttempt: {
@@ -444,75 +444,293 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
       },
     },
     generate(intensity: IntensityLevel) {
+      // Strictly monotonic 4-tier algebra ladder:
+      // -1: 1-step (x ± b = c)
+      //  0: 2-step (ax ± b = c)
+      // +1: x on both sides (ax + b = cx + d)
+      // +2: brackets + x on both sides (k(x + a) = bx + c)
       if (intensity === -1) {
         const x = randInt(4, 18);
         const b = randInt(3, 12);
         const isMinus = Math.random() < 0.5;
+        const rhs = isMinus ? x - b : x + b;
         return {
-          prompt: { de: 'Löse nach x auf!', en: 'Solve for x!' },
-          expression: isMinus ? `x − ${b} = ${x - b}` : `x + ${b} = ${x + b}`,
-          expected: { kind: 'integer', numberValue: x, prefix: 'x =' },
-          hint: isMinus
-            ? { de: `Beide Seiten + ${b} rechnen!`, en: `Add ${b} to both sides!` }
-            : { de: `Beide Seiten − ${b} rechnen!`, en: `Subtract ${b} from both sides!` },
-          diagram: {
-            kind: 'balance-scale',
-            leftLabel: isMinus ? `x − ${b}` : `x + ${b}`,
-            rightLabel: `${isMinus ? x - b : x + b}`,
+          prompt: { de: 'Löse Schritt für Schritt nach x auf!', en: 'Solve step-by-step for x!' },
+          expression: isMinus ? `x − ${b} = ${rhs}` : `x + ${b} = ${rhs}`,
+          expected: {
+            kind: 'equation',
+            equationSpec: {
+              left: [
+                { kind: 'x', coeff: 1 },
+                { kind: 'const', value: isMinus ? -b : b },
+              ],
+              right: [{ kind: 'const', value: rhs }],
+              targetX: x,
+            },
           },
-          expectedSeconds: 12,
+          hint: isMinus
+            ? { de: `Rechne auf beiden Seiten + ${b} und kürze −${b} mit +${b} weg!`, en: `Apply + ${b} to both sides and click −${b} & +${b} to cancel!` }
+            : { de: `Rechne auf beiden Seiten − ${b} und kürze +${b} mit −${b} weg!`, en: `Apply − ${b} to both sides and click +${b} & −${b} to cancel!` },
+          expectedSeconds: 18,
         };
       }
       if (intensity === 0) {
         const a = randInt(2, 5);
         const x = randInt(2, 9);
-        const b = randInt(2, 11);
-        const rhs = a * x + b;
+        const isMinus = Math.random() < 0.45;
+        const b = isMinus ? randInt(2, Math.min(11, a * x - 1)) : randInt(2, 11);
+        const rhs = isMinus ? a * x - b : a * x + b;
         return {
-          prompt: { de: 'Halte die Waage im Gleichgewicht und finde x!', en: 'Balance the scale to find x!' },
-          expression: `${a}x + ${b} = ${rhs}`,
-          expected: { kind: 'integer', numberValue: x, prefix: 'x =' },
-          hint: {
-            de: `Erst − ${b} auf beiden Seiten (${a}x = ${rhs - b}), dann : ${a}!`,
-            en: `First subtract ${b} from both sides (${a}x = ${rhs - b}), then ÷ ${a}!`,
+          prompt: { de: 'Halte die Waage im Gleichgewicht und isoliere x!', en: 'Balance the scale step by step to isolate x!' },
+          expression: isMinus ? `${a}x − ${b} = ${rhs}` : `${a}x + ${b} = ${rhs}`,
+          expected: {
+            kind: 'equation',
+            equationSpec: {
+              left: [
+                { kind: 'x', coeff: a },
+                { kind: 'const', value: isMinus ? -b : b },
+              ],
+              right: [{ kind: 'const', value: rhs }],
+              targetX: x,
+            },
           },
-          diagram: { kind: 'balance-scale', leftLabel: `${a}x + ${b}`, rightLabel: `${rhs}` },
-          expectedSeconds: 18,
+          hint: isMinus
+            ? {
+                de: `Erst auf beiden Seiten + ${b} (und zusammenfassen → ${a}x = ${rhs + b}), dann : ${a}!`,
+                en: `First apply + ${b} to both sides (and combine → ${a}x = ${rhs + b}), then : ${a}!`,
+              }
+            : {
+                de: `Erst auf beiden Seiten − ${b} (und zusammenfassen → ${a}x = ${rhs - b}), dann : ${a}!`,
+                en: `First apply − ${b} to both sides (and combine → ${a}x = ${rhs - b}), then : ${a}!`,
+              },
+          expectedSeconds: 26,
         };
       }
       if (intensity === 1) {
-        const a = randInt(3, 7);
-        const x = randInt(2, 9);
-        const b = randInt(3, 14);
-        const rhs = a * x - b;
+        const c = randInt(2, 4);
+        const diff = randInt(2, 4);
+        const a = c + diff;
+        const x = randInt(2, 8);
+        const b = randInt(2, 9);
+        const d = diff * x + b;
         return {
-          prompt: { de: 'Löse die lineare Gleichung!', en: 'Solve the linear equation!' },
-          expression: `${a}x − ${b} = ${rhs}`,
-          expected: { kind: 'integer', numberValue: x, prefix: 'x =' },
-          hint: {
-            de: `Erst + ${b} auf beiden Seiten (${a}x = ${rhs + b}), dann : ${a}!`,
-            en: `First add ${b} to both sides (${a}x = ${rhs + b}), then ÷ ${a}!`,
+          prompt: { de: 'x steht auf beiden Seiten — sammle alle x auf einer Seite!', en: 'x is on both sides — gather all x-terms onto one side!' },
+          expression: `${a}x + ${b} = ${c}x + ${d}`,
+          expected: {
+            kind: 'equation',
+            equationSpec: {
+              left: [
+                { kind: 'x', coeff: a },
+                { kind: 'const', value: b },
+              ],
+              right: [
+                { kind: 'x', coeff: c },
+                { kind: 'const', value: d },
+              ],
+              targetX: x,
+            },
           },
-          diagram: { kind: 'balance-scale', leftLabel: `${a}x − ${b}`, rightLabel: `${rhs}` },
-          expectedSeconds: 20,
+          hint: {
+            de: `Erst − ${c}x auf beiden Seiten → ${diff}x + ${b} = ${d}, dann − ${b} und : ${diff}!`,
+            en: `First apply − ${c}x to both sides → ${diff}x + ${b} = ${d}, then − ${b} and : ${diff}!`,
+          },
+          expectedSeconds: 34,
         };
       }
-      const c = randInt(2, 4);
-      const diff = randInt(2, 4);
+      // +2 Overcharged: Bracket expansion + x on both sides!
+      const k = randInt(3, 5);
+      const diff = randInt(2, k - 1);
+      const b = k - diff;
+      const a = randInt(2, 6);
+      const x = randInt(2, 7);
+      const c = diff * x + k * a;
+      return {
+        prompt: { de: 'Meister-Gleichung: Erst Klammer auflösen, dann x auf beiden Seiten bändigen!', en: 'Master Equation: Expand the bracket first, then isolate x!' },
+        expression: `${k}(x + ${a}) = ${b === 1 ? '' : b}x + ${c}`,
+        expected: {
+          kind: 'equation',
+          equationSpec: {
+            left: [{ kind: 'bracket', mult: k, xCoeff: 1, constVal: a }],
+            right: [
+              { kind: 'x', coeff: b },
+              { kind: 'const', value: c },
+            ],
+            targetX: x,
+          },
+        },
+        hint: {
+          de: `Klicke erst auf ${k}(x + ${a}) → ${k}x + ${k * a}. Dann − ${b === 1 ? '' : b}x, − ${k * a} und : ${diff}!`,
+          en: `Click ${k}(x + ${a}) first → ${k}x + ${k * a}. Then − ${b === 1 ? '' : b}x, − ${k * a}, and : ${diff}!`,
+        },
+        expectedSeconds: 40,
+      };
+    },
+  },
+  {
+    id: 'g7-word-equations',
+    grade: 7,
+    branch: 'logic',
+    lehrplanRef: 'M7 LB 3',
+    requires: ['g7-equations'],
+    trains: ['g7-equations', 'g5-integers', 'g2-mult'],
+    name: { de: 'Text-Gleichungs-Schmiede', en: 'Word-Equation Forge' },
+    topic: { de: 'Kl. 7 · Textaufgaben → Gleichung aufstellen & lösen', en: 'Gr. 7 · Word Problems → Write & Solve Equations' },
+    teacherName: TEACHERS.mortimer.name,
+    teacherShop: TEACHERS.mortimer.shop,
+    basePower: 78,
+    accentColor: '#f472b6',
+    explanationCards: [
+      {
+        text: {
+          de: 'Bei Textaufgaben ist das Wichtigste der 1. Schritt: Übersetze den Text Satz für Satz in eine echte Gleichung mit x — erst danach löst du sie auf der Waage!',
+          en: 'In algebra word problems, Step 1 is the superpower: translate each sentence into an equation with x — and THEN solve your own equation on the scale!',
+        },
+        diagram: {
+          kind: 'balance-scale',
+          leftLabel: '2(x + 2x)',
+          rightLabel: '36',
+          stepNote: { de: 'Schritt 1: Gleichung schreiben · Schritt 2: Vereinfachen & lösen!', en: 'Step 1: Write the equation · Step 2: Simplify & solve!' },
+        },
+      },
+      {
+        text: {
+          de: 'Viele Schreibweisen sind richtig! Beim Rechteck mit Breite x und Länge 2x kannst du „2(x + 2x) = 36“ ODER „x + 2x + x + 2x = 36“ schreiben — danach klickst du deine eigenen Terme zusammen!',
+          en: 'Multiple valid forms work! For width x and length 2x you can write “2(x + 2x) = 36” OR “x + 2x + x + 2x = 36” — then simplify YOUR OWN tiles step by step!',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia nickt begeistert: „Erst den Text als x-Gleichung aufschreiben, dann Schritt für Schritt vereinfachen!“',
+      en: 'Lumia nods excitedly: “First translate the story into an x-equation, then simplify it step by step!”',
+    },
+    generate(intensity: IntensityLevel) {
+      // Dedicated 2-phase Word-Problem Modeling ladder (Write equation -> Simplify & solve!):
+      if (intensity === -1) {
+        const a = randInt(2, 4);
+        const x = randInt(3, 10);
+        const b = randInt(3, 12);
+        const rhs = a * x + b;
+        return {
+          riddleStyle: 'word-problem',
+          prompt: {
+            de: `Zahlenrätsel: Ich denke mir eine Zahl x. Wenn ich sie mit ${a} multipliziere und ${b} dazuzähle, erhalte ich ${rhs}. Stelle die Gleichung auf und löse sie!`,
+            en: `Number Riddle: I think of a number x. When I multiply it by ${a} and add ${b}, I get ${rhs}. Write the equation and solve it!`,
+          },
+          expression: '✍️  ? = ?   →   ⚖️  x = ?',
+          expected: {
+            kind: 'equation',
+            equationSpec: {
+              left: [
+                { kind: 'x', coeff: a },
+                { kind: 'const', value: b },
+              ],
+              right: [{ kind: 'const', value: rhs }],
+              targetX: x,
+              requireWriteFirst: true,
+              sampleEquation: `${a}x + ${b} = ${rhs}`,
+            },
+          },
+          hint: {
+            de: `„Mit ${a} multiplizieren“ = ${a}x, „${b} dazuzählen“ = + ${b}, „ergibt ${rhs}“ = ${rhs}!`,
+            en: `“Multiply by ${a}” = ${a}x, “add ${b}” = + ${b}, “get ${rhs}” → = ${rhs}!`,
+          },
+          expectedSeconds: 30,
+        };
+      }
+      if (intensity === 0) {
+        const x = randInt(5, 14);
+        const d = randInt(3, 9);
+        const total = 2 * x + d;
+        return {
+          riddleStyle: 'word-problem',
+          prompt: {
+            de: `Altersrätsel: Mia ist ${d} Jahre älter als Ben (Alter = x). Zusammen sind beide genau ${total} Jahre alt. Schreibe die Gleichung auf und löse sie nach x!`,
+            en: `Age Puzzle: Mia is ${d} years older than Ben (age = x). Together they are exactly ${total} years old. Write the equation and solve for x!`,
+          },
+          expression: '✍️  ? = ?   →   ⚖️  x = ?',
+          expected: {
+            kind: 'equation',
+            equationSpec: {
+              left: [
+                { kind: 'x', coeff: 1 },
+                { kind: 'x', coeff: 1 },
+                { kind: 'const', value: d },
+              ],
+              right: [{ kind: 'const', value: total }],
+              targetX: x,
+              requireWriteFirst: true,
+              sampleEquation: `x + x + ${d} = ${total}`,
+            },
+          },
+          hint: {
+            de: `Ben ist x Jahre alt, Mia ist x + ${d} Jahre alt. Zusammen: x + x + ${d} = ${total}!`,
+            en: `Ben is x years old, Mia is x + ${d}. Together: x + x + ${d} = ${total}!`,
+          },
+          expectedSeconds: 36,
+        };
+      }
+      if (intensity === 1) {
+        const width = randInt(4, 11);
+        const perim = 6 * width;
+        return {
+          riddleStyle: 'word-problem',
+          prompt: {
+            de: `Klassische 7.-Klasse-Schulaufgabe: Ein Rechteck ist doppelt so lang wie breit (Breite = x, Länge = 2x). Der Umfang beträgt ${perim} cm. Stelle die Umfangs-Gleichung auf und löse sie!`,
+            en: `Classic Grade 7 Exam: A rectangle is twice as long as it is wide (width = x, length = 2x). Its perimeter is ${perim} cm. Write the perimeter equation and solve it!`,
+          },
+          expression: '✍️  2 · (? + ?) = ?   →   ⚖️  x = ?',
+          expected: {
+            kind: 'equation',
+            equationSpec: {
+              left: [{ kind: 'bracket', mult: 2, xCoeff: 3, constVal: 0 }],
+              right: [{ kind: 'const', value: perim }],
+              targetX: width,
+              requireWriteFirst: true,
+              sampleEquation: `2(x + 2x) = ${perim}`,
+            },
+          },
+          hint: {
+            de: `Umfang = 2 · (Breite + Länge) = 2(x + 2x) = ${perim} (oder x + 2x + x + 2x = ${perim})!`,
+            en: `Perimeter = 2 × (width + length) = 2(x + 2x) = ${perim} (or x + 2x + x + 2x = ${perim})!`,
+          },
+          expectedSeconds: 42,
+        };
+      }
+      // +2 Overcharged: Two-sided comparison word problem!
+      const c = randInt(2, 3);
+      const diff = randInt(2, 3);
       const a = c + diff;
-      const x = randInt(2, 8);
-      const b = randInt(2, 9);
+      const x = randInt(3, 8);
+      const b = randInt(2, 7);
       const d = diff * x + b;
       return {
-        prompt: { de: 'Meister-Gleichung: x auf beiden Seiten!', en: 'Master Equation: x on both sides!' },
-        expression: `${a}x + ${b} = ${c}x + ${d}`,
-        expected: { kind: 'integer', numberValue: x, prefix: 'x =' },
-        hint: {
-          de: `Erst − ${c}x auf beiden Seiten → ${diff}x + ${b} = ${d}, dann − ${b} und : ${diff}!`,
-          en: `First subtract ${c}x from both sides → ${diff}x + ${b} = ${d}, then − ${b} and ÷ ${diff}!`,
+        riddleStyle: 'word-problem',
+        prompt: {
+          de: `Kino-Vergleich: ${a} Kinokarten (je x €) plus ${b} € Popcorn kosten genauso viel wie ${c} Kinokarten plus ${d} € Snacks. Stelle die Gleichung auf und löse sie!`,
+          en: `Cinema Deal: ${a} movie tickets (x € each) plus ${b} € popcorn cost the exact same as ${c} tickets plus ${d} € snacks. Write the equation and solve it!`,
         },
-        diagram: { kind: 'balance-scale', leftLabel: `${a}x + ${b}`, rightLabel: `${c}x + ${d}` },
-        expectedSeconds: 24,
+        expression: '✍️  ?x + ? = ?x + ?   →   ⚖️  x = ?',
+        expected: {
+          kind: 'equation',
+          equationSpec: {
+            left: [
+              { kind: 'x', coeff: a },
+              { kind: 'const', value: b },
+            ],
+            right: [
+              { kind: 'x', coeff: c },
+              { kind: 'const', value: d },
+            ],
+            targetX: x,
+            requireWriteFirst: true,
+            sampleEquation: `${a}x + ${b} = ${c}x + ${d}`,
+          },
+        },
+        hint: {
+          de: `Links: ${a}x + ${b}. Rechts: ${c}x + ${d}. Beide sind gleich teuer: ${a}x + ${b} = ${c}x + ${d}!`,
+          en: `Left side: ${a}x + ${b}. Right side: ${c}x + ${d}. Set them equal: ${a}x + ${b} = ${c}x + ${d}!`,
+        },
+        expectedSeconds: 46,
       };
     },
   },

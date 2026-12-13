@@ -30,6 +30,8 @@ function toCorrectUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
       return { numText: String(expected.num), denText: String(expected.den) };
     case 'term':
       return { text: expected.termExpr };
+    case 'equation':
+      return { solvedEquationX: expected.equationSpec?.targetX };
   }
 }
 
@@ -49,19 +51,21 @@ function toWrongUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
       return { numText: String((expected.num ?? 0) + 1), denText: String(expected.den ?? 2) };
     case 'term':
       return { text: '99x + 99' };
+    case 'equation':
+      return { solvedEquationX: (expected.equationSpec?.targetX ?? 0) + 9 };
   }
 }
 
 describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
-  it('contains 57 unique spells organized cleanly across Grades 1–7 and all 5 branches', () => {
-    expect(CURRICULUM_SPELLS.length).toBe(57);
+  it('contains 58 unique spells organized cleanly across Grades 1–7 and all 5 branches', () => {
+    expect(CURRICULUM_SPELLS.length).toBe(58);
     expect(GRADE1_SPELLS.length).toBe(6);
     expect(GRADE2_SPELLS.length).toBe(7);
     expect(GRADE3_SPELLS.length).toBe(7);
     expect(GRADE4_SPELLS.length).toBe(7);
     expect(GRADE5_SPELLS.length).toBe(9);
     expect(GRADE6_SPELLS.length).toBe(11);
-    expect(GRADE7_SPELLS.length).toBe(10);
+    expect(GRADE7_SPELLS.length).toBe(11);
 
     const ids = new Set(CURRICULUM_SPELLS.map((s) => s.id));
     expect(ids.size).toBe(CURRICULUM_SPELLS.length);

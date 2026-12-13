@@ -322,22 +322,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
   },
 
   // ===== GRADE 7 =====
-  'g7-equations': () => {
-    // Classic Bavarian 7th-grade Schulaufgabe: rectangle perimeter equation!
-    const width = randInt(4, 11);
-    const perim = 6 * width; // length = 2*width -> U = 2*(w + 2w) = 6w
-    return {
-      riddleStyle: 'word-problem',
-      prompt: {
-        de: `Klassische 7.-Klasse-Schulaufgabe: Ein Rechteck ist doppelt so lang wie breit (Länge = 2x, Breite = x). Der Umfang beträgt ${perim} cm. Wie breit ist x?`,
-        en: `Classic Grade 7 Exam: A rectangle is twice as long as it is wide (length = 2x, width = x). Its perimeter is ${perim} cm. Find the width x!`,
-      },
-      expression: `2 · (x + 2x) = ${perim}  →  x = ? cm`,
-      expected: { kind: 'integer', numberValue: width, unit: 'cm', prefix: 'x =' },
-      hint: { de: `x + 2x = 3x, mal 2 ergibt 6x = ${perim}. Teile durch 6!`, en: `x + 2x = 3x, times 2 gives 6x = ${perim}. Divide by 6!` },
-      expectedSeconds: 22,
-    };
-  },
+  // Note: Grade 7 algebra word problems have their own dedicated 2-phase modeling node `g7-word-equations`
+  // so plain `g7-equations` keeps a strictly monotonic difficulty curve!
   'g7-stats-median': () => {
     const mean = randInt(10, 16);
     const scores = [mean - 3, mean - 1, mean + 2];
@@ -378,8 +364,9 @@ export function generateWordProblem(spellId: string, intensity: IntensityLevel):
 }
 
 /**
- * Wraps a spell's `generate` function so that at Standard/Charged/Overcharged intensities
- * it naturally mixes real exam-style text puzzles (~40% chance) alongside quick riddles!
+ * Wraps a spell's `generate` function so that at Charged/Overcharged intensities (+1/+2)
+ * it naturally mixes real exam-style text puzzles (~42% chance) alongside quick riddles,
+ * while keeping Calm (-1) and Standard (0) strictly calibrated to the base difficulty!
  */
 export function withWordProblemMix(spell: SpellDef): SpellDef {
   if (!hasWordProblem(spell.id)) return spell;
@@ -387,7 +374,7 @@ export function withWordProblemMix(spell: SpellDef): SpellDef {
   return {
     ...spell,
     generate(intensity: IntensityLevel): MathRiddle {
-      if (intensity >= 0 && Math.random() < 0.42) {
+      if (intensity >= 1 && Math.random() < 0.42) {
         const wp = generateWordProblem(spell.id, intensity);
         if (wp) return wp;
       }

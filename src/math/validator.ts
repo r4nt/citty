@@ -7,6 +7,7 @@ export interface StructuredUserAnswer {
   quotientText?: string;
   remainderText?: string;
   compareOp?: '<' | '=' | '>';
+  solvedEquationX?: number;
 }
 
 export interface ValidationResult {
@@ -187,6 +188,17 @@ export function validateAnswer(
       }
     }
     return { correct: true };
+  }
+
+  if (expected.kind === 'equation') {
+    const spec = expected.equationSpec;
+    if (!spec) return { correct: false };
+    if (typeof user.solvedEquationX === 'number') {
+      return { correct: Math.abs(user.solvedEquationX - spec.targetX) < 1e-6 };
+    }
+    const val = parseLocaleNumber(user.text);
+    if (val === null) return { correct: false };
+    return { correct: Math.abs(val - spec.targetX) < 1e-6 };
   }
 
   return { correct: false };

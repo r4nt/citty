@@ -10,7 +10,8 @@ export type InputKind =
   | 'remainder'
   | 'compare'
   | 'fraction'
-  | 'term';
+  | 'term'
+  | 'equation';
 
 export type VisualDiagram =
   | { kind: 'ten-frame'; filledA: number; filledB: number; highlightBridge?: boolean }
@@ -28,6 +29,24 @@ export type VisualDiagram =
   | { kind: 'balance-scale'; leftLabel: string; rightLabel: string; stepNote?: BiText }
   | { kind: 'angle-triangle'; a: number; b: number; cLabel: string };
 
+export type EquationTermInit =
+  | { kind: 'x'; coeff: number }
+  | { kind: 'const'; value: number }
+  | { kind: 'bracket'; mult: number; xCoeff: number; constVal: number };
+
+export interface EquationSpec {
+  left: readonly EquationTermInit[];
+  right: readonly EquationTermInit[];
+  targetX: number;
+  /**
+   * When true (Word Problems!), Phase 1 asks the student to WRITE the equation from the text first,
+   * and Phase 2 lets them simplify & solve their equation step-by-step on the balance scale!
+   */
+  requireWriteFirst?: boolean;
+  /** Example equation shown in hint during Phase 1 if the student gets stuck writing it. */
+  sampleEquation?: string;
+}
+
 export interface ExpectedAnswer {
   kind: InputKind;
   /** Used for integer / decimal */
@@ -42,6 +61,8 @@ export interface ExpectedAnswer {
   den?: number;
   /** Used for algebraic term (linear expression in x, a, b) */
   termExpr?: string;
+  /** Used for interactive step-by-step equation solver */
+  equationSpec?: EquationSpec;
   /** Optional unit badge shown beside numeric input */
   unit?: string;
   /** Optional prefix shown before input, e.g. "x =" */

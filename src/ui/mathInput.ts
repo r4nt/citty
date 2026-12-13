@@ -1,6 +1,7 @@
 import { Lang, pick, UI_STRINGS } from '../i18n/strings';
 import type { ExpectedAnswer } from '../math/types';
 import type { StructuredUserAnswer } from '../math/validator';
+import { createEquationSolverWidget } from './equationSolver';
 
 export interface StructuredInputWidget {
   element: HTMLElement;
@@ -19,6 +20,10 @@ export function createStructuredMathInput(
   lang: Lang,
   onSubmit: (answer: StructuredUserAnswer) => void,
 ): StructuredInputWidget {
+  if (expected.kind === 'equation' && expected.equationSpec) {
+    return createEquationSolverWidget(expected.equationSpec, lang, onSubmit);
+  }
+
   const root = document.createElement('div');
   root.className = 'math-input-widget';
 
