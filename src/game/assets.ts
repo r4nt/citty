@@ -125,7 +125,10 @@ const MODEL_PATHS: Record<ModelKey, string> = {
 export class AssetLibrary {
   private readonly templates = new Map<ModelKey, THREE.Group>();
 
-  async loadAll(onProgress?: (loaded: number, total: number) => void): Promise<void> {
+  async loadAll(
+    onProgress?: (loaded: number, total: number) => void,
+    maxAnisotropy = 4,
+  ): Promise<void> {
     const loader = new GLTFLoader();
     const entries = Object.entries(MODEL_PATHS) as [ModelKey, string][];
     const total = entries.length;
@@ -139,27 +142,28 @@ export class AssetLibrary {
         const gltf = await loader.loadAsync(url);
         const isRetro = relativePath.startsWith(RF);
         const isThinWall = key.startsWith('wall-pane') || key === 'wall-flat-gate';
+        const thickenedPosAttrs = new WeakSet<THREE.BufferAttribute | THREE.InterleavedBufferAttribute>();
 
         gltf.scene.traverse((obj) => {
           if (obj instanceof THREE.Mesh) {
             obj.castShadow = true;
             obj.receiveShadow = true;
 
-            // Give zero-thickness two-sided wall panes real thickness so front/back faces never Z-fight
+            // Separate only the back face (nz < -0.5) once per shared buffer so front window frames stay intact
             if (isThinWall && obj.geometry instanceof THREE.BufferGeometry) {
               const posAttr = obj.geometry.getAttribute('position');
               const normAttr = obj.geometry.getAttribute('normal');
-              if (posAttr && normAttr) {
+              if (posAttr && normAttr && !thickenedPosAttrs.has(posAttr)) {
+                thickenedPosAttrs.add(posAttr);
                 for (let i = 0; i < posAttr.count; i++) {
-                  const nz = normAttr.getZ(i);
-                  if (Math.abs(nz) > 0.5) {
-                    posAttr.setZ(i, posAttr.getZ(i) + Math.sign(nz) * 0.028);
+                  if (normAttr.getZ(i) < -0.5) {
+                    posAttr.setZ(i, posAttr.getZ(i) - 0.025);
                   }
                 }
                 posAttr.needsUpdate = true;
-                obj.geometry.computeBoundingBox();
-                obj.geometry.computeBoundingSphere();
               }
+              obj.geometry.computeBoundingBox();
+              obj.geometry.computeBoundingSphere();
             }
 
             const materials = Array.isArray(obj.material)
@@ -179,9 +183,10 @@ export class AssetLibrary {
                 }
                 if (mat.map) {
                   mat.map.colorSpace = THREE.SRGBColorSpace;
+                  mat.map.anisotropy = Math.min(8, maxAnisotropy);
                   if (isRetro) {
                     mat.map.magFilter = THREE.NearestFilter;
-                    mat.map.minFilter = THREE.NearestMipmapLinearFilter;
+                    mat.map.minFilter = THREE.LinearMipmapLinearFilter;
                     mat.map.needsUpdate = true;
                   }
                 }

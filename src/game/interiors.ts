@@ -27,6 +27,7 @@ export interface CutawayWall {
   group: THREE.Group;
   /** Outward-facing normal in world space (unit XZ vector). */
   outwardNormal: THREE.Vector3;
+  hidden: boolean;
 }
 
 export interface EnterableBuilding {
@@ -336,7 +337,6 @@ export function buildEnterableBuilding(
   const wX = halfW - inset; // 5.84
   const wZ = halfD - inset; // 3.84
   const xSpanScale = (wX * 2) / 3;
-  const zSpanScale = (wZ * 2) / 2;
 
   const backWallGroup = new THREE.Group();
   const leftWallGroup = new THREE.Group();
@@ -348,10 +348,10 @@ export function buildEnterableBuilding(
     new THREE.Vector3(lx * cos + lz * sin, 0, -lx * sin + lz * cos).normalize();
 
   const walls: CutawayWall[] = [
-    { group: backWallGroup, outwardNormal: toWorldNormal(0, -1) },
-    { group: leftWallGroup, outwardNormal: toWorldNormal(-1, 0) },
-    { group: rightWallGroup, outwardNormal: toWorldNormal(1, 0) },
-    { group: frontWallGroup, outwardNormal: toWorldNormal(0, 1) },
+    { group: backWallGroup, outwardNormal: toWorldNormal(0, -1), hidden: false },
+    { group: leftWallGroup, outwardNormal: toWorldNormal(-1, 0), hidden: false },
+    { group: rightWallGroup, outwardNormal: toWorldNormal(1, 0), hidden: false },
+    { group: frontWallGroup, outwardNormal: toWorldNormal(0, 1), hidden: false },
   ];
 
   // Back wall (z = -wZ): 3 panels
@@ -360,14 +360,14 @@ export function buildEnterableBuilding(
   placeLocal(backWallGroup, palette.wallWindow, xSpanScale, 0, -wZ, Math.PI, xSpanScale, wallHeight, tileSize);
   addLocalBox(0, -wZ, wX, 0.24);
 
-  // Left wall (x = -wX): 2 panels
-  placeLocal(leftWallGroup, palette.wallPlain, -wX, 0, -zSpanScale * 0.5, -Math.PI / 2, zSpanScale, wallHeight, tileSize);
-  placeLocal(leftWallGroup, palette.wallWindow, -wX, 0, zSpanScale * 0.5, -Math.PI / 2, zSpanScale, wallHeight, tileSize);
+  // Left & right side walls slightly inset along Z so corners never Z-fight front/back walls
+  const sideSpanScale = (wZ - 0.04);
+  placeLocal(leftWallGroup, palette.wallPlain, -wX, 0, -sideSpanScale * 0.5, -Math.PI / 2, sideSpanScale, wallHeight, tileSize);
+  placeLocal(leftWallGroup, palette.wallWindow, -wX, 0, sideSpanScale * 0.5, -Math.PI / 2, sideSpanScale, wallHeight, tileSize);
   addLocalBox(-wX, 0, 0.24, wZ);
 
-  // Right wall (x = +wX): 2 panels
-  placeLocal(rightWallGroup, palette.wallWindow, wX, 0, -zSpanScale * 0.5, Math.PI / 2, zSpanScale, wallHeight, tileSize);
-  placeLocal(rightWallGroup, palette.wallPlain, wX, 0, zSpanScale * 0.5, Math.PI / 2, zSpanScale, wallHeight, tileSize);
+  placeLocal(rightWallGroup, palette.wallWindow, wX, 0, -sideSpanScale * 0.5, Math.PI / 2, sideSpanScale, wallHeight, tileSize);
+  placeLocal(rightWallGroup, palette.wallPlain, wX, 0, sideSpanScale * 0.5, Math.PI / 2, sideSpanScale, wallHeight, tileSize);
   addLocalBox(wX, 0, 0.24, wZ);
 
   // Front wall (z = +wZ): windowed wings + centered OPEN ARCHED DOORWAY (x = 0)

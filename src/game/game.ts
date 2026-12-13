@@ -72,7 +72,7 @@ export class CittyGame {
     this.camera = new THREE.PerspectiveCamera(
       52,
       window.innerWidth / window.innerHeight,
-      0.1,
+      0.6,
       220,
     );
 
@@ -223,7 +223,7 @@ export class CittyGame {
 
   async init(onProgress?: (loaded: number, total: number) => void): Promise<void> {
     const assets = new AssetLibrary();
-    await assets.loadAll(onProgress);
+    await assets.loadAll(onProgress, this.renderer.capabilities.getMaxAnisotropy());
 
     this.city = buildCity(assets);
     this.scene.add(this.city.group);
@@ -449,13 +449,20 @@ export class CittyGame {
     const t = this.elapsedTime;
     let insideIndex = -1;
 
+    // Camera horizontal heading direction (from target toward camera) — independent of kitty position!
+    const camDirX = Math.sin(this.camYaw);
+    const camDirZ = Math.cos(this.camYaw);
+
     for (let i = 0; i < this.city.buildings.length; i++) {
       const b = this.city.buildings[i];
+      // Slight hysteresis on building bounds so doorway edge never flickers
+      const wasInside = i === this.activeBuildingIndex;
+      const pad = wasInside ? 0.35 : -0.05;
       const inside =
-        pos.x >= b.bounds.minX &&
-        pos.x <= b.bounds.maxX &&
-        pos.z >= b.bounds.minZ &&
-        pos.z <= b.bounds.maxZ;
+        pos.x >= b.bounds.minX - pad &&
+        pos.x <= b.bounds.maxX + pad &&
+        pos.z >= b.bounds.minZ - pad &&
+        pos.z <= b.bounds.maxZ + pad;
       if (inside) {
         insideIndex = i;
       } else {
@@ -468,19 +475,20 @@ export class CittyGame {
       b.roofGroup.position.y = b.roofBaseY + b.roofLift * 2.6;
       b.roofGroup.visible = b.roofLift < 0.72;
 
-      // Smart camera-side wall cutaway when inside so near walls never clip or block the view
+      // Stable camera-heading wall cutaway with hysteresis (depends ONLY on camYaw, never on kitty position!)
       if (inside) {
-        const toCamX = this.camera.position.x - b.center.x;
-        const toCamZ = this.camera.position.z - b.center.z;
-        const toCamLen = Math.hypot(toCamX, toCamZ) || 1;
-        const nCamX = toCamX / toCamLen;
-        const nCamZ = toCamZ / toCamLen;
         for (const w of b.walls) {
-          const dot = w.outwardNormal.x * nCamX + w.outwardNormal.z * nCamZ;
-          w.group.visible = dot < 0.35;
+          const dot = w.outwardNormal.x * camDirX + w.outwardNormal.z * camDirZ;
+          if (!w.hidden && dot > 0.6) {
+            w.hidden = true;
+          } else if (w.hidden && dot < 0.45) {
+            w.hidden = false;
+          }
+          w.group.visible = !w.hidden;
         }
       } else {
         for (const w of b.walls) {
+          w.hidden = false;
           w.group.visible = true;
         }
       }
@@ -489,13 +497,12 @@ export class CittyGame {
       const dz = pos.z - b.center.z;
       const distSq = dx * dx + dz * dz;
 
-      // Keep only nearby interior point lights active with a calm, steady candle glow
+      // Keep only nearby interior point lights active with completely steady cozy warmth
       const lightNearby = distSq < 28 * 28;
       b.interiorLight.visible = lightNearby;
       if (lightNearby) {
-        const gentleGlow = Math.sin(t * 2.1 + b.center.x) * 0.025;
         const boost = inside ? 1.25 : 0.85;
-        b.interiorLight.intensity = b.baseLightIntensity * boost * (1 + gentleGlow);
+        b.interiorLight.intensity = b.baseLightIntensity * boost;
       }
 
       if (distSq < 30 * 30) {
