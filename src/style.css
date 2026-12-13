@@ -197,6 +197,762 @@ body,
   transform: translateY(1px);
 }
 
+.icon-btn-accent {
+  background: linear-gradient(135deg, rgba(197, 120, 255, 0.32), rgba(255, 159, 67, 0.34));
+  border-color: rgba(255, 196, 112, 0.52);
+  color: #fff5e6;
+}
+
+/* ====== Grimoire & Curriculum Preview Overlay ====== */
+.grimoire-overlay {
+  z-index: 30;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  touch-action: auto;
+}
+
+.grimoire-panel {
+  width: min(96vw, 760px);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  background: rgba(11, 16, 32, 0.95);
+  border: 1px solid rgba(164, 194, 255, 0.28);
+  border-radius: 22px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+  user-select: text;
+}
+
+.grimoire-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.grimoire-title {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--accent);
+  letter-spacing: 0.03em;
+}
+
+.grimoire-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.grimoire-badge {
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(98, 255, 208, 0.14);
+  border: 1px solid rgba(98, 255, 208, 0.35);
+  color: #8fffdc;
+}
+
+.grimoire-badge-gold {
+  background: rgba(255, 211, 42, 0.15);
+  border-color: rgba(255, 211, 42, 0.42);
+  color: #ffe27a;
+}
+
+.grimoire-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.grimoire-tabs {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  padding: 8px 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  overflow-x: auto;
+}
+
+.grimoire-tab {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 800;
+  padding: 7px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.grimoire-tab.active {
+  background: linear-gradient(135deg, rgba(255, 159, 67, 0.28), rgba(197, 120, 255, 0.28));
+  border-color: rgba(255, 179, 71, 0.65);
+  color: #fff;
+}
+
+.grimoire-body {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 16px 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  touch-action: pan-y;
+}
+
+.pace-banner {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(98, 255, 208, 0.08);
+  border: 1px solid rgba(98, 255, 208, 0.26);
+  font-size: 0.84rem;
+}
+
+.pace-banner-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.pace-pill {
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #e2e8f0;
+}
+
+.pace-reason {
+  color: #b7f5e1;
+  font-weight: 600;
+}
+
+.link-btn {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: #93c5fd;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.spell-stage-card {
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(20, 28, 52, 0.72);
+  border: 1px solid color-mix(in srgb, var(--spell-accent, #ffb347) 42%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spell-stage-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.spell-topic {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--spell-accent, #ffb347);
+}
+
+.spell-name {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  color: #fff;
+  letter-spacing: 0.02em;
+}
+
+.spell-teacher {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.spell-power-chip {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 179, 71, 0.2);
+  border: 1px solid rgba(255, 179, 71, 0.55);
+  color: #ffe27a;
+  white-space: nowrap;
+}
+
+.lesson-step-badge {
+  align-self: flex-start;
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+.diagram-box {
+  display: flex;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(8, 12, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.math-diagram-svg {
+  max-width: 100%;
+  max-height: 124px;
+  height: auto;
+}
+
+.lesson-text {
+  font-size: 1.02rem;
+  line-height: 1.48;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.decline-btn {
+  margin-right: auto;
+  border-color: rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+}
+
+.dummy-banner {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: #ffe27a;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(255, 179, 71, 0.12);
+}
+
+.intensity-dial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.intensity-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+
+.dial-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.dial-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.intensity-pill {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(197, 120, 255, 0.18);
+  border: 1px solid rgba(197, 120, 255, 0.48);
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #f3e8ff;
+}
+
+.riddle-prompt {
+  text-align: center;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.riddle-expression {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 4.5vw, 2.2rem);
+  letter-spacing: 0.04em;
+  color: #fff;
+  padding: 4px 0;
+}
+
+.math-feedback {
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.math-feedback.error {
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+.math-feedback.info {
+  background: rgba(56, 189, 248, 0.15);
+  border: 1px solid rgba(125, 211, 252, 0.4);
+  color: #bae6fd;
+}
+
+.math-feedback.success {
+  background: rgba(52, 211, 153, 0.18);
+  border: 1px solid rgba(110, 231, 183, 0.45);
+  color: #a7f3d0;
+}
+
+/* Structured Math Input */
+.math-input-widget {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.math-display-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.math-prefix,
+.math-unit {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  color: #cbd5e1;
+}
+
+.math-slot {
+  min-width: 96px;
+  min-height: 46px;
+  padding: 6px 16px;
+  border-radius: 12px;
+  background: rgba(7, 11, 24, 0.86);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.math-slot-main {
+  min-width: 148px;
+}
+
+.math-slot.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 14px rgba(255, 159, 67, 0.35);
+}
+
+.math-slot.placeholder {
+  color: rgba(203, 213, 225, 0.45);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.math-fraction-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.math-fraction-bar {
+  width: 112px;
+  height: 3px;
+  border-radius: 2px;
+  background: #f8fafc;
+}
+
+.math-compare-row {
+  display: flex;
+  gap: 14px;
+}
+
+.math-compare-btn {
+  width: 72px;
+  height: 60px;
+  border-radius: 16px;
+  border: 2px solid rgba(255, 179, 71, 0.55);
+  background: rgba(255, 179, 71, 0.16);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  cursor: pointer;
+}
+
+.math-compare-btn:hover {
+  background: rgba(255, 179, 71, 0.32);
+}
+
+.math-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 64px);
+  gap: 8px;
+}
+
+.math-keypad-term {
+  grid-template-columns: repeat(4, 58px);
+}
+
+.math-key {
+  height: 40px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 1.12rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+
+.math-key:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.math-key:active {
+  transform: scale(0.94);
+}
+
+.math-key-op {
+  background: rgba(197, 120, 255, 0.22);
+  border-color: rgba(197, 120, 255, 0.45);
+}
+
+.math-key-action {
+  background: rgba(248, 113, 113, 0.2);
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+.math-submit-btn {
+  min-width: 196px;
+  padding: 10px 24px;
+  font-size: 1.15rem;
+}
+
+/* Dummy Hit, Fairy Note & Skull Rating */
+.dummy-hit-box {
+  text-align: center;
+  padding: 14px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(86, 245, 168, 0.16), rgba(255, 179, 71, 0.16));
+  border: 1px solid rgba(98, 255, 208, 0.45);
+}
+
+.dummy-hit-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  color: #8fffdc;
+}
+
+.dummy-hit-power {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  color: #ffe27a;
+  margin-top: 2px;
+}
+
+.fairy-note-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(197, 120, 255, 0.14);
+  border: 1px solid rgba(197, 120, 255, 0.4);
+}
+
+.fairy-note-head {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #e9d5ff;
+  margin-bottom: 4px;
+}
+
+.fairy-note-text {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1.4;
+}
+
+.rate-prompt {
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #e2e8f0;
+}
+
+.skull-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.skull-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.14s ease;
+}
+
+.skull-btn:hover {
+  transform: translateY(-2px);
+}
+
+.skull-icons {
+  font-size: 1.25rem;
+}
+
+.skull-easy {
+  border-color: rgba(98, 255, 208, 0.45);
+  background: rgba(98, 255, 208, 0.12);
+}
+
+.skull-med {
+  border-color: rgba(255, 210, 90, 0.45);
+  background: rgba(255, 210, 90, 0.12);
+}
+
+.skull-hard {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.14);
+}
+
+/* Browser Grid */
+.curriculum-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 10px;
+}
+
+.curriculum-card {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(20, 28, 52, 0.72);
+  border: 1px solid color-mix(in srgb, var(--spell-accent, #ffb347) 35%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.curriculum-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.grade-chip {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--spell-accent, #ffb347);
+}
+
+.power-mini {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #ffe27a;
+}
+
+.curriculum-card-name {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  color: #fff;
+}
+
+.curriculum-card-topic {
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.curriculum-card-teacher {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.curriculum-card-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.mini-btn {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mini-btn-primary {
+  background: linear-gradient(135deg, rgba(255, 159, 67, 0.35), rgba(255, 107, 107, 0.35));
+  border-color: rgba(255, 179, 71, 0.55);
+  color: #fff;
+}
+
+/* Battle Sandbox */
+.battle-mode-row,
+.battle-picker-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.battle-enemy-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(30, 18, 46, 0.78);
+  border: 1px solid rgba(197, 120, 255, 0.35);
+}
+
+.enemy-icon {
+  font-size: 2.2rem;
+}
+
+.enemy-name {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  color: #fff;
+}
+
+.enemy-stats {
+  font-size: 0.84rem;
+  color: #cbd5e1;
+  margin-top: 3px;
+}
+
+.boss-hp-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin: 6px 0 4px;
+}
+
+.boss-hp-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #ff6b6b, #c578ff);
+  transition: width 0.25s ease;
+}
+
+.battle-spell-select {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.battle-outcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 16px;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  text-align: center;
+}
+
+.battle-outcome.won {
+  background: rgba(86, 245, 168, 0.14);
+  border: 1px solid rgba(98, 255, 208, 0.45);
+  color: #8fffdc;
+}
+
+.battle-outcome.lost {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+
+.overkill-text {
+  font-size: 1.1rem;
+  color: #ffe27a;
+}
+
+@media (max-width: 600px) {
+  .skull-row {
+    grid-template-columns: 1fr;
+  }
+
+  .grimoire-title {
+    font-size: 1.1rem;
+  }
+}
+
 .controls-bar {
   position: fixed;
   bottom: 16px;

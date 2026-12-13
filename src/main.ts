@@ -1,6 +1,8 @@
 import './style.css';
 import { CittyGame } from './game/game';
 import { TouchControls } from './game/touch';
+import { getLang, onLangChange, pick, toggleLang, UI_STRINGS } from './i18n/strings';
+import { CurriculumPreviewUI } from './ui/curriculumPreview';
 
 async function bootstrap(): Promise<void> {
   const appRoot = document.getElementById('app')!;
@@ -21,6 +23,8 @@ async function bootstrap(): Promise<void> {
   const keeperToast = document.getElementById('keeper-toast')!;
   const keeperSpeaker = document.getElementById('keeper-speaker')!;
   const keeperText = document.getElementById('keeper-text')!;
+  const btnGrimoire = document.getElementById('btn-grimoire')!;
+  const btnLang = document.getElementById('btn-lang')!;
   const btnMeow = document.getElementById('btn-meow')!;
   const btnMute = document.getElementById('btn-mute')!;
   const btnHome = document.getElementById('btn-home')!;
@@ -60,6 +64,39 @@ async function bootstrap(): Promise<void> {
       onMeow: () => game.meow(),
     },
   );
+
+  const grimoire = new CurriculumPreviewUI(appRoot, {
+    onOpenChanged(isOpen) {
+      if (isOpen) touchControls.reset();
+    },
+    onSoundSuccess() {
+      game.playSpellSuccess();
+    },
+    onSoundClick() {
+      game.playUiTick();
+    },
+  });
+
+  const syncLangButtons = () => {
+    const lang = getLang();
+    btnGrimoire.textContent = `✦ ${pick(UI_STRINGS.grimoireBtn, lang)}`;
+    btnLang.textContent = lang.toUpperCase();
+  };
+  syncLangButtons();
+  onLangChange(syncLangButtons);
+
+  btnGrimoire.addEventListener('click', () => {
+    if (grimoire.isOpened()) grimoire.close();
+    else grimoire.open();
+  });
+  btnLang.addEventListener('click', () => toggleLang());
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyG' && !grimoire.isOpened()) {
+      e.preventDefault();
+      grimoire.open();
+    }
+  });
 
   btnMeow.addEventListener('click', () => game.meow());
   btnMute.addEventListener('click', () => {

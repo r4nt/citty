@@ -278,6 +278,14 @@ export class CittyGame {
     return this.sound.toggleMute();
   }
 
+  playSpellSuccess(): void {
+    this.sound.playKeeperChime();
+  }
+
+  playUiTick(): void {
+    this.sound.playJump();
+  }
+
   resetPosition(): void {
     this.kitty.root.position.copy(this.city.spawnPoint);
     this.velocity.set(0, 0, 0);

@@ -1,0 +1,90 @@
+import type { BiText } from '../i18n/strings';
+
+export type IntensityLevel = -1 | 0 | 1 | 2;
+export type SkullRating = 0 | 1 | 2;
+
+export type InputKind =
+  | 'integer'
+  | 'decimal'
+  | 'remainder'
+  | 'compare'
+  | 'fraction'
+  | 'term';
+
+export type VisualDiagram =
+  | { kind: 'ten-frame'; filledA: number; filledB: number; highlightBridge?: boolean }
+  | { kind: 'array'; rows: number; cols: number; groupSize?: number }
+  | { kind: 'number-line'; min: number; max: number; start: number; jump: number }
+  | {
+      kind: 'fraction-bars';
+      aNum: number;
+      aDen: number;
+      bNum: number;
+      bDen: number;
+      commonDen?: number;
+    }
+  | { kind: 'rectangle-area'; width: number; height: number; unit: string; ask: 'area' | 'perimeter' }
+  | { kind: 'balance-scale'; leftLabel: string; rightLabel: string; stepNote?: BiText }
+  | { kind: 'angle-triangle'; a: number; b: number; cLabel: string };
+
+export interface ExpectedAnswer {
+  kind: InputKind;
+  /** Used for integer / decimal */
+  numberValue?: number;
+  /** Used for remainder */
+  quotient?: number;
+  remainder?: number;
+  /** Used for compare */
+  compareOp?: '<' | '=' | '>';
+  /** Used for fraction */
+  num?: number;
+  den?: number;
+  /** Used for algebraic term (linear expression in x, a, b) */
+  termExpr?: string;
+  /** Optional unit badge shown beside numeric input */
+  unit?: string;
+  /** Optional prefix shown before input, e.g. "x =" */
+  prefix?: string;
+  /** Allow negative sign toggle on integer keypad */
+  allowNegative?: boolean;
+}
+
+export interface MathRiddle {
+  prompt: BiText;
+  expression: string;
+  expected: ExpectedAnswer;
+  hint: BiText;
+  diagram?: VisualDiagram;
+  expectedSeconds: number;
+}
+
+export interface TeachingCard {
+  text: BiText;
+  diagram?: VisualDiagram;
+}
+
+export interface SpellDef {
+  id: string;
+  grade: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  name: BiText;
+  topic: BiText;
+  teacherName: BiText;
+  teacherShop: BiText;
+  basePower: number;
+  accentColor: string;
+  explanationCards: readonly TeachingCard[];
+  /** What Lumia the Fairy asks / notes down for her Fairy Mathmagic Test! */
+  fairyCheckNote: BiText;
+  generate: (intensity: IntensityLevel) => MathRiddle;
+}
+
+export const INTENSITY_MULTIPLIERS: Record<IntensityLevel, number> = {
+  '-1': 0.7,
+  '0': 1.0,
+  '1': 1.45,
+  '2': 2.0,
+};
+
+export function computeSpellPower(basePower: number, intensity: IntensityLevel): number {
+  return Math.max(1, Math.round(basePower * INTENSITY_MULTIPLIERS[intensity]));
+}
