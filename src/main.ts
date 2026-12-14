@@ -1,6 +1,7 @@
 import './style.css';
 import type * as THREE from 'three';
 import { startAutoUpdateChecker } from './game/autoUpdate';
+import { recordPlayEvent } from './game/telemetry';
 import { CittyGame, InteractableTarget } from './game/game';
 import type { CodeLockId, ShardId } from './game/creatures';
 import { TouchControls } from './game/touch';
@@ -63,8 +64,18 @@ async function bootstrap(): Promise<void> {
     updateBanner.onclick = () => applyUpdate();
   };
 
+  const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+  recordPlayEvent({
+    type: 'session_start',
+    lang: getLang(),
+    isTouch: window.matchMedia?.('(pointer: coarse)')?.matches ?? false,
+    viewportW: window.innerWidth,
+    viewportH: window.innerHeight,
+    appVersion,
+  });
+
   startAutoUpdateChecker({
-    currentVersion: typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev',
+    currentVersion: appVersion,
     isBusy: () => Boolean(story?.isOpen() || grimoire?.isOpened()),
     onUpdateReady: (_ver, applyUpdate, autoApplying) => {
       showUpdateBanner(applyUpdate, autoApplying);

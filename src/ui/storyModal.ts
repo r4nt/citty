@@ -1,6 +1,7 @@
 import { BiText, getLang, onLangChange, pick, toggleLang, UI_STRINGS } from '../i18n/strings';
 import type { CodeLockId, ShardId } from '../game/creatures';
 import type { KittyAppearance } from '../game/kitty';
+import { recordPlayEvent } from '../game/telemetry';
 import {
   CURRICULUM_SPELLS,
   findGlobalSpellIndex,
@@ -1737,6 +1738,18 @@ export class StoryModalUI {
 
       this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans: StructuredUserAnswer) => {
         const res = validateAnswer(riddle.expected, ans);
+        const elapsedMs = Math.max(200, Math.round(performance.now() - m.startMs));
+        recordPlayEvent({
+          type: 'riddle_attempt',
+          spellId: spell.id,
+          intensity: m.intensity,
+          storyMode: riddle.riddleStyle === 'word-problem',
+          context: 'dummy',
+          correct: res.correct,
+          attemptNum: m.retries + 1,
+          elapsedMs,
+          note: res.note,
+        });
         if (res.correct) {
           m.lastSolveSec = Math.max(0.5, (performance.now() - m.startMs) / 1000);
           m.lastPower = this.pacing.getRelativeBattlePower(
@@ -1822,6 +1835,15 @@ export class StoryModalUI {
             },
             CURRICULUM_SPELLS,
           );
+          recordPlayEvent({
+            type: 'riddle_rated',
+            spellId: spell.id,
+            intensity: m.intensity,
+            storyMode: Boolean(m.storyMode),
+            rating: r.rating,
+            solveSec: Math.round(m.lastSolveSec * 10) / 10,
+            retries: m.retries,
+          });
           this.refreshPhase();
           if (wasMeetOllie) {
             this.mode = { kind: 'ollie_shards_intro' };
@@ -1940,8 +1962,20 @@ export class StoryModalUI {
       card.appendChild(fb);
     }
 
+    const codeStartMs = performance.now();
     this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans) => {
       const res = validateAnswer(riddle.expected, ans);
+      recordPlayEvent({
+        type: 'riddle_attempt',
+        spellId: spell.id,
+        intensity: 0,
+        storyMode: riddle.riddleStyle === 'word-problem',
+        context: 'codelock',
+        correct: res.correct,
+        attemptNum: 1,
+        elapsedMs: Math.max(200, Math.round(performance.now() - codeStartMs)),
+        note: res.note,
+      });
       if (res.correct) {
         this.callbacks.onSoundSuccess();
         const runes = ['✦', '❖', '★'];
@@ -1962,6 +1996,7 @@ export class StoryModalUI {
         } else {
           this.brokenCodeLocks.add(m.lockId);
           this.pacing.addSparks(2);
+          recordPlayEvent({ type: 'story_event', event: 'codelock_broken', detail: m.lockId });
           this.callbacks.onCodeLockBroken(m.lockId, this.brokenCodeLocks.size);
           this.refreshPhase();
           m.unlocked = true;
@@ -2131,8 +2166,20 @@ export class StoryModalUI {
       card.appendChild(fb);
     }
 
+    const monsterStartMs = performance.now();
     this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans) => {
       const res = validateAnswer(riddle.expected, ans);
+      recordPlayEvent({
+        type: 'riddle_attempt',
+        spellId: spell.id,
+        intensity: m.intensity,
+        storyMode: riddle.riddleStyle === 'word-problem',
+        context: 'monster',
+        correct: res.correct,
+        attemptNum: 1,
+        elapsedMs: Math.max(200, Math.round(performance.now() - monsterStartMs)),
+        note: res.note,
+      });
       if (res.correct) {
         const overkill = power >= m.life + 2;
         this.pacing.addSparks(overkill ? 3 : 1);
@@ -2141,6 +2188,11 @@ export class StoryModalUI {
           this.ch2MonstersDefeated += 1;
         }
         this.saveStory();
+        recordPlayEvent({
+          type: 'story_event',
+          event: 'monster_win',
+          detail: `${m.monsterId}${overkill ? ':overkill' : ''}`,
+        });
         this.callbacks.onMonsterDefeated(m.monsterId, overkill);
         this.callbacks.onSoundSuccess();
         this.refreshPhase();
@@ -2309,8 +2361,20 @@ export class StoryModalUI {
       card.appendChild(fb);
     }
 
+    const miniStartMs = performance.now();
     this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans) => {
       const res = validateAnswer(riddle.expected, ans);
+      recordPlayEvent({
+        type: 'riddle_attempt',
+        spellId: spell.id,
+        intensity: m.intensity,
+        storyMode: riddle.riddleStyle === 'word-problem',
+        context: 'miniboss',
+        correct: res.correct,
+        attemptNum: 1,
+        elapsedMs: Math.max(200, Math.round(performance.now() - miniStartMs)),
+        note: res.note,
+      });
       if (res.correct) {
         m.hp = Math.max(0, m.hp - power);
         m.turnsLeft -= 1;
@@ -2320,6 +2384,7 @@ export class StoryModalUI {
         if (m.hp <= 0) {
           this.collectedShards.add(m.shardId);
           this.pacing.addSparks(2);
+          recordPlayEvent({ type: 'story_event', event: 'miniboss_win', detail: m.shardId });
           this.callbacks.onMiniBossDefeated(m.shardId);
           this.refreshPhase();
           m.outcome = 'won';
@@ -2610,8 +2675,20 @@ export class StoryModalUI {
       card.appendChild(fb);
     }
 
+    const bossStartMs = performance.now();
     this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans) => {
       const res = validateAnswer(riddle.expected, ans);
+      recordPlayEvent({
+        type: 'riddle_attempt',
+        spellId: spell.id,
+        intensity: m.intensity,
+        storyMode: riddle.riddleStyle === 'word-problem',
+        context: isCh2 ? 'boss2' : 'boss1',
+        correct: res.correct,
+        attemptNum: 1,
+        elapsedMs: Math.max(200, Math.round(performance.now() - bossStartMs)),
+        note: res.note,
+      });
       if (res.correct) {
         m.hp = Math.max(0, m.hp - power);
         m.turnsLeft -= 1;
@@ -2621,6 +2698,7 @@ export class StoryModalUI {
         this.callbacks.onSoundSuccess();
 
         if (m.hp <= 0) {
+          recordPlayEvent({ type: 'story_event', event: isCh2 ? 'boss2_win' : 'boss1_win' });
           if (isCh2) {
             this.phase = 'chapter2_complete';
             this.pacing.collarLevel = Math.max(3, this.pacing.collarLevel + 1);

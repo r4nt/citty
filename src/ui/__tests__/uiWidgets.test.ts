@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getPlayEvents, resetPlayLogCache } from '../../game/telemetry';
 import { setLang } from '../../i18n/strings';
 import { CURRICULUM_SPELLS, findGlobalSpellIndex } from '../../math/curriculum';
 import { AdaptivePacingEngine } from '../../math/pacing';
@@ -19,6 +20,7 @@ import { createWrittenDivWidget, createWrittenMultWidget } from '../writtenCalcW
 beforeEach(() => {
   document.body.innerHTML = '';
   localStorage.clear();
+  resetPlayLogCache();
   setLang('en');
 });
 
@@ -327,6 +329,19 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(document.querySelectorAll('.curriculum-card').length).toBe(CURRICULUM_SPELLS.length);
     tabs[4].click(); // Battle Sandbox
     expect(document.querySelector('.practice-mode-toggle')).not.toBeNull();
+
+    // Open 📊 Local Play Insights panel, verify stats + Download / Copy / Clear buttons!
+    document.querySelector<HTMLButtonElement>('.grimoire-insights-btn')!.click();
+    expect(document.querySelector('.insights-panel')).not.toBeNull();
+    expect(document.querySelectorAll('.insights-kpi').length).toBe(4);
+    expect(getPlayEvents().length).toBeGreaterThan(0);
+    document.querySelector<HTMLButtonElement>('.insights-download-btn')!.click();
+    expect(document.querySelector('.math-feedback.success')?.textContent).toContain('.json');
+    document.querySelector<HTMLButtonElement>('.insights-copy-btn')!.click();
+    expect(document.querySelector('.math-feedback.success')?.textContent).toContain('Copied');
+    document.querySelector<HTMLButtonElement>('.insights-clear-btn')!.click();
+    expect(getPlayEvents().length).toBe(0);
+
     preview.close();
     expect(preview.isOpened()).toBe(false);
 

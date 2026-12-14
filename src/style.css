@@ -3152,3 +3152,106 @@ body,
   font-weight: 700;
   color: #cbd5e1;
 }
+
+/* ====== Local Play Insights & JSON Export Panel ====== */
+.insights-panel {
+  gap: 12px;
+}
+
+.insights-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.insights-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.insights-download-btn {
+  padding: 9px 18px;
+  font-size: 1rem;
+}
+
+.insights-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 8px;
+}
+
+.insights-kpi {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(164, 194, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.insights-kpi-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+}
+
+.insights-kpi-value {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: #fef08a;
+}
+
+.insights-kpi-sub {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.insights-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.insights-section-title {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: #93c5fd;
+}
+
+.insights-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.insights-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.82rem;
+}
+
+.insights-row-name {
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.insights-row-meta {
+  font-weight: 700;
+  color: #cbd5e1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+}

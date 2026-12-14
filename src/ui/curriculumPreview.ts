@@ -1,3 +1,11 @@
+import {
+  buildPlayLogExport,
+  clearPlayLog,
+  downloadPlayLogJson,
+  getPlayEvents,
+  recordPlayEvent,
+  summarizePlayLog,
+} from '../game/telemetry';
 import { getLang, onLangChange, pick, toggleLang, UI_STRINGS } from '../i18n/strings';
 import {
   CURRICULUM_SPELLS,
@@ -123,10 +131,13 @@ export class CurriculumPreviewUI {
   private readonly metaEl: HTMLDivElement;
   private readonly tabsEl: HTMLDivElement;
   private readonly titleEl: HTMLHeadingElement;
+  private readonly insightsBtn: HTMLButtonElement;
   private readonly langBtn: HTMLButtonElement;
 
   private isOpen = false;
   private activeTab: PreviewTab = 'adaptive';
+  private showInsights = false;
+  private insightsToast: string | null = null;
   private browserGradeFilter: number | 'all' = 'all';
   private browserClassFilter: MathTopicClass | 'all' = 'all';
   private browserGroupBy: 'class' | 'grade' = 'class';
@@ -185,6 +196,18 @@ export class CurriculumPreviewUI {
     const headerActions = document.createElement('div');
     headerActions.className = 'grimoire-header-actions';
 
+    this.insightsBtn = document.createElement('button');
+    this.insightsBtn.type = 'button';
+    this.insightsBtn.className = 'icon-btn grimoire-insights-btn';
+    this.insightsBtn.textContent = '📊';
+    this.insightsBtn.title = 'Play Insights & Export JSON / Lern-Statistik';
+    this.insightsBtn.setAttribute('aria-label', 'Play Insights');
+    this.insightsBtn.addEventListener('click', () => {
+      this.showInsights = !this.showInsights;
+      this.insightsToast = null;
+      this.render();
+    });
+
     this.langBtn = document.createElement('button');
     this.langBtn.type = 'button';
     this.langBtn.className = 'icon-btn grimoire-lang-btn';
@@ -199,7 +222,7 @@ export class CurriculumPreviewUI {
     closeBtn.setAttribute('aria-label', 'Close');
     closeBtn.addEventListener('click', () => this.close());
 
-    headerActions.append(this.langBtn, closeBtn);
+    headerActions.append(this.insightsBtn, this.langBtn, closeBtn);
     header.append(titleWrap, headerActions);
 
     this.tabsEl = document.createElement('div');
@@ -302,6 +325,11 @@ export class CurriculumPreviewUI {
 
     this.titleEl.textContent = pick(UI_STRINGS.previewTitle, lang);
     this.langBtn.textContent = lang === 'de' ? 'DE / EN' : 'EN / DE';
+    this.insightsBtn.classList.toggle('icon-btn-accent', this.showInsights);
+    this.insightsBtn.title =
+      lang === 'de'
+        ? 'Lern-Statistik & JSON herunterladen'
+        : 'Play Insights & Download JSON';
     const shortVer =
       typeof __APP_VERSION__ === 'string' ? __APP_VERSION__.slice(-7) : 'dev';
     this.metaEl.innerHTML = `
@@ -322,9 +350,10 @@ export class CurriculumPreviewUI {
     for (const t of tabs) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `grimoire-tab ${this.activeTab === t.id ? 'active' : ''}`;
+      btn.className = `grimoire-tab ${!this.showInsights && this.activeTab === t.id ? 'active' : ''}`;
       btn.textContent = t.label;
       btn.addEventListener('click', () => {
+        this.showInsights = false;
         this.activeTab = t.id;
         if (t.id === 'battle' && this.battleRiddle === null && this.battleOutcome === 'playing') {
           this.startBattle();
@@ -336,7 +365,9 @@ export class CurriculumPreviewUI {
     }
 
     this.bodyEl.innerHTML = '';
-    if (this.activeTab === 'map') {
+    if (this.showInsights) {
+      this.renderInsightsTab();
+    } else if (this.activeTab === 'map') {
       this.renderMapTab();
     } else if (this.activeTab === 'graph') {
       this.renderGraphTab();
@@ -711,6 +742,18 @@ export class CurriculumPreviewUI {
 
     const handleSubmit = (ans: StructuredUserAnswer) => {
       const res = validateAnswer(riddle.expected, ans);
+      const elapsedMs = Math.max(200, Math.round(performance.now() - this.riddleStartMs));
+      recordPlayEvent({
+        type: 'riddle_attempt',
+        spellId: spell.id,
+        intensity: this.currentIntensity,
+        storyMode: riddle.riddleStyle === 'word-problem',
+        context: 'dummy',
+        correct: res.correct,
+        attemptNum: this.riddleRetries + 1,
+        elapsedMs,
+        note: res.note,
+      });
       if (res.correct) {
         this.lastSolveSeconds = Math.max(0.5, (performance.now() - this.riddleStartMs) / 1000);
         this.lastSpellPower = this.pacing.getRelativeBattlePower(
@@ -802,6 +845,15 @@ export class CurriculumPreviewUI {
           },
           CURRICULUM_SPELLS,
         );
+        recordPlayEvent({
+          type: 'riddle_rated',
+          spellId: spell.id,
+          intensity: this.currentIntensity,
+          storyMode: this.practiceStoryMode,
+          rating: r.rating,
+          solveSec: Math.round(this.lastSolveSeconds * 10) / 10,
+          retries: this.riddleRetries,
+        });
         this.startLesson(decision.nextIndex, false, decision.recommendedIntensity);
       });
       skullRow.appendChild(btn);
@@ -1417,8 +1469,20 @@ export class CurriculumPreviewUI {
       riddleCard.appendChild(fb);
     }
 
+    const sandboxStartMs = performance.now();
     this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans) => {
       const res = validateAnswer(riddle.expected, ans);
+      recordPlayEvent({
+        type: 'riddle_attempt',
+        spellId: spell.id,
+        intensity: this.battleIntensity,
+        storyMode: riddle.riddleStyle === 'word-problem',
+        context: 'sandbox',
+        correct: res.correct,
+        attemptNum: 1,
+        elapsedMs: Math.max(200, Math.round(performance.now() - sandboxStartMs)),
+        note: res.note,
+      });
       if (res.correct) {
         this.callbacks.onSoundSuccess?.();
         if (this.battleMode === 'monster') {
@@ -1467,5 +1531,213 @@ export class CurriculumPreviewUI {
 
     riddleCard.appendChild(this.activeInput.element);
     this.bodyEl.appendChild(riddleCard);
+  }
+
+  private buildPacingSnapshot(): Record<string, unknown> {
+    return {
+      collarLevel: this.pacing.collarLevel,
+      targetPower: this.pacing.targetPower,
+      stepVelocity: Math.round(this.pacing.stepVelocity * 100) / 100,
+      starlightSparks: this.pacing.starlightSparks,
+      learnedSpellIds: [...this.pacing.learnedSpellIds],
+      trackProgress: Object.fromEntries(this.pacing.trackProgress.entries()),
+      branchVelocity: Object.fromEntries(this.pacing.branchVelocity.entries()),
+    };
+  }
+
+  private renderInsightsTab(): void {
+    const lang = getLang();
+    const events = getPlayEvents();
+    const summary = summarizePlayLog(events);
+    const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+
+    const card = document.createElement('div');
+    card.className = 'spell-stage-card insights-panel';
+
+    const head = document.createElement('div');
+    head.className = 'insights-head';
+    head.innerHTML = `
+      <div>
+        <div class="spell-name">📊 ${lang === 'de' ? 'Lern-Statistik & Spiel-Protokoll' : 'Play Insights & Session Log'}</div>
+        <div class="spell-teacher">${
+          lang === 'de'
+            ? '100 % lokal auf diesem Gerät — keine Cookies, keine Namen, kein automatischer Versand.'
+            : '100% local on this device — zero cookies, zero names, nothing sent over the network.'
+        }</div>
+      </div>
+    `;
+    card.appendChild(head);
+
+    // Export / Copy / Clear controls
+    const actions = document.createElement('div');
+    actions.className = 'insights-actions';
+
+    const downloadBtn = document.createElement('button');
+    downloadBtn.type = 'button';
+    downloadBtn.className = 'primary-btn insights-download-btn';
+    downloadBtn.textContent = lang === 'de' ? '💾 JSON herunterladen' : '💾 Download JSON';
+    downloadBtn.addEventListener('click', () => {
+      const payload = buildPlayLogExport(appVersion, this.buildPacingSnapshot());
+      const filename = downloadPlayLogJson(payload);
+      this.insightsToast =
+        lang === 'de' ? `✓ Gespeichert als ${filename}` : `✓ Saved as ${filename}`;
+      this.render();
+    });
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'icon-btn insights-copy-btn';
+    copyBtn.textContent = lang === 'de' ? '📋 JSON kopieren' : '📋 Copy JSON';
+    copyBtn.addEventListener('click', () => {
+      const payload = buildPlayLogExport(appVersion, this.buildPacingSnapshot());
+      const json = JSON.stringify(payload, null, 2);
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(json);
+      }
+      this.insightsToast =
+        lang === 'de'
+          ? `✓ ${events.length} Einträge in die Zwischenablage kopiert!`
+          : `✓ Copied ${events.length} events to clipboard!`;
+      this.render();
+    });
+
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'icon-btn decline-btn insights-clear-btn';
+    clearBtn.textContent = lang === 'de' ? '🗑 Verlauf leeren' : '🗑 Clear Log';
+    clearBtn.addEventListener('click', () => {
+      clearPlayLog();
+      this.insightsToast =
+        lang === 'de' ? 'Protokoll geleert.' : 'Play log cleared.';
+      this.render();
+    });
+
+    actions.append(downloadBtn, copyBtn, clearBtn);
+    card.appendChild(actions);
+
+    if (this.insightsToast) {
+      const toast = document.createElement('div');
+      toast.className = 'math-feedback success';
+      toast.textContent = this.insightsToast;
+      card.appendChild(toast);
+    }
+
+    // KPI overview tiles
+    const kpiGrid = document.createElement('div');
+    kpiGrid.className = 'insights-kpi-grid';
+    const kpis: { label: string; value: string; sub: string }[] = [
+      {
+        label: lang === 'de' ? 'Rätsel-Versuche' : 'Riddle Attempts',
+        value: `${summary.correctAttempts} / ${summary.totalAttempts}`,
+        sub:
+          summary.firstTryAccuracyPct !== null
+            ? `${summary.firstTryAccuracyPct}% ${lang === 'de' ? 'beim 1. Versuch' : '1st-try accuracy'}`
+            : lang === 'de'
+              ? 'Noch keine Versuche'
+              : 'No attempts yet',
+      },
+      {
+        label: lang === 'de' ? 'Ø Lösezeit' : 'Avg Solve Time',
+        value: summary.avgSolveSec !== null ? `${summary.avgSolveSec}s` : '—',
+        sub: `${summary.pureMathAttempts} 🔢 · ${summary.storyModeAttempts} 📖`,
+      },
+      {
+        label: lang === 'de' ? 'Hilfen & Stolperer' : 'Friction Signals',
+        value: `${summary.declines + summary.hintsUsed + summary.widgetErrors}`,
+        sub:
+          lang === 'de'
+            ? `${summary.declines} zu schwer · ${summary.hintsUsed} Tipps · ${summary.widgetErrors} Schritt-Fehler`
+            : `${summary.declines} declined · ${summary.hintsUsed} hints · ${summary.widgetErrors} step errors`,
+      },
+      {
+        label: lang === 'de' ? 'Sitzungen / Events' : 'Sessions / Events',
+        value: `${summary.sessionCount} / ${summary.totalEvents}`,
+        sub: `${this.pacing.learnedSpellIds.size} ${lang === 'de' ? 'Zauber gelernt' : 'spells learned'}`,
+      },
+    ];
+    for (const k of kpis) {
+      const box = document.createElement('div');
+      box.className = 'insights-kpi';
+      box.innerHTML = `
+        <div class="insights-kpi-label">${k.label}</div>
+        <div class="insights-kpi-value">${k.value}</div>
+        <div class="insights-kpi-sub">${k.sub}</div>
+      `;
+      kpiGrid.appendChild(box);
+    }
+    card.appendChild(kpiGrid);
+
+    // Friction Hotspots (spells with most retries / declines / 2-skull ratings)
+    if (summary.frictionHotspots.length > 0) {
+      const sec = document.createElement('div');
+      sec.className = 'insights-section';
+      const title = document.createElement('div');
+      title.className = 'insights-section-title';
+      title.textContent =
+        lang === 'de'
+          ? '🔍 Aufgaben-Übersicht (sortiert nach Schwierigkeit)'
+          : '🔍 Spell Hotspots (sorted by friction)';
+      sec.appendChild(title);
+
+      const list = document.createElement('div');
+      list.className = 'insights-list';
+      for (const item of summary.frictionHotspots.slice(0, 8)) {
+        const sp = CURRICULUM_SPELLS.find((s) => s.id === item.spellId);
+        const name = sp ? pick(sp.name, lang) : item.spellId;
+        const row = document.createElement('div');
+        row.className = 'insights-row';
+        const timeStr = item.avgSolveSec !== null ? `${item.avgSolveSec}s` : '—';
+        const skulls =
+          item.skullCounts[0] + item.skullCounts[1] + item.skullCounts[2] > 0
+            ? ` · ○○${item.skullCounts[0]} 💀${item.skullCounts[1]} 💀💀${item.skullCounts[2]}`
+            : '';
+        row.innerHTML = `
+          <span class="insights-row-name">${name}</span>
+          <span class="insights-row-meta">✓${item.correct} ✕${item.wrong}${item.declines > 0 ? ` 🐢${item.declines}` : ''} · ⏱ ${timeStr}${skulls}</span>
+        `;
+        list.appendChild(row);
+      }
+      sec.appendChild(list);
+      card.appendChild(sec);
+    }
+
+    // Interactive Widget Friction Breakdown
+    if (summary.widgetHotspots.length > 0) {
+      const sec = document.createElement('div');
+      sec.className = 'insights-section';
+      const title = document.createElement('div');
+      title.className = 'insights-section-title';
+      title.textContent =
+        lang === 'de'
+          ? '🧮 Interaktive Werkzeuge (Waage & Schriftliches Rechnen)'
+          : '🧮 Interactive Widgets (Balance Scale & Written Calc)';
+      sec.appendChild(title);
+
+      const list = document.createElement('div');
+      list.className = 'insights-list';
+      for (const w of summary.widgetHotspots.slice(0, 6)) {
+        const row = document.createElement('div');
+        row.className = 'insights-row';
+        row.innerHTML = `
+          <span class="insights-row-name">${w.widget} · ${w.action}${w.detail ? ` (${w.detail})` : ''}</span>
+          <span class="insights-row-meta">${w.count}×</span>
+        `;
+        list.appendChild(row);
+      }
+      sec.appendChild(list);
+      card.appendChild(sec);
+    }
+
+    if (events.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'riddle-prompt';
+      empty.textContent =
+        lang === 'de'
+          ? 'Spiele ein paar Zauber oder Kämpfe — danach erscheinen hier alle Daten zum Herunterladen!'
+          : 'Play a few spells or battles — your downloadable play insights will appear right here!';
+      card.appendChild(empty);
+    }
+
+    this.bodyEl.appendChild(card);
   }
 }

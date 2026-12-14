@@ -1,3 +1,4 @@
+import { recordPlayEvent } from '../game/telemetry';
 import { getLang, pick, UI_STRINGS } from '../i18n/strings';
 import {
   CURRICULUM_SPELLS,
@@ -50,6 +51,12 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
   const { spell, cardIndex, container } = opts;
   const totalCards = spell.explanationCards.length;
   const safeIdx = Math.max(0, Math.min(totalCards - 1, cardIndex));
+  recordPlayEvent({
+    type: 'lesson_view',
+    spellId: spell.id,
+    cardIndex: safeIdx,
+    totalCards,
+  });
   const card = spell.explanationCards[safeIdx];
   const profile = getTeacherProfile(spell.teacherName);
   const trackInfo = getTrackForSpellId(spell.id);
@@ -74,7 +81,15 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
       const prevName = pick(CURRICULUM_SPELLS[easierIdx].name, lang);
       easierBtn.title = prevName;
       easierBtn.innerHTML = `<span class="lesson-rung-dir">← ${lang === 'de' ? 'Leichter' : 'Easier'}</span><span class="lesson-rung-sub">${prevName}</span>`;
-      easierBtn.addEventListener('click', () => opts.onJumpToRung(easierIdx));
+      easierBtn.addEventListener('click', () => {
+        recordPlayEvent({
+          type: 'lesson_nav',
+          action: 'easier',
+          fromSpellId: spell.id,
+          toSpellId: easierId ?? undefined,
+        });
+        opts.onJumpToRung(easierIdx);
+      });
     } else {
       easierBtn.innerHTML = `<span class="lesson-rung-dir">← ${lang === 'de' ? 'Start' : 'Start'}</span>`;
     }
@@ -94,7 +109,15 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
       const nextName = pick(CURRICULUM_SPELLS[harderIdx].name, lang);
       harderBtn.title = nextName;
       harderBtn.innerHTML = `<span class="lesson-rung-dir">${lang === 'de' ? 'Schwerer' : 'Harder'} →</span><span class="lesson-rung-sub">${nextName}</span>`;
-      harderBtn.addEventListener('click', () => opts.onJumpToRung(harderIdx));
+      harderBtn.addEventListener('click', () => {
+        recordPlayEvent({
+          type: 'lesson_nav',
+          action: 'harder',
+          fromSpellId: spell.id,
+          toSpellId: harderId ?? undefined,
+        });
+        opts.onJumpToRung(harderIdx);
+      });
     } else {
       harderBtn.innerHTML = `<span class="lesson-rung-dir">${lang === 'de' ? 'Max. Stufe' : 'Top Level'} ✓</span>`;
     }
@@ -250,7 +273,14 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
   declineBtn.type = 'button';
   declineBtn.className = 'icon-btn decline-btn';
   declineBtn.textContent = pick(UI_STRINGS.declineSpell, lang);
-  declineBtn.addEventListener('click', () => opts.onDecline());
+  declineBtn.addEventListener('click', () => {
+    recordPlayEvent({
+      type: 'lesson_nav',
+      action: 'decline',
+      fromSpellId: spell.id,
+    });
+    opts.onDecline();
+  });
   actions.appendChild(declineBtn);
 
   if (safeIdx > 0) {
@@ -350,7 +380,15 @@ export function renderBranchingPathsStrip(
       <span class="next-path-track">${p.track.icon} ${pick(p.track.name, lang)}</span>
       <span class="next-path-spell">${pick(p.spell.name, lang)} · ${pick(UI_STRINGS.gradeLabel, lang)} ${p.spell.grade} →</span>
     `;
-    btn.addEventListener('click', () => onSelectSpell(p.spellIndex));
+    btn.addEventListener('click', () => {
+      recordPlayEvent({
+        type: 'lesson_nav',
+        action: 'branch',
+        fromSpellId: spellId,
+        toSpellId: p.spell.id,
+      });
+      onSelectSpell(p.spellIndex);
+    });
     row.appendChild(btn);
   }
 

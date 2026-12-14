@@ -1,3 +1,4 @@
+import { recordPlayEvent } from '../game/telemetry';
 import { Lang, pick } from '../i18n/strings';
 import type { WrittenDivSpec, WrittenMultSpec } from '../math/types';
 import type { StructuredUserAnswer } from '../math/validator';
@@ -127,6 +128,12 @@ export function createWrittenDivWidget(
       render();
     } else {
       clearOnNextDigit = true;
+      recordPlayEvent({
+        type: 'widget_event',
+        widget: 'written-div',
+        action: 'error',
+        detail: state.phase,
+      });
       feedback = res.message ? { kind: 'error', text: pick(res.message, lang) } : null;
       render();
     }
@@ -501,6 +508,12 @@ export function createWrittenMultWidget(
       render();
     } else {
       clearOnNextDigit = true;
+      recordPlayEvent({
+        type: 'widget_event',
+        widget: 'written-mult',
+        action: 'error',
+        detail: `${state.phase}${state.carry > 0 ? '+carry' : ''}`,
+      });
       feedback = res.message ? { kind: 'error', text: pick(res.message, lang) } : null;
       render();
     }

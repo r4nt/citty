@@ -1,3 +1,4 @@
+import { recordPlayEvent } from '../game/telemetry';
 import { Lang, pick } from '../i18n/strings';
 import {
   applyOperationToBothSides,
@@ -198,6 +199,12 @@ export function createEquationSolverWidget(
       render();
       triggerSolvedIfDone();
     } else {
+      recordPlayEvent({
+        type: 'widget_event',
+        widget: 'equation',
+        action: 'error',
+        detail: `resolve:${pendingChallenge.kind}`,
+      });
       feedback = res.message ? { kind: 'error', text: pick(res.message, lang) } : null;
       render();
     }
@@ -241,6 +248,12 @@ export function createEquationSolverWidget(
     const trimmed = writeText.trim();
     const res = parseAndValidateUserEquation(trimmed, spec.targetX);
     if (!res.valid || !res.state) {
+      recordPlayEvent({
+        type: 'widget_event',
+        widget: 'equation',
+        action: 'write_error',
+        detail: trimmed.slice(0, 32),
+      });
       feedback = {
         kind: 'error',
         text: res.feedback ? pick(res.feedback, lang) : 'Check your equation!',
@@ -250,6 +263,12 @@ export function createEquationSolverWidget(
     }
     // Encourage actually modeling the problem rather than jumping straight to "x = 6"!
     if (isEquationSolved(res.state)) {
+      recordPlayEvent({
+        type: 'widget_event',
+        widget: 'equation',
+        action: 'write_error',
+        detail: 'already-solved',
+      });
       feedback = {
         kind: 'info',
         text:
@@ -260,6 +279,7 @@ export function createEquationSolverWidget(
       render();
       return;
     }
+    recordPlayEvent({ type: 'widget_event', widget: 'equation', action: 'write_ok' });
     state = res.state;
     stage = 'solve';
     selectedTile = null;
@@ -276,6 +296,7 @@ export function createEquationSolverWidget(
   const handleApplyOp = () => {
     if (submitted) return;
     if (!activeOp) {
+      recordPlayEvent({ type: 'widget_event', widget: 'equation', action: 'error', detail: 'no-op' });
       feedback = {
         kind: 'error',
         text:
@@ -310,6 +331,12 @@ export function createEquationSolverWidget(
       render();
       triggerSolvedIfDone();
     } else {
+      recordPlayEvent({
+        type: 'widget_event',
+        widget: 'equation',
+        action: 'error',
+        detail: `apply:${activeOp}`,
+      });
       feedback = res.message ? { kind: 'error', text: pick(res.message, lang) } : null;
       render();
     }
@@ -363,6 +390,12 @@ export function createEquationSolverWidget(
 
     const combRes = getCombineChallenge(state, side, selectedTile.id, tileId);
     if (!combRes.ok) {
+      recordPlayEvent({
+        type: 'widget_event',
+        widget: 'equation',
+        action: 'error',
+        detail: 'unlike-terms',
+      });
       selectedTile = null;
       feedback = combRes.message ? { kind: 'error', text: pick(combRes.message, lang) } : null;
       render();
@@ -1023,6 +1056,7 @@ export function createEquationSolverWidget(
     undoBtn.textContent = lang === 'de' ? '↶ Rückgängig' : '↶ Undo';
     undoBtn.addEventListener('click', () => {
       if (undoEquationStep(state)) {
+        recordPlayEvent({ type: 'widget_event', widget: 'equation', action: 'undo' });
         selectedTile = null;
         feedback = null;
         render();
@@ -1034,6 +1068,7 @@ export function createEquationSolverWidget(
     hintBtn.className = 'mini-btn';
     hintBtn.textContent = lang === 'de' ? '💡 Nächster Schritt' : '💡 Next Step Hint';
     hintBtn.addEventListener('click', () => {
+      recordPlayEvent({ type: 'widget_event', widget: 'equation', action: 'hint' });
       feedback = { kind: 'info', text: pick(getEquationStepHint(state), lang) };
       render();
     });
@@ -1052,6 +1087,12 @@ export function createEquationSolverWidget(
           : '🎓 Step Guide: OFF';
       guideToggle.addEventListener('click', () => {
         guidedOn = !guidedOn;
+        recordPlayEvent({
+          type: 'widget_event',
+          widget: 'equation',
+          action: 'guide_toggle',
+          detail: guidedOn ? 'on' : 'off',
+        });
         render();
       });
       helperRow.append(guideToggle, hintBtn);
