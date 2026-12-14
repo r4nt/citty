@@ -1606,7 +1606,7 @@ export class StoryModalUI {
         ),
       );
 
-      if (hasWordProblem(spell.id)) {
+      if (hasWordProblem(spell.id) && spell.id !== 'g7-word-equations') {
         spellCard.appendChild(
           renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
             this.callbacks.onSoundClick();
@@ -2044,7 +2044,7 @@ export class StoryModalUI {
       ),
     );
 
-    if (hasWordProblem(spell.id)) {
+    if (hasWordProblem(spell.id) && spell.id !== 'g7-word-equations') {
       body.appendChild(
         renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
           this.callbacks.onSoundClick();
@@ -2231,7 +2231,7 @@ export class StoryModalUI {
       ),
     );
 
-    if (hasWordProblem(spell.id)) {
+    if (hasWordProblem(spell.id) && spell.id !== 'g7-word-equations') {
       body.appendChild(
         renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
           this.callbacks.onSoundClick();
@@ -2532,7 +2532,7 @@ export class StoryModalUI {
       ),
     );
 
-    if (hasWordProblem(spell.id)) {
+    if (hasWordProblem(spell.id) && spell.id !== 'g7-word-equations') {
       body.appendChild(
         renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
           this.callbacks.onSoundClick();

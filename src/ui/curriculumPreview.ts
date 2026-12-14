@@ -641,7 +641,7 @@ export class CurriculumPreviewUI {
     });
     dummyActionsRow.appendChild(tooHardDummyBtn);
 
-    if (hasWordProblem(spell.id)) {
+    if (hasWordProblem(spell.id) && spell.id !== 'g7-word-equations') {
       container.appendChild(
         renderPracticeModeToggle(this.practiceStoryMode, (nextStory) => {
           this.callbacks.onSoundClick?.();
@@ -1324,7 +1324,7 @@ export class CurriculumPreviewUI {
       ),
     );
 
-    if (hasWordProblem(spell.id)) {
+    if (hasWordProblem(spell.id) && spell.id !== 'g7-word-equations') {
       this.bodyEl.appendChild(
         renderPracticeModeToggle(this.battleStoryMode, (nextStory) => {
           this.callbacks.onSoundClick?.();

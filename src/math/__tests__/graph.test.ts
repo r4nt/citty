@@ -125,10 +125,18 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
 });
 
 describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () => {
-  it('generates valid, self-consistent bilingual word problems across all registered spells', () => {
+  it('covers 100% of all 60 spells across all 4 intensity tiers (240 combinations), spoiler-free & validated', () => {
     const ids = getWordProblemSpellIds();
-    expect(ids.length).toBeGreaterThanOrEqual(17);
+    expect(ids.length).toBe(CURRICULUM_SPELLS.length);
     const intensities: IntensityLevel[] = [-1, 0, 1, 2];
+    const spoilerOpPattern = /[+\-−·×:÷*]/;
+
+    for (const spell of CURRICULUM_SPELLS) {
+      expect(
+        ids.includes(spell.id),
+        `Missing Story Puzzle generator for spell "${spell.id}"`,
+      ).toBe(true);
+    }
 
     for (const id of ids) {
       expect(CURRICULUM_SPELLS.some((s) => s.id === id), `Unknown word problem spellId: ${id}`).toBe(true);
@@ -141,12 +149,21 @@ describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () =>
           expect(wp!.prompt.en.length).toBeGreaterThan(25);
           expect(wp!.prompt.de).not.toContain('NaN');
           expect(wp!.prompt.en).not.toContain('NaN');
-          // Word problems must NEVER spoil the equation directly in `expression`!
+          expect(wp!.hint.de).not.toContain('NaN');
+          expect(wp!.hint.en).not.toContain('NaN');
+          // Word problems must NEVER leak an arithmetic/algebraic equation or numbers in `expression`!
           expect(
-            wp!.expression,
-            `Word problem "${id}" must not reveal an equation in expression`,
-          ).toBe('');
-          expect(validateAnswer(wp!.expected, toCorrectUserAnswer(wp!.expected)).correct).toBe(true);
+            spoilerOpPattern.test(wp!.expression),
+            `Word problem "${id}" (${intensity}) leaked op in expression: "${wp!.expression}"`,
+          ).toBe(false);
+          expect(
+            /\d/.test(wp!.expression),
+            `Word problem "${id}" (${intensity}) leaked numbers in expression: "${wp!.expression}"`,
+          ).toBe(false);
+          expect(
+            validateAnswer(wp!.expected, toCorrectUserAnswer(wp!.expected)).correct,
+            `Word problem "${id}" (${intensity}) failed correct-answer validation`,
+          ).toBe(true);
         }
       }
     }
@@ -156,8 +173,8 @@ describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () =>
     const intensities: IntensityLevel[] = [-1, 0, 1, 2];
     const spoilerOpPattern = /[+\-−·×:÷*]/;
 
-    // 25+ word problems cleanly registered in wordProblems.ts across Grades 1–7!
-    expect(getWordProblemSpellIds().length).toBeGreaterThanOrEqual(25);
+    // Full 60/60 story puzzles registered across Grades 1–7!
+    expect(getWordProblemSpellIds().length).toBe(60);
 
     for (const spell of CURRICULUM_SPELLS) {
       for (const intensity of intensities) {
