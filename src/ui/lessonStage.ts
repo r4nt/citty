@@ -1,0 +1,256 @@
+import { getLang, pick, UI_STRINGS } from '../i18n/strings';
+import {
+  CURRICULUM_SPELLS,
+  findGlobalSpellIndex,
+  getTrackForSpellId,
+} from '../math/curriculum';
+import type { SpellDef } from '../math/types';
+import { renderDiagramSVG } from './diagrams';
+import { createEquationSolverWidget } from './equationSolver';
+import { extractLumiaSpeech, formatLessonCard, getTeacherProfile } from './lessonFormatter';
+import type { StructuredInputWidget } from './mathInput';
+
+export interface CharacterLessonOptions {
+  spell: SpellDef;
+  cardIndex: number;
+  container: HTMLElement;
+  /** Optional "← Pick Another" button (used in Story Mode when picking from teacher cards) */
+  onPickAnother?: () => void;
+  onCardIndexChange: (nextCardIndex: number) => void;
+  /** Called when user clicks "← Easier Lesson" or "Harder Lesson →" on the track bar */
+  onJumpToRung: (nextGlobalSpellIndex: number) => void;
+  /** Called when user clicks "Too hard, smaller steps" */
+  onDecline: () => void;
+  /** Called when user finishes the last card and clicks "Try on Training Dummy!" */
+  onTryDummy: () => void;
+  onSoundSuccess?: () => void;
+  /** Returns any active interactive widget (e.g. teacher-demo equation solver) so caller can dispose it */
+  onRegisterInput?: (handle: StructuredInputWidget) => void;
+  /** Optional feedback banner (e.g. "Stepped down to an easier step!") */
+  feedback?: { kind: 'info' | 'error' | 'success'; text: string } | null;
+}
+
+/**
+ * Shared conversational character lesson view used by both Story Mode and the Spellbook.
+ * Features:
+ *  - Track Ladder Bar at the top to jump directly to an Easier or Harder Lesson in this track
+ *  - Teacher character portrait + warm conversational speech bubble (bite-sized lines, never a wall of text)
+ *  - Magic Chalkboard callout for worked math examples + diagrams / live Teacher Walkthroughs
+ *  - Lumia the Fairy's own speech bubble reacting & taking notes for her Fairy Mathmagic Test
+ */
+export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
+  const lang = getLang();
+  const { spell, cardIndex, container } = opts;
+  const totalCards = spell.explanationCards.length;
+  const safeIdx = Math.max(0, Math.min(totalCards - 1, cardIndex));
+  const card = spell.explanationCards[safeIdx];
+  const profile = getTeacherProfile(spell.teacherName);
+  const trackInfo = getTrackForSpellId(spell.id);
+
+  // 1. Track Ladder Switcher Bar: jump directly to an Easier or Harder Lesson in this track!
+  if (trackInfo) {
+    const { track, rungIndex } = trackInfo;
+    const easierId = rungIndex > 0 ? track.spellIds[rungIndex - 1] : null;
+    const harderId = rungIndex < track.spellIds.length - 1 ? track.spellIds[rungIndex + 1] : null;
+    const easierIdx = easierId ? findGlobalSpellIndex(CURRICULUM_SPELLS, easierId) : -1;
+    const harderIdx = harderId ? findGlobalSpellIndex(CURRICULUM_SPELLS, harderId) : -1;
+
+    const navBar = document.createElement('div');
+    navBar.className = 'lesson-rung-nav';
+    navBar.style.setProperty('--track-color', track.color);
+
+    const easierBtn = document.createElement('button');
+    easierBtn.type = 'button';
+    easierBtn.className = 'lesson-rung-btn';
+    easierBtn.disabled = easierIdx < 0;
+    easierBtn.textContent = lang === 'de' ? '← Leichtere Lektion' : '← Easier Lesson';
+    if (easierIdx >= 0) {
+      easierBtn.title = pick(CURRICULUM_SPELLS[easierIdx].name, lang);
+      easierBtn.addEventListener('click', () => opts.onJumpToRung(easierIdx));
+    }
+
+    const levelBadge = document.createElement('div');
+    levelBadge.className = 'lesson-rung-center';
+    levelBadge.textContent = `${track.icon} ${lang === 'de' ? 'Stufe' : 'Lv.'} ${rungIndex + 1}/${track.spellIds.length} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}`;
+
+    const harderBtn = document.createElement('button');
+    harderBtn.type = 'button';
+    harderBtn.className = 'lesson-rung-btn lesson-rung-btn-up';
+    harderBtn.disabled = harderIdx < 0;
+    harderBtn.textContent = lang === 'de' ? 'Schwerere Lektion →' : 'Harder Lesson →';
+    if (harderIdx >= 0) {
+      harderBtn.title = pick(CURRICULUM_SPELLS[harderIdx].name, lang);
+      harderBtn.addEventListener('click', () => opts.onJumpToRung(harderIdx));
+    }
+
+    navBar.append(easierBtn, levelBadge, harderBtn);
+    container.appendChild(navBar);
+  }
+
+  // 2. Step progress dots + card counter
+  const stepRow = document.createElement('div');
+  stepRow.className = 'lesson-step-row';
+
+  const stepBadge = document.createElement('div');
+  stepBadge.className = 'lesson-step-badge';
+  stepBadge.textContent = `${pick(UI_STRINGS.stepOf, lang)} ${safeIdx + 1} / ${totalCards}`;
+
+  const dots = document.createElement('div');
+  dots.className = 'lesson-dots';
+  for (let i = 0; i < totalCards; i++) {
+    const dot = document.createElement('span');
+    dot.className = `lesson-dot ${i === safeIdx ? 'active' : i < safeIdx ? 'done' : ''}`;
+    dots.appendChild(dot);
+  }
+  stepRow.append(stepBadge, dots);
+  container.appendChild(stepRow);
+
+  // 3. Teacher Character Dialogue Row (Portrait + Speech Bubble)
+  const dialogueRow = document.createElement('div');
+  dialogueRow.className = 'lesson-character-row';
+  dialogueRow.style.setProperty('--char-accent', profile.accent);
+
+  const portraitWrap = document.createElement('div');
+  portraitWrap.className = 'lesson-avatar-col';
+  portraitWrap.innerHTML = `
+    <div class="lesson-avatar" aria-hidden="true">${profile.avatar}</div>
+    <div class="lesson-speaker-tag">${pick(spell.teacherName, lang).split('(')[0].trim()}</div>
+  `;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'lesson-speech-bubble';
+
+  // Character personality opener on card 0 (or gentle bridge on later cards without equationDemo)
+  if (!card.equationDemo) {
+    const cue = document.createElement('div');
+    cue.className = 'lesson-voice-cue';
+    cue.textContent = pick(safeIdx === 0 ? profile.opener : profile.followUp, lang);
+    bubble.appendChild(cue);
+  }
+
+  // Bite-sized spoken lines instead of one dense paragraph
+  const formatted = formatLessonCard(card, lang);
+  const beatsWrap = document.createElement('div');
+  beatsWrap.className = 'lesson-beats';
+  for (const line of formatted.lines) {
+    const p = document.createElement('p');
+    p.className = 'lesson-beat-line';
+    p.textContent = line;
+    beatsWrap.appendChild(p);
+  }
+  bubble.appendChild(beatsWrap);
+
+  // Magic Chalkboard callout for worked math examples!
+  if (formatted.examples.length > 0) {
+    const board = document.createElement('div');
+    board.className = 'lesson-chalkboard';
+    const boardLabel = document.createElement('div');
+    boardLabel.className = 'lesson-chalkboard-label';
+    boardLabel.textContent = lang === 'de' ? '✨ Zaubertafel' : '✨ Magic Chalkboard';
+    board.appendChild(boardLabel);
+    for (const ex of formatted.examples) {
+      const exEl = document.createElement('div');
+      exEl.className = 'lesson-chalkboard-expr';
+      exEl.textContent = ex;
+      board.appendChild(exEl);
+    }
+    bubble.appendChild(board);
+  }
+
+  dialogueRow.append(portraitWrap, bubble);
+  container.appendChild(dialogueRow);
+
+  // 4. Visual Diagram (if present)
+  if (card.diagram) {
+    const diagWrap = document.createElement('div');
+    diagWrap.className = 'diagram-box';
+    diagWrap.innerHTML = renderDiagramSVG(card.diagram, lang);
+    container.appendChild(diagWrap);
+  }
+
+  // 5. Interactive Teacher Walkthrough Equation Demo (if present)
+  if (card.equationDemo) {
+    const handle = createEquationSolverWidget(
+      card.equationDemo,
+      lang,
+      () => {
+        opts.onSoundSuccess?.();
+      },
+      {
+        mode: 'teacher-demo',
+        teacherName: pick(spell.teacherName, lang),
+      },
+    );
+    opts.onRegisterInput?.(handle);
+    container.appendChild(handle.element);
+  }
+
+  // 6. Lumia the Fairy's reaction bubble (explicit reaction on any card, or fairyCheckNote on final card!)
+  const lumiaSource = card.lumiaReaction ?? (safeIdx === totalCards - 1 ? spell.fairyCheckNote : null);
+  if (lumiaSource) {
+    const lumiaRow = document.createElement('div');
+    lumiaRow.className = 'lesson-lumia-row';
+    lumiaRow.innerHTML = `
+      <div class="lesson-lumia-bubble">
+        <div class="lesson-lumia-name">✨ ${lang === 'de' ? 'Lumia (notiert es für ihren Feen-Test)' : 'Lumia (jotting notes for her Fairy Test)'}</div>
+        <div class="lesson-lumia-text">${extractLumiaSpeech(lumiaSource, lang)}</div>
+      </div>
+      <div class="lesson-lumia-avatar" aria-hidden="true">🧚</div>
+    `;
+    container.appendChild(lumiaRow);
+  }
+
+  if (opts.feedback) {
+    const fb = document.createElement('div');
+    fb.className = `math-feedback ${opts.feedback.kind}`;
+    fb.textContent = opts.feedback.text;
+    container.appendChild(fb);
+  }
+
+  // 7. Lesson Action Footer
+  const actions = document.createElement('div');
+  actions.className = 'lesson-actions';
+
+  if (opts.onPickAnother) {
+    const backToChoose = document.createElement('button');
+    backToChoose.type = 'button';
+    backToChoose.className = 'icon-btn';
+    backToChoose.textContent = lang === 'de' ? '← Andere Wahl' : '← Pick Another';
+    backToChoose.addEventListener('click', () => opts.onPickAnother?.());
+    actions.appendChild(backToChoose);
+  }
+
+  const declineBtn = document.createElement('button');
+  declineBtn.type = 'button';
+  declineBtn.className = 'icon-btn decline-btn';
+  declineBtn.textContent = pick(UI_STRINGS.declineSpell, lang);
+  declineBtn.addEventListener('click', () => opts.onDecline());
+  actions.appendChild(declineBtn);
+
+  if (safeIdx > 0) {
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'icon-btn';
+    prevBtn.textContent = pick(UI_STRINGS.prevStep, lang);
+    prevBtn.addEventListener('click', () => opts.onCardIndexChange(safeIdx - 1));
+    actions.appendChild(prevBtn);
+  }
+
+  if (safeIdx < totalCards - 1) {
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'primary-btn';
+    nextBtn.textContent = pick(UI_STRINGS.nextStep, lang);
+    nextBtn.addEventListener('click', () => opts.onCardIndexChange(safeIdx + 1));
+    actions.appendChild(nextBtn);
+  } else {
+    const tryBtn = document.createElement('button');
+    tryBtn.type = 'button';
+    tryBtn.className = 'primary-btn';
+    tryBtn.textContent = pick(UI_STRINGS.tryOnDummy, lang);
+    tryBtn.addEventListener('click', () => opts.onTryDummy());
+    actions.appendChild(tryBtn);
+  }
+
+  container.appendChild(actions);
+}

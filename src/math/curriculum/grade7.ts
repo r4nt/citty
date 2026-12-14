@@ -18,14 +18,22 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Eine Variable wie x ist eine Zauberkiste mit einer unbekannten Zahl darin! Gleichartige Kisten darfst du bündeln: 3x + 2x = 5x.',
-          en: 'A variable like x is a mystery box holding a number! You can bundle matching boxes: 3x + 2x = 5x.',
+          de: 'Stell dir x einfach als geheimnisvolle Zauberkiste vor! Gleiche Kisten darfst du zusammenbündeln — wie Äpfel mit Äpfeln.',
+          en: 'Think of x as a mystery treasure box! You can bundle matching boxes together — just like apples with apples.',
+        },
+        example: {
+          de: '3x + 2x = 5x',
+          en: '3x + 2x = 5x',
         },
       },
       {
         text: {
-          de: 'Zahlen ohne x bleiben getrennt von x-Kisten! Beispiel: 4x + 5 + 2x − 1 = 6x + 4. Und wenn du x = 3 einsetzt, erhältst du den Termwert 6·3 + 4 = 22!',
-          en: 'Plain numbers stay separate from x-boxes! Example: 4x + 5 + 2x − 1 = 6x + 4. Plugging in x = 3 gives the term value 6×3 + 4 = 22!',
+          de: 'Aber Achtung: Blanke Zahlen ohne x bleiben immer für sich! Und wenn du weißt, was in der Kiste steckt (z.B. x = 3), kannst du den ganzen Wert ausrechnen!',
+          en: 'Careful though: plain numbers stay separate from x-boxes! And once you know what’s inside the box (say x = 3), you can plug it in to get the exact value!',
+        },
+        example: {
+          de: '4x + 5 + 2x − 1  =  6x + 4   (für x = 3  →  22)',
+          en: '4x + 5 + 2x − 1  =  6x + 4   (when x = 3  →  22)',
         },
       },
     ],
@@ -115,14 +123,22 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: '1) Ausmultiplizieren: k · (a + b) = k·a + k·b! 2) Minusklammer: Steht ein MINUS vor der Klammer, drehen sich ALLE Zeichen drinnen um: 7x − (2x + 3) = 5x − 3!',
-          en: '1) Expanding: k(a + b) = ka + kb! 2) Minus-brackets: a MINUS outside flips EVERY sign inside: 7x − (2x + 3) = 5x − 3!',
+          de: 'Steht eine Zahl vor einer Klammer, besucht sie JEDES Stück drinnen einmal! Und steht ein MINUS vor der Klammer, dreht es jedes Vorzeichen drinnen um!',
+          en: 'A number outside a bracket visits EVERY piece inside! And if a MINUS sits outside, it flips every single sign inside!',
+        },
+        example: {
+          de: '3 · (x + 4) = 3x + 12   |   7x − (2x + 3) = 5x − 3',
+          en: '3(x + 4) = 3x + 12   |   7x − (2x + 3) = 5x − 3',
         },
       },
       {
         text: {
-          de: '3) Rückwärts = AUSKLAMMERN: Bei 6x + 9 steckt in beiden der gemeinsame Faktor 3 → 3 · (2x + 3)! Und bei zwei Klammern (x + 2)(x + 3) multipliziert man jedes mit jedem!',
-          en: '3) In reverse = FACTORING: in 6x + 9 both share factor 3 → 3(2x + 3)! And for (x + 2)(x + 3), multiply every pair!',
+          de: 'Rückwärts geht’s genauso schlau — das heißt Ausklammern! Suche einfach die Zahl, die in beiden Stücken steckt, und zieh sie vor die Klammer!',
+          en: 'Going backwards is just as clever — that’s called factoring! Spot the shared number hiding in both pieces and pull it outside the bracket!',
+        },
+        example: {
+          de: '6x + 9  →  3 · (2x + 3)',
+          en: '6x + 9  →  3(2x + 3)',
         },
       },
     ],
@@ -404,8 +420,12 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Eine Gleichung ist eine exakt ausgeglichene Waage! Wähle eine Umformung (+, −, ·, :) für BEIDE Seiten und klicke dann passende Kacheln an, um Gegenzahlen wegzukürzen (+3 & −3 → weg!) oder zusammenzufassen!',
-          en: 'An equation is a balanced scale! Pick an operation (+, −, ·, :) for BOTH sides, then click matching tiles to cancel opposites (+3 & −3 → poof!) or combine like terms!',
+          de: 'Stell dir eine Gleichung als magische Waage vor — beide Seiten wiegen immer exakt gleich viel! Was du links tust (+, −, ·, :), tust du auch rechts. Danach tippst du passende Kacheln an, um sie wegzukürzen oder auszurechnen!',
+          en: 'Picture an equation as a magic balance scale — both pans always weigh the exact same! Whatever move you make on the left (+, −, ×, ÷), do it on the right too. Then tap matching tiles to cancel or combine them!',
+        },
+        example: {
+          de: '2x + 3 = 11  →  beide Seiten − 3  →  2x = 8  →  : 2  →  x = 4',
+          en: '2x + 3 = 11  →  both sides − 3  →  2x = 8  →  ÷ 2  →  x = 4',
         },
         diagram: {
           kind: 'balance-scale',

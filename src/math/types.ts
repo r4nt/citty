@@ -106,6 +106,10 @@ export interface MathRiddle {
 
 export interface TeachingCard {
   text: BiText;
+  /** Optional short chalkboard example callout shown prominently below the character's speech bubble. */
+  example?: BiText;
+  /** Optional reaction line spoken by Lumia the Fairy after this card. */
+  lumiaReaction?: BiText;
   diagram?: VisualDiagram;
   /** Optional interactive Teacher Walkthrough equation solved live step-by-step on the real balance UI! */
   equationDemo?: EquationSpec;

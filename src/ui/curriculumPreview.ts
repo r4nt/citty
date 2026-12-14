@@ -20,7 +20,7 @@ import {
 } from '../math/types';
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { renderDiagramSVG } from './diagrams';
-import { createEquationSolverWidget } from './equationSolver';
+import { renderCharacterLessonStage } from './lessonStage';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
 import { renderInteractiveSkillGraph } from './skillGraphView';
 import type { ChapterJumpPreset } from './storyModal';
@@ -499,100 +499,42 @@ export class CurriculumPreviewUI {
   }
 
   private renderLessonStage(spell: SpellDef, container: HTMLElement): void {
-    const lang = getLang();
-    const card = spell.explanationCards[this.cardIndex];
-
-    const stepBadge = document.createElement('div');
-    stepBadge.className = 'lesson-step-badge';
-    stepBadge.textContent = `${pick(UI_STRINGS.stepOf, lang)} ${this.cardIndex + 1} / ${spell.explanationCards.length}`;
-    container.appendChild(stepBadge);
-
-    if (card.diagram) {
-      const diagWrap = document.createElement('div');
-      diagWrap.className = 'diagram-box';
-      diagWrap.innerHTML = renderDiagramSVG(card.diagram, lang);
-      container.appendChild(diagWrap);
-    }
-
-    const text = document.createElement('p');
-    text.className = 'lesson-text';
-    text.textContent = pick(card.text, lang);
-    container.appendChild(text);
-
-    if (card.equationDemo) {
-      this.activeInput = createEquationSolverWidget(
-        card.equationDemo,
-        lang,
-        () => {
-          this.callbacks.onSoundSuccess?.();
-        },
-        {
-          mode: 'teacher-demo',
-          teacherName: pick(spell.teacherName, lang),
-        },
-      );
-      container.appendChild(this.activeInput.element);
-    }
-
-    // Controls row
-    const actions = document.createElement('div');
-    actions.className = 'lesson-actions';
-
-    if (this.cardIndex > 0) {
-      const prevBtn = document.createElement('button');
-      prevBtn.type = 'button';
-      prevBtn.className = 'icon-btn';
-      prevBtn.textContent = pick(UI_STRINGS.prevStep, lang);
-      prevBtn.addEventListener('click', () => {
-        this.cardIndex -= 1;
+    renderCharacterLessonStage({
+      spell,
+      cardIndex: this.cardIndex,
+      container,
+      onCardIndexChange: (nextCardIdx) => {
+        this.cardIndex = nextCardIdx;
         this.render();
-      });
-      actions.appendChild(prevBtn);
-    }
-
-    const declineBtn = document.createElement('button');
-    declineBtn.type = 'button';
-    declineBtn.className = 'icon-btn decline-btn';
-    declineBtn.textContent = pick(UI_STRINGS.declineSpell, lang);
-    declineBtn.addEventListener('click', () => {
-      const decision = this.pacing.recordTrial(
-        this.activeSpellIndex,
-        {
-          spellId: spell.id,
-          branch: spell.branch,
-          basePower: spell.basePower,
-          intensity: this.currentIntensity,
-          rating: 'declined',
-          solveSeconds: 0,
-          expectedSeconds: 10,
-          retries: 0,
-        },
-        CURRICULUM_SPELLS,
-      );
-      this.startLesson(decision.nextIndex, false, decision.recommendedIntensity);
+      },
+      onJumpToRung: (nextGlobalIdx) => {
+        this.callbacks.onSoundClick?.();
+        const nextSpell = CURRICULUM_SPELLS[nextGlobalIdx];
+        this.startLesson(nextGlobalIdx, false, this.pacing.getIntensity(nextSpell.id));
+      },
+      onDecline: () => {
+        const decision = this.pacing.recordTrial(
+          this.activeSpellIndex,
+          {
+            spellId: spell.id,
+            branch: spell.branch,
+            basePower: spell.basePower,
+            intensity: this.currentIntensity,
+            rating: 'declined',
+            solveSeconds: 0,
+            expectedSeconds: 10,
+            retries: 0,
+          },
+          CURRICULUM_SPELLS,
+        );
+        this.startLesson(decision.nextIndex, false, decision.recommendedIntensity);
+      },
+      onTryDummy: () => this.enterDummyStage(),
+      onSoundSuccess: () => this.callbacks.onSoundSuccess?.(),
+      onRegisterInput: (handle) => {
+        this.activeInput = handle;
+      },
     });
-    actions.appendChild(declineBtn);
-
-    if (this.cardIndex < spell.explanationCards.length - 1) {
-      const nextBtn = document.createElement('button');
-      nextBtn.type = 'button';
-      nextBtn.className = 'primary-btn';
-      nextBtn.textContent = pick(UI_STRINGS.nextStep, lang);
-      nextBtn.addEventListener('click', () => {
-        this.cardIndex += 1;
-        this.render();
-      });
-      actions.appendChild(nextBtn);
-    } else {
-      const tryBtn = document.createElement('button');
-      tryBtn.type = 'button';
-      tryBtn.className = 'primary-btn';
-      tryBtn.textContent = pick(UI_STRINGS.tryOnDummy, lang);
-      tryBtn.addEventListener('click', () => this.enterDummyStage());
-      actions.appendChild(tryBtn);
-    }
-
-    container.appendChild(actions);
   }
 
   private renderDummyStage(spell: SpellDef, container: HTMLElement): void {
@@ -609,11 +551,27 @@ export class CurriculumPreviewUI {
     container.appendChild(dummyHead);
 
     container.appendChild(
-      this.renderTrackPowerDial(spell, this.currentIntensity, (nextIdx, nextInt) => {
+      this.renderTrackPowerDial(spell, this.currentIntensity, (nextIdx, nextInt, changedRung) => {
         this.activeSpellIndex = nextIdx;
         this.currentIntensity = nextInt;
-        this.pacing.setIntensity(CURRICULUM_SPELLS[nextIdx].id, nextInt);
-        this.enterDummyStage();
+        const nextSpell = CURRICULUM_SPELLS[nextIdx];
+        this.pacing.setIntensity(nextSpell.id, nextInt);
+        if (changedRung && !this.pacing.learnedSpellIds.has(nextSpell.id)) {
+          this.lastFeedback = {
+            kind: 'info',
+            text:
+              lang === 'de'
+                ? `✨ Neue Stufe: „${nextSpell.name.de}“! Klicke auf „📖 Erklärung zeigen“, wenn dein Lehrer es erst erklären soll.`
+                : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Show Lesson” if you want the teacher to explain it first.`,
+          };
+          this.stage = 'dummy';
+          this.currentRiddle = nextSpell.generate(nextInt);
+          this.riddleStartMs = performance.now();
+          this.riddleRetries = 0;
+          this.render();
+        } else {
+          this.enterDummyStage();
+        }
       }),
     );
 

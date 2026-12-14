@@ -171,14 +171,22 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Schriftliches Dividieren (Treppchen-Trick) bei 744 : 6: Immer 4 Schritte wiederholen — ① Wie oft passt 6 hinein? ② Rückrechnen (mal 6) ③ Rest abziehen ④ Nächste Ziffer herunterholen!',
-          en: 'Written long division (staircase method) for 744 ÷ 6: repeat 4 crisp steps — ① How many 6s fit? ② Multiply back (× 6) ③ Subtract remainder ④ Bring down next digit!',
+          de: 'Eine riesige Zahl teilen klingt wild — aber mit dem Treppchen-Trick machen wir sie Stück für Stück winzig! Wir wiederholen immer nur 4 Mini-Schritte: Teilen → Malnehmen → Abziehen → nächste Ziffer runterholen.',
+          en: 'Dividing a giant number sounds scary — until you use the staircase trick! Just repeat 4 tiny steps over and over: Divide → Multiply back → Subtract → Bring down the next digit.',
+        },
+        example: {
+          de: '744 : 6  →  erst 7 : 6 = 1, Rest 1',
+          en: '744 ÷ 6  →  start with 7 ÷ 6 = 1, remainder 1',
         },
       },
       {
         text: {
-          de: 'Passt der Teiler einmal 0-mal in eine Ziffer (wie bei 816 : 4 → 1 : 4 = 0), schreibst du einfach 0 ins Ergebnis und holst die nächste Ziffer herunter → 16 : 4 = 4 → Ergebnis 204!',
-          en: 'If the divisor fits 0 times (like 816 ÷ 4 → 1 ÷ 4 = 0), write 0 in the quotient and bring down the next digit → 16 ÷ 4 = 4 → answer 204!',
+          de: 'Und was, wenn der Teiler mal gar nicht hineinpasst — wie bei 1 : 4? Keine Panik! Schreib einfach eine 0 ins Ergebnis und hol sofort die nächste Ziffer dazu!',
+          en: 'And what if the divisor doesn’t fit at all — like 1 ÷ 4? No panic! Just write a 0 in your answer and bring down the next digit right away!',
+        },
+        example: {
+          de: '816 : 4  →  1 : 4 = 0  →  16 : 4 = 4  →  204',
+          en: '816 ÷ 4  →  1 ÷ 4 = 0  →  16 ÷ 4 = 4  →  204',
         },
       },
     ],
@@ -466,14 +474,22 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Schriftliches Multiplizieren bei 23 · 14: Zuerst multiplizierst du 23 mit der Zehnerziffer 1 (End-Null 0 für die Zehner → 230), dann 23 mit der Einerziffer 4 (→ 92, Überträge merken!).',
-          en: 'Written multiplication for 23 × 14: first multiply 23 by the tens digit 1 (trailing 0 for tens → 230), then 23 by the ones digit 4 (→ 92, carrying tens!).',
+          de: 'Zwei große Zahlen malnehmen? In der Schmiede zerlegen wir die zweite Zahl einfach in Zehner und Einer! Zuerst mal die Zehner (darum die 0 hinten!), dann mal die Einer.',
+          en: 'Multiplying two big numbers? At my forge, we just split the second number into tens and ones! Multiply by the tens first (that’s why we put a 0 at the end!), then by the ones.',
+        },
+        example: {
+          de: '23 · 14  →  23 · 10 = 230   und   23 · 4 = 92',
+          en: '23 × 14  →  23 × 10 = 230   and   23 × 4 = 92',
         },
       },
       {
         text: {
-          de: 'Zum Schluss addierst du beide Teilprodukte Spalte für Spalte von rechts nach links: 230 + 92 = 322! So trainierst du Malnehmen UND schriftliches Addieren zusammen!',
-          en: 'Finally, add both partial products column by column from right to left: 230 + 92 = 322! This trains multiplication AND written column addition together!',
+          de: 'Jetzt liegen beide Teil-Ergebnisse schön ordentlich untereinander! Einfach Spalte für Spalte von rechts nach links zusammenzählen — fertig geschmiedet!',
+          en: 'Now both partial answers sit neatly stacked in columns! Just add them column by column from right to left — forged and finished!',
+        },
+        example: {
+          de: '230 + 92 = 322',
+          en: '230 + 92 = 322',
         },
       },
     ],

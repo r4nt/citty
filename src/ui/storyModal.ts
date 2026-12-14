@@ -25,7 +25,7 @@ import {
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { CosmeticSlot, getCosmeticsBySlot } from '../math/wardrobe';
 import { renderDiagramSVG } from './diagrams';
-import { createEquationSolverWidget } from './equationSolver';
+import { renderCharacterLessonStage } from './lessonStage';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
 
 export type StoryPhase =
@@ -920,7 +920,7 @@ export class StoryModalUI {
   private renderTrackPowerDial(
     spell: SpellDef,
     intensity: IntensityLevel,
-    onStep: (nextSpellIdx: number, nextIntensity: IntensityLevel) => void,
+    onStep: (nextSpellIdx: number, nextIntensity: IntensityLevel, changedRung: boolean) => void,
   ): HTMLElement {
     const lang = getLang();
     const wrap = document.createElement('div');
@@ -946,7 +946,7 @@ export class StoryModalUI {
     minus.addEventListener('click', () => {
       if (!canDown) return;
       const idx = findGlobalSpellIndex(CURRICULUM_SPELLS, downStep.spellId);
-      if (idx >= 0) onStep(idx, downStep.intensity);
+      if (idx >= 0) onStep(idx, downStep.intensity, downStep.changedRung);
     });
 
     const pill = document.createElement('span');
@@ -963,7 +963,7 @@ export class StoryModalUI {
     plus.addEventListener('click', () => {
       if (!canUp) return;
       const idx = findGlobalSpellIndex(CURRICULUM_SPELLS, upStep.spellId);
-      if (idx >= 0) onStep(idx, upStep.intensity);
+      if (idx >= 0) onStep(idx, upStep.intensity, upStep.changedRung);
     });
 
     wrap.append(label, minus, pill, plus);
@@ -1482,70 +1482,125 @@ export class StoryModalUI {
     spellCard.appendChild(head);
 
     if (m.stage === 'lesson') {
-      const card = spell.explanationCards[m.cardIndex];
-      const badge = document.createElement('div');
-      badge.className = 'lesson-step-badge';
-      badge.textContent = `${pick(UI_STRINGS.stepOf, lang)} ${m.cardIndex + 1} / ${spell.explanationCards.length}`;
-      spellCard.appendChild(badge);
-
-      if (card.diagram) {
-        const dBox = document.createElement('div');
-        dBox.className = 'diagram-box';
-        dBox.innerHTML = renderDiagramSVG(card.diagram, lang);
-        spellCard.appendChild(dBox);
+      renderCharacterLessonStage({
+        spell,
+        cardIndex: m.cardIndex,
+        container: spellCard,
+        feedback: m.feedback,
+        onPickAnother: () => {
+          m.stage = 'choose';
+          m.feedback = null;
+          this.render();
+        },
+        onCardIndexChange: (nextCardIdx) => {
+          m.cardIndex = nextCardIdx;
+          m.feedback = null;
+          this.render();
+        },
+        onJumpToRung: (nextGlobalIdx) => {
+          this.callbacks.onSoundClick();
+          const nextSpell = CURRICULUM_SPELLS[nextGlobalIdx];
+          m.spellIndex = nextGlobalIdx;
+          m.intensity = this.pacing.getIntensity(nextSpell.id);
+          m.cardIndex = 0;
+          m.stage = 'lesson';
+          m.feedback = null;
+          this.render();
+        },
+        onDecline: () => {
+          const dec = this.pacing.recordTrial(
+            m.spellIndex,
+            {
+              spellId: spell.id,
+              branch: spell.branch,
+              basePower: spell.basePower,
+              intensity: m.intensity,
+              rating: 'declined',
+              solveSeconds: 0,
+              expectedSeconds: 10,
+              retries: 0,
+            },
+            CURRICULUM_SPELLS,
+          );
+          m.spellIndex = dec.nextIndex;
+          m.intensity = dec.recommendedIntensity;
+          m.cardIndex = 0;
+          m.stage = 'lesson';
+          m.feedback = { kind: 'info', text: pick(dec.reason, lang) };
+          this.callbacks.onStoryUpdated();
+          this.render();
+        },
+        onTryDummy: () => {
+          m.stage = 'dummy';
+          m.riddle = spell.generate(m.intensity);
+          m.startMs = performance.now();
+          m.retries = 0;
+          m.feedback = null;
+          this.render();
+        },
+        onSoundSuccess: () => this.callbacks.onSoundSuccess(),
+        onRegisterInput: (handle) => {
+          this.activeInput = handle;
+        },
+      });
+    } else if (m.stage === 'dummy') {
+      if (!m.riddle) {
+        m.riddle = spell.generate(m.intensity);
+        m.startMs = performance.now();
       }
+      const riddle = m.riddle;
 
-      const txt = document.createElement('p');
-      txt.className = 'lesson-text';
-      txt.textContent = pick(card.text, lang);
-      spellCard.appendChild(txt);
+      const dHead = document.createElement('div');
+      dHead.className = 'dummy-banner';
+      dHead.textContent = `🎯 ${pick(UI_STRINGS.dummyTitle, lang)}`;
+      spellCard.appendChild(dHead);
 
-      if (card.equationDemo) {
-        this.activeInput = createEquationSolverWidget(
-          card.equationDemo,
-          lang,
-          () => {
-            this.callbacks.onSoundSuccess();
-          },
-          {
-            mode: 'teacher-demo',
-            teacherName: pick(spell.teacherName, lang),
-          },
-        );
-        spellCard.appendChild(this.activeInput.element);
-      }
+      spellCard.appendChild(
+        this.renderTrackPowerDial(spell, m.intensity, (nextIdx, nextInt, changedRung) => {
+          m.spellIndex = nextIdx;
+          m.intensity = nextInt;
+          const nextSpell = CURRICULUM_SPELLS[nextIdx];
+          this.pacing.setIntensity(nextSpell.id, nextInt);
+          m.riddle = nextSpell.generate(nextInt);
+          m.startMs = performance.now();
+          m.retries = 0;
+          m.feedback =
+            changedRung && !this.pacing.learnedSpellIds.has(nextSpell.id)
+              ? {
+                  kind: 'info',
+                  text:
+                    lang === 'de'
+                      ? `✨ Neue Stufe: „${nextSpell.name.de}“! Klicke auf „📖 Erklärung zeigen“, um die Lektion zu sehen.`
+                      : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Show Lesson” to see the teacher’s explanation first.`,
+                }
+              : null;
+          this.render();
+        }),
+      );
 
-      const actions = document.createElement('div');
-      actions.className = 'lesson-actions';
+      const dummyActionsRow = document.createElement('div');
+      dummyActionsRow.className = 'preview-tier-row';
+      dummyActionsRow.style.justifyContent = 'center';
 
-      const backToChoose = document.createElement('button');
-      backToChoose.type = 'button';
-      backToChoose.className = 'icon-btn';
-      backToChoose.textContent = lang === 'de' ? '← Andere Wahl' : '← Pick Another';
-      backToChoose.addEventListener('click', () => {
-        m.stage = 'choose';
+      const lessonBtn = document.createElement('button');
+      lessonBtn.type = 'button';
+      lessonBtn.className = 'mini-btn';
+      lessonBtn.style.flex = '0 0 auto';
+      lessonBtn.textContent = lang === 'de' ? '📖 Erklärung zeigen' : '📖 Show Lesson';
+      lessonBtn.addEventListener('click', () => {
+        m.stage = 'lesson';
+        m.cardIndex = 0;
         m.feedback = null;
         this.render();
       });
-      actions.appendChild(backToChoose);
+      dummyActionsRow.appendChild(lessonBtn);
 
-      if (m.cardIndex > 0) {
-        const back = document.createElement('button');
-        back.type = 'button';
-        back.className = 'icon-btn';
-        back.textContent = pick(UI_STRINGS.prevStep, lang);
-        back.addEventListener('click', () => {
-          m.cardIndex -= 1;
-          this.render();
-        });
-        actions.appendChild(back);
-      }
-
-      const decline = document.createElement('button');
-      decline.type = 'button';
-      decline.className = 'icon-btn decline-btn';
-      decline.textContent = pick(UI_STRINGS.declineSpell, lang);
-      decline.addEventListener('click', () => {
+      const tooHardBtn = document.createElement('button');
+      tooHardBtn.type = 'button';
+      tooHardBtn.className = 'mini-btn';
+      tooHardBtn.style.flex = '0 0 auto';
+      tooHardBtn.textContent = lang === 'de' ? '🐢 Zu schwer · kleinerer Schritt' : '🐢 Too hard · smaller step';
+      tooHardBtn.addEventListener('click', () => {
         const dec = this.pacing.recordTrial(
           m.spellIndex,
           {
@@ -1560,74 +1615,18 @@ export class StoryModalUI {
           },
           CURRICULUM_SPELLS,
         );
+        const easierSpell = CURRICULUM_SPELLS[dec.nextIndex];
         m.spellIndex = dec.nextIndex;
         m.intensity = dec.recommendedIntensity;
-        m.cardIndex = 0;
-        m.stage = 'lesson';
+        m.riddle = easierSpell.generate(dec.recommendedIntensity);
+        m.startMs = performance.now();
+        m.retries = 0;
         m.feedback = { kind: 'info', text: pick(dec.reason, lang) };
         this.callbacks.onStoryUpdated();
         this.render();
       });
-      actions.appendChild(decline);
-
-      if (m.cardIndex < spell.explanationCards.length - 1) {
-        const next = document.createElement('button');
-        next.type = 'button';
-        next.className = 'primary-btn';
-        next.textContent = pick(UI_STRINGS.nextStep, lang);
-        next.addEventListener('click', () => {
-          m.cardIndex += 1;
-          this.render();
-        });
-        actions.appendChild(next);
-      } else {
-        const tryBtn = document.createElement('button');
-        tryBtn.type = 'button';
-        tryBtn.className = 'primary-btn';
-        tryBtn.textContent = pick(UI_STRINGS.tryOnDummy, lang);
-        tryBtn.addEventListener('click', () => {
-          m.stage = 'dummy';
-          m.riddle = spell.generate(m.intensity);
-          m.startMs = performance.now();
-          m.retries = 0;
-          m.feedback = null;
-          this.render();
-        });
-        actions.appendChild(tryBtn);
-      }
-
-      if (m.feedback) {
-        const fb = document.createElement('div');
-        fb.className = `math-feedback ${m.feedback.kind}`;
-        fb.textContent = m.feedback.text;
-        spellCard.appendChild(fb);
-      }
-      spellCard.appendChild(actions);
-    } else if (m.stage === 'dummy') {
-      if (!m.riddle) {
-        m.riddle = spell.generate(m.intensity);
-        m.startMs = performance.now();
-      }
-      const riddle = m.riddle;
-
-      const dHead = document.createElement('div');
-      dHead.className = 'dummy-banner';
-      dHead.textContent = `🎯 ${pick(UI_STRINGS.dummyTitle, lang)}`;
-      spellCard.appendChild(dHead);
-
-      spellCard.appendChild(
-        this.renderTrackPowerDial(spell, m.intensity, (nextIdx, nextInt) => {
-          m.spellIndex = nextIdx;
-          m.intensity = nextInt;
-          const nextSpell = CURRICULUM_SPELLS[nextIdx];
-          this.pacing.setIntensity(nextSpell.id, nextInt);
-          m.riddle = nextSpell.generate(nextInt);
-          m.startMs = performance.now();
-          m.retries = 0;
-          m.feedback = null;
-          this.render();
-        }),
-      );
+      dummyActionsRow.appendChild(tooHardBtn);
+      spellCard.appendChild(dummyActionsRow);
 
       if (riddle.diagram) {
         const dBox = document.createElement('div');
