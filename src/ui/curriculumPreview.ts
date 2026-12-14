@@ -650,13 +650,17 @@ export class CurriculumPreviewUI {
     }
 
     const prompt = document.createElement('div');
-    prompt.className = 'riddle-prompt';
+    prompt.className =
+      riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     prompt.textContent = pick(riddle.prompt, lang);
+    container.appendChild(prompt);
 
-    const expr = document.createElement('div');
-    expr.className = 'riddle-expression';
-    expr.textContent = riddle.expression;
-    container.append(prompt, expr);
+    if (riddle.expression.trim().length > 0) {
+      const expr = document.createElement('div');
+      expr.className = 'riddle-expression';
+      expr.textContent = riddle.expression;
+      container.appendChild(expr);
+    }
 
     if (this.lastFeedback) {
       const fb = document.createElement('div');
@@ -1328,13 +1332,24 @@ export class CurriculumPreviewUI {
       riddleCard.appendChild(diag);
     }
 
+    if (riddle.riddleStyle === 'word-problem') {
+      const wpTag = document.createElement('div');
+      wpTag.className = 'word-problem-badge';
+      wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
+      riddleCard.appendChild(wpTag);
+    }
+
     const pr = document.createElement('div');
-    pr.className = 'riddle-prompt';
+    pr.className =
+      riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
-    const ex = document.createElement('div');
-    ex.className = 'riddle-expression';
-    ex.textContent = riddle.expression;
-    riddleCard.append(pr, ex);
+    riddleCard.appendChild(pr);
+    if (riddle.expression.trim().length > 0) {
+      const ex = document.createElement('div');
+      ex.className = 'riddle-expression';
+      ex.textContent = riddle.expression;
+      riddleCard.appendChild(ex);
+    }
 
     if (this.battleFeedback) {
       const fb = document.createElement('div');

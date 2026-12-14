@@ -1643,12 +1643,16 @@ export class StoryModalUI {
       }
 
       const pr = document.createElement('div');
-      pr.className = 'riddle-prompt';
+      pr.className =
+        riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
       pr.textContent = pick(riddle.prompt, lang);
-      const ex = document.createElement('div');
-      ex.className = 'riddle-expression';
-      ex.textContent = riddle.expression;
-      spellCard.append(pr, ex);
+      spellCard.appendChild(pr);
+      if (riddle.expression.trim().length > 0) {
+        const ex = document.createElement('div');
+        ex.className = 'riddle-expression';
+        ex.textContent = riddle.expression;
+        spellCard.appendChild(ex);
+      }
 
       if (m.feedback) {
         const fb = document.createElement('div');
@@ -1840,12 +1844,16 @@ export class StoryModalUI {
       card.appendChild(wpTag);
     }
     const pr = document.createElement('div');
-    pr.className = 'riddle-prompt';
+    pr.className =
+      riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
-    const ex = document.createElement('div');
-    ex.className = 'riddle-expression';
-    ex.textContent = riddle.expression;
-    card.append(pr, ex);
+    card.appendChild(pr);
+    if (riddle.expression.trim().length > 0) {
+      const ex = document.createElement('div');
+      ex.className = 'riddle-expression';
+      ex.textContent = riddle.expression;
+      card.appendChild(ex);
+    }
 
     if (m.feedback) {
       const fb = document.createElement('div');
@@ -2010,12 +2018,16 @@ export class StoryModalUI {
       card.appendChild(wpTag);
     }
     const pr = document.createElement('div');
-    pr.className = 'riddle-prompt';
+    pr.className =
+      riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
-    const ex = document.createElement('div');
-    ex.className = 'riddle-expression';
-    ex.textContent = riddle.expression;
-    card.append(pr, ex);
+    card.appendChild(pr);
+    if (riddle.expression.trim().length > 0) {
+      const ex = document.createElement('div');
+      ex.className = 'riddle-expression';
+      ex.textContent = riddle.expression;
+      card.appendChild(ex);
+    }
 
     if (m.feedback) {
       const fb = document.createElement('div');
@@ -2167,12 +2179,16 @@ export class StoryModalUI {
       card.appendChild(wpTag);
     }
     const pr = document.createElement('div');
-    pr.className = 'riddle-prompt';
+    pr.className =
+      riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
-    const ex = document.createElement('div');
-    ex.className = 'riddle-expression';
-    ex.textContent = riddle.expression;
-    card.append(pr, ex);
+    card.appendChild(pr);
+    if (riddle.expression.trim().length > 0) {
+      const ex = document.createElement('div');
+      ex.className = 'riddle-expression';
+      ex.textContent = riddle.expression;
+      card.appendChild(ex);
+    }
 
     if (m.feedback) {
       const fb = document.createElement('div');
@@ -2447,12 +2463,16 @@ export class StoryModalUI {
       card.appendChild(wpTag);
     }
     const pr = document.createElement('div');
-    pr.className = 'riddle-prompt';
+    pr.className =
+      riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
-    const ex = document.createElement('div');
-    ex.className = 'riddle-expression';
-    ex.textContent = riddle.expression;
-    card.append(pr, ex);
+    card.appendChild(pr);
+    if (riddle.expression.trim().length > 0) {
+      const ex = document.createElement('div');
+      ex.className = 'riddle-expression';
+      ex.textContent = riddle.expression;
+      card.appendChild(ex);
+    }
 
     if (m.feedback) {
       const fb = document.createElement('div');

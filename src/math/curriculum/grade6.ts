@@ -764,7 +764,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: `L-förmiger Burghof: Großes Rechteck (${bigW} m × ${bigH} m) minus eine Ecke (${cutW} m × ${cutH} m). Fläche?`,
           en: `L-shaped courtyard: big rectangle (${bigW} m × ${bigH} m) minus a cutout corner (${cutW} m × ${cutH} m). Total area?`,
         },
-        expression: `(${bigW} · ${bigH}) − (${cutW} · ${cutH}) = ? m²`,
+        expression: '',
         expected: { kind: 'integer', numberValue: area, unit: 'm²' },
         hint: {
           de: `Großes Rechteck = ${bigW * bigH} m², Ecke = ${cutW * cutH} m². Jetzt abziehen!`,
@@ -835,7 +835,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: `Ein Aquarium ist ${lDm * 10} cm lang, ${wDm * 10} cm breit und ${hDm * 10} cm hoch. Wie viele Liter Wasser passen hinein?`,
           en: `An aquarium is ${lDm * 10} cm long, ${wDm * 10} cm wide, and ${hDm * 10} cm high. How many Liters of water fit inside?`,
         },
-        expression: `${lDm} dm × ${wDm} dm × ${hDm} dm = ? L`,
+        expression: '',
         expected: { kind: 'integer', numberValue: lDm * wDm * hDm, unit: 'L' },
         hint: {
           de: `Erst in dm umwandeln (${lDm} · ${wDm} · ${hDm} dm³), und 1 dm³ = 1 Liter!`,

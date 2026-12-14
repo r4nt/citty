@@ -301,7 +301,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
             ? `Isosceles triangle: top angle γ = ${top}°. How big is each equal base angle α?`
             : `Isosceles triangle: both equal base angles are ${base}°. Find the top angle γ!`,
         },
-        expression: askBase ? `2·α + ${top}° = 180° → α = ?°` : `${base}° + ${base}° + γ = 180°`,
+        expression: askBase ? `γ = ${top}° → α = ?°` : `α = β = ${base}° → γ = ?°`,
         expected: { kind: 'integer', numberValue: askBase ? base : top, unit: '°' },
         hint: askBase
           ? { de: `Erst 180° − ${top}° = ${180 - top}°, dann durch 2 teilen!`, en: `First 180° − ${top}° = ${180 - top}°, then divide by 2!` }
@@ -397,7 +397,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: `In jedem Viereck ist die Winkelsumme 360° (2 Dreiecke!). α=${a}°, β=${b}°, γ=${c}° → δ = ?`,
           en: `Every quadrilateral’s angles sum to 360° (2 triangles!). α=${a}°, β=${b}°, γ=${c}° → δ = ?`,
         },
-        expression: `360° − (${a}° + ${b}° + ${c}°) = ?°`,
+        expression: `α = ${a}°, β = ${b}°, γ = ${c}° → δ = ?°`,
         expected: { kind: 'integer', numberValue: d, unit: '°' },
         hint: { de: `${a} + ${b} + ${c} = ${a + b + c}. Ziehe das von 360° ab!`, en: `${a} + ${b} + ${c} = ${a + b + c}. Subtract from 360°!` },
         expectedSeconds: 18,
@@ -700,7 +700,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
             de: `Klassische 7.-Klasse-Schulaufgabe: Ein Rechteck ist doppelt so lang wie breit (Breite = x, Länge = 2x). Der Umfang beträgt ${perim} cm. Stelle die Umfangs-Gleichung auf und löse sie!`,
             en: `Classic Grade 7 Exam: A rectangle is twice as long as it is wide (width = x, length = 2x). Its perimeter is ${perim} cm. Write the perimeter equation and solve it!`,
           },
-          expression: '✍️  2 · (? + ?) = ?   →   ⚖️  x = ?',
+          expression: '✍️  ? = ?   →   ⚖️  x = ?',
           expected: {
             kind: 'equation',
             equationSpec: {
@@ -731,7 +731,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: `Kino-Vergleich: ${a} Kinokarten (je x €) plus ${b} € Popcorn kosten genauso viel wie ${c} Kinokarten plus ${d} € Snacks. Stelle die Gleichung auf und löse sie!`,
           en: `Cinema Deal: ${a} movie tickets (x € each) plus ${b} € popcorn cost the exact same as ${c} tickets plus ${d} € snacks. Write the equation and solve it!`,
         },
-        expression: '✍️  ?x + ? = ?x + ?   →   ⚖️  x = ?',
+        expression: '✍️  ? = ?   →   ⚖️  x = ?',
         expected: {
           kind: 'equation',
           equationSpec: {
@@ -797,7 +797,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
             de: `Ein Zauberumhang kostet ${orig} € und hat ${disc} % Rabatt. Was ist der neue Preis?`,
             en: `A magic cloak costs ${orig} € with ${disc}% off. What is the sale price?`,
           },
-          expression: `${orig} € − ${disc} % = ? €`,
+          expression: '',
           expected: { kind: 'integer', numberValue: finalPrice, unit: '€' },
           hint: {
             de: `${disc} % von ${orig} € sind ${(orig * disc) / 100} €. Ziehe das von ${orig} € ab!`,
@@ -817,7 +817,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
             de: `Du legst ${capital} € für 1 Jahr zu ${rate} % Jahreszins an. Wie viel Euro Zinsen bekommst du?`,
             en: `You deposit ${capital} € for 1 year at ${rate}% annual interest. How many euros of interest do you earn?`,
           },
-          expression: `${rate} % von ${capital} € = ? €`,
+          expression: '',
           expected: { kind: 'integer', numberValue: interest, unit: '€' },
           hint: {
             de: `1 % von ${capital} € sind ${capital / 100} €. Mal ${rate}!`,

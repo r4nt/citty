@@ -424,10 +424,11 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
               de: `Tabelle: Mo = ${a}, Di = ${b}. Wie viele mehr am stärkeren Tag?`,
               en: `Table: Mon = ${a}, Tue = ${b}. How many more on the busier day?`,
             },
-            expression: `${big} − ${small} = ?`,
+            expression: '',
             expected: { kind: 'integer', numberValue: big - small },
             hint: { de: `Ziehe die kleinere Zahl von der größeren ab.`, en: `Subtract the smaller from the bigger.` },
             expectedSeconds: 12,
+            riddleStyle: 'word-problem',
           };
         }
         return {
@@ -435,10 +436,11 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
             de: `Laternentabelle: Mo = ${a}, Di = ${b}, Mi = ${c}. Wie viele insgesamt?`,
             en: `Lantern table: Mon = ${a}, Tue = ${b}, Wed = ${c}. Total altogether?`,
           },
-          expression: `${a} + ${b} + ${c} = ?`,
+          expression: '',
           expected: { kind: 'integer', numberValue: a + b + c },
           hint: { de: `Addiere erst ${a} + ${b} = ${a + b}, dann + ${c}.`, en: `Add ${a} + ${b} = ${a + b}, then + ${c}.` },
           expectedSeconds: 15,
+          riddleStyle: 'word-problem',
         };
       }
       const total = pickOne(intensity === 1 ? [6, 8, 10] : [8, 10, 12]);

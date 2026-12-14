@@ -473,7 +473,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
             de: `Ein Hof hat ${h} Reihen mit je ${w} Steinfliesen — aber ${cut} Fliesen fehlen für ein Blumenbeet! Wie viele Fliesen liegen?`,
             en: `A courtyard has ${h} rows of ${w} stone tiles — minus ${cut} tiles removed for a flower bed! How many tiles remain?`,
           },
-          expression: `${h} · ${w} − ${cut} = ?`,
+          expression: '',
           expected: { kind: 'integer', numberValue: w * h - cut },
           hint: {
             de: `Volles Rechteck: ${h} · ${w} = ${h * w}. Jetzt − ${cut}!`,

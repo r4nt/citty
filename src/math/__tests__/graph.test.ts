@@ -141,7 +141,35 @@ describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () =>
           expect(wp!.prompt.en.length).toBeGreaterThan(25);
           expect(wp!.prompt.de).not.toContain('NaN');
           expect(wp!.prompt.en).not.toContain('NaN');
+          // Word problems must NEVER spoil the equation directly in `expression`!
+          expect(
+            wp!.expression,
+            `Word problem "${id}" must not reveal an equation in expression`,
+          ).toBe('');
           expect(validateAnswer(wp!.expected, toCorrectUserAnswer(wp!.expected)).correct).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('never leaks an arithmetic or algebra equation in expression for any inline word-problem across all 60 spells', () => {
+    const intensities: IntensityLevel[] = [-1, 0, 1, 2];
+    const spoilerOpPattern = /[+\-−·×:÷*]/;
+
+    for (const spell of CURRICULUM_SPELLS) {
+      for (const intensity of intensities) {
+        for (let run = 0; run < 8; run++) {
+          const r = spell.generate(intensity);
+          if (r.riddleStyle !== 'word-problem') continue;
+          // Allow only the blank modeling placeholder "✍️  ? = ?   →   ⚖️  x = ?" or empty string
+          expect(
+            spoilerOpPattern.test(r.expression),
+            `Inline word problem ${spell.id} (intensity ${intensity}) leaked equation in expression: "${r.expression}"`,
+          ).toBe(false);
+          expect(
+            /\d/.test(r.expression),
+            `Inline word problem ${spell.id} (intensity ${intensity}) leaked numbers in expression: "${r.expression}"`,
+          ).toBe(false);
         }
       }
     }
