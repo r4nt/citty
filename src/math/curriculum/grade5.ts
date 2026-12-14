@@ -784,32 +784,29 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           expectedSeconds: 11,
         };
       }
-      // Clock hand angle or full-turn remainder!
-      const hours = intensity === 1 ? pickOne([1, 2, 3, 4, 5, 6]) : randInt(2, 11);
       if (intensity === 1) {
+        const a = randInt(25, 145);
         return {
           prompt: {
-            de: `Eine Uhr teilt 360° in 12 Stunden (1 Stunde = 30°). Welchen Winkel überstreicht der Stundenzeiger in ${hours} Stunden?`,
-            en: `A clock splits 360° into 12 hours (1 hour = 30°). How many degrees does the hour hand turn in ${hours} hours?`,
+            de: 'Ergänze zum gestreckten Winkel (180°)!',
+            en: 'Find the supplementary angle to 180°!',
           },
-          expression: '',
-          expected: { kind: 'integer', numberValue: hours * 30, unit: '°' },
-          hint: { de: `Jede Stunde sind 360° : 12 = 30°. Rechne ${hours} · 30°!`, en: `Each hour is 360° ÷ 12 = 30°. Compute ${hours} × 30°!` },
-          expectedSeconds: 14,
-          riddleStyle: 'word-problem',
+          expression: `${a}° + ?° = 180°`,
+          expected: { kind: 'integer', numberValue: 180 - a, unit: '°' },
+          hint: { de: `Rechne 180° − ${a}°!`, en: `Compute 180° − ${a}°!` },
+          expectedSeconds: 13,
         };
       }
       const a = randInt(45, 220);
       return {
         prompt: {
-          de: `Ein Vollwinkel hat 360°. Ein Sektor misst ${a}°. Wie groß ist der Rest-Winkel zum Vollkreis?`,
-          en: `A full circle is 360°. One sector measures ${a}°. How large is the remaining reflex angle?`,
+          de: 'Ergänze zum Vollwinkel (360°)!',
+          en: 'Find the remaining angle to a full 360° circle!',
         },
-        expression: '',
+        expression: `${a}° + ?° = 360°`,
         expected: { kind: 'integer', numberValue: 360 - a, unit: '°' },
         hint: { de: `Ergänze von ${a}° bis 360°!`, en: `Count up from ${a}° to 360°!` },
         expectedSeconds: 14,
-        riddleStyle: 'word-problem',
       };
     },
   },
@@ -887,18 +884,17 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           expectedSeconds: 13,
         };
       }
-      // 2 steps: m² -> cm² (×10,000) or a -> m² (1 a = 100 m²)
-      const a = randInt(2, 7);
+      // 2 steps: Ar (a) -> m² (1 a = 100 m²)
+      const a = randInt(2, 9);
       return {
         prompt: {
-          de: `Ein Bauerngarten hat ${a} Ar (1 a = 100 m²). Wie viele Quadratmeter (m²) sind das?`,
-          en: `A garden measures ${a} Ar (1 a = 100 m²). How many square meters (m²) is that?`,
+          de: 'Wandle Ar (a) in Quadratmeter (m²) um! (1 a = 100 m²)',
+          en: 'Convert Ar (a) into square meters (m²)! (1 a = 100 m²)',
         },
-        expression: '',
+        expression: `${a} a = ? m²`,
         expected: { kind: 'integer', numberValue: a * 100, unit: 'm²' },
         hint: { de: `1 Ar (a) = 100 m² → ${a} · 100!`, en: `1 Ar (a) = 100 m² → ${a} × 100!` },
-        expectedSeconds: 14,
-        riddleStyle: 'word-problem',
+        expectedSeconds: 13,
       };
     },
   },

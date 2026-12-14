@@ -761,17 +761,16 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
       const area = bigW * bigH - cutW * cutH;
       return {
         prompt: {
-          de: `L-förmiger Burghof: Großes Rechteck (${bigW} m × ${bigH} m) minus eine Ecke (${cutW} m × ${cutH} m). Fläche?`,
-          en: `L-shaped courtyard: big rectangle (${bigW} m × ${bigH} m) minus a cutout corner (${cutW} m × ${cutH} m). Total area?`,
+          de: 'Zusammengesetzte Fläche: Großes Rechteck minus ausgeschnittene Ecke!',
+          en: 'Composite area: big rectangle minus corner cutout!',
         },
-        expression: '',
+        expression: `(${bigW} m × ${bigH} m) − (${cutW} m × ${cutH} m) = ? m²`,
         expected: { kind: 'integer', numberValue: area, unit: 'm²' },
         hint: {
           de: `Großes Rechteck = ${bigW * bigH} m², Ecke = ${cutW * cutH} m². Jetzt abziehen!`,
           en: `Big rectangle = ${bigW * bigH} m², cutout = ${cutW * cutH} m². Subtract!`,
         },
         expectedSeconds: 18,
-        riddleStyle: 'word-problem',
       };
     },
   },
@@ -826,23 +825,27 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           expectedSeconds: 12,
         };
       }
-      // Aquarium word problem: cm -> dm -> Liters!
-      const lDm = randInt(3, 8);
-      const wDm = randInt(2, 5);
-      const hDm = randInt(2, 5);
+      if (intensity === 1) {
+        const liters = randInt(3, 18);
+        return {
+          prompt: { de: 'Wandle Kubikzentimeter (cm³) in Liter (dm³) um!', en: 'Convert cm³ into Liters (dm³)!' },
+          expression: `${liters * 1000} cm³ = ? L`,
+          expected: { kind: 'integer', numberValue: liters, unit: 'L' },
+          hint: { de: '1000 cm³ = 1 dm³ = 1 L (3 Nullen streichen)!', en: '1000 cm³ = 1 dm³ = 1 L (drop 3 zeros)!' },
+          expectedSeconds: 13,
+        };
+      }
+      const m3 = randInt(1, 5);
+      const dm3 = pickOne([150, 250, 400, 500, 750]);
       return {
-        prompt: {
-          de: `Ein Aquarium ist ${lDm * 10} cm lang, ${wDm * 10} cm breit und ${hDm * 10} cm hoch. Wie viele Liter Wasser passen hinein?`,
-          en: `An aquarium is ${lDm * 10} cm long, ${wDm * 10} cm wide, and ${hDm * 10} cm high. How many Liters of water fit inside?`,
-        },
-        expression: '',
-        expected: { kind: 'integer', numberValue: lDm * wDm * hDm, unit: 'L' },
+        prompt: { de: 'Wandle alles zusammen in Liter (dm³) um!', en: 'Convert the combined volume into Liters (dm³)!' },
+        expression: `${m3} m³ ${dm3} dm³ = ? L`,
+        expected: { kind: 'integer', numberValue: m3 * 1000 + dm3, unit: 'L' },
         hint: {
-          de: `Erst in dm umwandeln (${lDm} · ${wDm} · ${hDm} dm³), und 1 dm³ = 1 Liter!`,
-          en: `Convert to dm first (${lDm} × ${wDm} × ${hDm} dm³), and 1 dm³ = 1 Liter!`,
+          de: `${m3} m³ = ${m3 * 1000} L, dann + ${dm3} L!`,
+          en: `${m3} m³ = ${m3 * 1000} L, then + ${dm3} L!`,
         },
-        expectedSeconds: 18,
-        riddleStyle: 'word-problem',
+        expectedSeconds: 15,
       };
     },
   },

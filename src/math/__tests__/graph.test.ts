@@ -152,24 +152,28 @@ describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () =>
     }
   });
 
-  it('never leaks an arithmetic or algebra equation in expression for any inline word-problem across all 60 spells', () => {
+  it('keeps all regular drills 100% pure math on -/+ and cleanly separates Story Puzzles (Sachaufgaben)', () => {
     const intensities: IntensityLevel[] = [-1, 0, 1, 2];
     const spoilerOpPattern = /[+\-−·×:÷*]/;
+
+    // 25+ word problems cleanly registered in wordProblems.ts across Grades 1–7!
+    expect(getWordProblemSpellIds().length).toBeGreaterThanOrEqual(25);
 
     for (const spell of CURRICULUM_SPELLS) {
       for (const intensity of intensities) {
         for (let run = 0; run < 8; run++) {
           const r = spell.generate(intensity);
-          if (r.riddleStyle !== 'word-problem') continue;
-          // Allow only the blank modeling placeholder "✍️  ? = ?   →   ⚖️  x = ?" or empty string
-          expect(
-            spoilerOpPattern.test(r.expression),
-            `Inline word problem ${spell.id} (intensity ${intensity}) leaked equation in expression: "${r.expression}"`,
-          ).toBe(false);
-          expect(
-            /\d/.test(r.expression),
-            `Inline word problem ${spell.id} (intensity ${intensity}) leaked numbers in expression: "${r.expression}"`,
-          ).toBe(false);
+          if (spell.id === 'g7-word-equations') {
+            expect(r.riddleStyle).toBe('word-problem');
+            expect(spoilerOpPattern.test(r.expression)).toBe(false);
+            expect(/\d/.test(r.expression)).toBe(false);
+          } else {
+            // Regular math spells NEVER unexpectedly ambush the player with a word problem when clicking +/-!
+            expect(
+              r.riddleStyle,
+              `Regular spell "${spell.id}" (intensity ${intensity}) should stay pure math; move story puzzles to wordProblems.ts!`,
+            ).not.toBe('word-problem');
+          }
         }
       }
     }

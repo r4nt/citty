@@ -254,3 +254,36 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
 
   container.appendChild(actions);
 }
+
+/**
+ * Clean 2-pill segmented toggle separating pure numeric/algebra drills from
+ * exam-style Story Puzzles (Sachaufgaben) on the Training Dummy!
+ */
+export function renderPracticeModeToggle(
+  storyMode: boolean,
+  onChange: (nextStoryMode: boolean) => void,
+): HTMLElement {
+  const lang = getLang();
+  const wrap = document.createElement('div');
+  wrap.className = 'practice-mode-toggle';
+  wrap.setAttribute('role', 'group');
+
+  const mathBtn = document.createElement('button');
+  mathBtn.type = 'button';
+  mathBtn.className = `practice-mode-pill ${!storyMode ? 'active' : ''}`;
+  mathBtn.textContent = lang === 'de' ? '🔢 Rechnen' : '🔢 Pure Math';
+  mathBtn.addEventListener('click', () => {
+    if (storyMode) onChange(false);
+  });
+
+  const storyBtn = document.createElement('button');
+  storyBtn.type = 'button';
+  storyBtn.className = `practice-mode-pill ${storyMode ? 'active active-story' : ''}`;
+  storyBtn.textContent = lang === 'de' ? '📖 Textaufgabe' : '📖 Story Puzzle';
+  storyBtn.addEventListener('click', () => {
+    if (!storyMode) onChange(true);
+  });
+
+  wrap.append(mathBtn, storyBtn);
+  return wrap;
+}

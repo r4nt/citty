@@ -56,6 +56,25 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
   },
 
   // ===== GRADE 2 =====
+  'g2-tiling-area': (intensity) => {
+    const w = intensity <= 0 ? randInt(3, 5) : randInt(4, 7);
+    const h = intensity <= 0 ? randInt(2, 4) : randInt(3, 6);
+    const cut = randInt(1, Math.min(4, w - 1));
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Ein Burghof hat ${h} Reihen mit je ${w} Steinfliesen — aber ${cut} Fliesen fehlen für ein Blumenbeet! Wie viele Fliesen liegen noch im Hof?`,
+        en: `A courtyard has ${h} rows of ${w} stone tiles — minus ${cut} tiles removed for a flower bed! How many stone tiles remain?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: w * h - cut },
+      hint: {
+        de: `Volles Rechteck: ${h} · ${w} = ${h * w}. Jetzt − ${cut}!`,
+        en: `Full rectangle: ${h} × ${w} = ${h * w}. Now subtract ${cut}!`,
+      },
+      expectedSeconds: 15,
+    };
+  },
   'g2-add-100': () => {
     const start = randInt(24, 52);
     const off = randInt(6, 15);
@@ -124,6 +143,25 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
   },
 
   // ===== GRADE 3 =====
+  'g3-balance-intro': (intensity) => {
+    const x = intensity <= 0 ? randInt(4, 12) : randInt(5, 16);
+    const b = randInt(3, 9);
+    const total = x + b;
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Geheimzahl-Rätsel: In einer Schatzkiste liegen x Goldmünzen. Ollie legt ${b} weitere Münzen hinein — jetzt sind es zusammen ${total} Münzen! Wie viele waren am Anfang drin?`,
+        en: `Mystery Riddle: A treasure chest holds x gold coins. Ollie drops in ${b} more coins — now there are ${total} coins in total! How many were inside at first?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: x },
+      hint: {
+        de: `Rechne rückwärts: ${total} − ${b} = ?`,
+        en: `Work backwards: ${total} − ${b} = ?`,
+      },
+      expectedSeconds: 15,
+    };
+  },
   'g3-units': () => {
     const bags = randInt(3, 5);
     const bagG = 250;
@@ -159,6 +197,25 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
   },
 
   // ===== GRADE 4 =====
+  'g4-charts-chance': () => {
+    const mon = randInt(14, 28);
+    const tue = randInt(16, 34);
+    const wed = randInt(12, 26);
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Laternentabelle: Am Montag zündet Ollie ${mon} Laternen an, am Dienstag ${tue} und am Mittwoch ${wed}. Wie viele Laternen leuchteten an allen drei Tagen zusammen?`,
+        en: `Lantern Log: Ollie lights ${mon} lanterns on Monday, ${tue} on Tuesday, and ${wed} on Wednesday. How many lanterns did Ollie light over all three days?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: mon + tue + wed },
+      hint: {
+        de: `Addiere erst ${mon} + ${tue} = ${mon + tue}, dann + ${wed}!`,
+        en: `Add ${mon} + ${tue} = ${mon + tue} first, then + ${wed}!`,
+      },
+      expectedSeconds: 18,
+    };
+  },
   'g4-area-perim': () => {
     // Classic Bavarian 4th-grade Probe: garden fence with a gate!
     const w = randInt(8, 15);
@@ -217,6 +274,45 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
   },
 
   // ===== GRADE 5 =====
+  'g5-written-div-multi': () => {
+    const perBox = pickOne([12, 14, 15, 16, 18, 24]);
+    const boxes = randInt(12, 26);
+    const total = perBox * boxes;
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Lager-Aufgabe: In der Schmiede liegen ${total} Zaubersteine. Immer ${perBox} Steine passen in eine Kiste. Wie viele volle Kisten werden gebraucht?`,
+        en: `Workshop Word Problem: The forge has ${total} magic stones. Exactly ${perBox} stones fit in each crate. How many crates are needed?`,
+      },
+      expression: '',
+      expected: {
+        kind: 'written-div',
+        writtenDivSpec: { dividend: total, divisor: perBox, quotient: boxes },
+      },
+      hint: {
+        de: `Teile ${total} schriftlich durch ${perBox}!`,
+        en: `Divide ${total} by ${perBox} using long division!`,
+      },
+      expectedSeconds: 36,
+    };
+  },
+  'g5-angles-circles': () => {
+    const hours = pickOne([2, 3, 4, 5, 6, 7]);
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Turmuhr-Rätsel: Das Ziffernblatt einer Uhr teilt den Vollkreis (360°) in 12 gleich große Stunden. Welchen Winkel überstreicht der Stundenzeiger in ${hours} Stunden?`,
+        en: `Clock-Tower Puzzle: A clock face splits a full 360° circle into 12 equal hours. How many degrees does the hour hand sweep in ${hours} hours?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: hours * 30, unit: '°' },
+      hint: {
+        de: `1 Stunde = 360° : 12 = 30°. Rechne dann ${hours} · 30°!`,
+        en: `1 hour = 360° ÷ 12 = 30°. Then multiply ${hours} × 30°!`,
+      },
+      expectedSeconds: 16,
+    };
+  },
   'g5-integers': () => {
     const start = -randInt(3, 9);
     const drop = randInt(3, 7);
@@ -327,8 +423,104 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
       expectedSeconds: 16,
     };
   },
+  'g6-trapezoid-comp': () => {
+    const bigW = randInt(8, 12);
+    const bigH = randInt(6, 10);
+    const cutW = randInt(2, 4);
+    const cutH = randInt(2, 4);
+    const area = bigW * bigH - cutW * cutH;
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `L-förmiger Burghof: Ein großes Rechteck (${bigW} m lang, ${bigH} m breit) hat eine ausgeschnittene Ecke (${cutW} m mal ${cutH} m) für einen Teich. Wie groß ist die gepflasterte Fläche?`,
+        en: `L-Shaped Courtyard: A large rectangle (${bigW} m by ${bigH} m) has a corner cutout (${cutW} m by ${cutH} m) for a pond. What is the remaining paved area?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: area, unit: 'm²' },
+      hint: {
+        de: `Großes Rechteck = ${bigW * bigH} m², Teich-Ecke = ${cutW * cutH} m². Jetzt abziehen!`,
+        en: `Full rectangle = ${bigW * bigH} m², pond cutout = ${cutW * cutH} m². Subtract!`,
+      },
+      expectedSeconds: 20,
+    };
+  },
+  'g6-volume-units': () => {
+    const lDm = randInt(3, 8);
+    const wDm = randInt(2, 5);
+    const hDm = randInt(2, 5);
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Aquarium-Aufgabe: Ein Aquarium ist ${lDm * 10} cm lang, ${wDm * 10} cm breit und ${hDm * 10} cm hoch. Wie viele Liter Wasser passen hinein?`,
+        en: `Aquarium Problem: A fish tank is ${lDm * 10} cm long, ${wDm * 10} cm wide, and ${hDm * 10} cm tall. How many Liters of water fit inside?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: lDm * wDm * hDm, unit: 'L' },
+      hint: {
+        de: `Wandle erst cm in dm um (${lDm} dm, ${wDm} dm, ${hDm} dm) — und 1 dm³ = 1 Liter!`,
+        en: `Convert cm to dm first (${lDm} dm, ${wDm} dm, ${hDm} dm) — and 1 dm³ = 1 Liter!`,
+      },
+      expectedSeconds: 22,
+    };
+  },
+  'g6-percent': () => {
+    const total = pickOne([40, 60, 80, 100, 120, 200]);
+    const pct = pickOne([10, 20, 25, 50]);
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Klassen-Umfrage: Von ${total} Schülerinnen und Schülern kommen ${pct} % mit dem Fahrrad zur Schule. Wie viele Kinder fahren mit dem Fahrrad?`,
+        en: `School Survey: Out of ${total} students, ${pct}% ride their bicycle to school. How many students bike to school?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: (total * pct) / 100 },
+      hint: {
+        de: `Berechne ${pct} % von ${total}!`,
+        en: `Find ${pct}% of ${total}!`,
+      },
+      expectedSeconds: 16,
+    };
+  },
 
   // ===== GRADE 7 =====
+  'g7-percent-applied': (intensity) => {
+    if (intensity <= 0) {
+      const orig = pickOne([40, 60, 80, 100, 120, 150, 200]);
+      const disc = pickOne(intensity === -1 ? [10, 50] : [10, 20, 25]);
+      const finalPrice = orig - (orig * disc) / 100;
+      return {
+        riddleStyle: 'word-problem',
+        prompt: {
+          de: `Boutique-Rabatt: Ein Zauberumhang kostet regulär ${orig} €, ist heute aber um ${disc} % reduziert. Wie viel Euro kostet er jetzt?`,
+          en: `Boutique Sale: A magic cloak normally costs ${orig} €, but today it is ${disc}% off. What is the new sale price?`,
+        },
+        expression: '',
+        expected: { kind: 'integer', numberValue: finalPrice, unit: '€' },
+        hint: {
+          de: `${disc} % von ${orig} € sind ${(orig * disc) / 100} €. Ziehe das von ${orig} € ab!`,
+          en: `${disc}% of ${orig} € is ${(orig * disc) / 100} €. Subtract that from ${orig} €!`,
+        },
+        expectedSeconds: 18,
+      };
+    }
+    const capital = pickOne([200, 300, 400, 500, 800, 1000]);
+    const rate = pickOne([2, 3, 4, 5]);
+    const interest = (capital * rate) / 100;
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Sparkonto-Aufgabe: Du legst ${capital} € für 1 Jahr zu ${rate} % Jahreszins auf der Bank an. Wie viel Euro Zinsen bekommst du nach einem Jahr?`,
+        en: `Savings Problem: You deposit ${capital} € in a bank for 1 year at ${rate}% annual interest. How many euros of interest do you earn?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: interest, unit: '€' },
+      hint: {
+        de: `1 % von ${capital} € sind ${capital / 100} €. Mal ${rate}!`,
+        en: `1% of ${capital} € is ${capital / 100} €. Multiply by ${rate}!`,
+      },
+      expectedSeconds: 18,
+    };
+  },
   // Note: Grade 7 algebra word problems have their own dedicated 2-phase modeling node `g7-word-equations`
   // so plain `g7-equations` keeps a strictly monotonic difficulty curve!
   'g7-stats-median': () => {

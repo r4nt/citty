@@ -4,8 +4,10 @@ import type { KittyAppearance } from '../game/kitty';
 import {
   CURRICULUM_SPELLS,
   findGlobalSpellIndex,
+  generateWordProblem,
   getTrackForSpellId,
   getTrackLinearStep,
+  hasWordProblem,
   stepInsideTrack,
 } from '../math/curriculum';
 import { AdaptivePacingEngine } from '../math/pacing';
@@ -26,7 +28,7 @@ import {
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { CosmeticSlot, getCosmeticsBySlot } from '../math/wardrobe';
 import { renderDiagramSVG } from './diagrams';
-import { renderCharacterLessonStage } from './lessonStage';
+import { renderCharacterLessonStage, renderPracticeModeToggle } from './lessonStage';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
 
 export type StoryPhase =
@@ -102,6 +104,7 @@ type ModalMode =
       stage: 'choose' | 'lesson' | 'dummy' | 'rate';
       cardIndex: number;
       intensity: IntensityLevel;
+      storyMode?: boolean;
       riddle: MathRiddle | null;
       startMs: number;
       retries: number;
@@ -116,6 +119,7 @@ type ModalMode =
       life: number;
       spellIndex: number;
       intensity: IntensityLevel;
+      storyMode?: boolean;
       riddle: MathRiddle | null;
       outcome: 'playing' | 'won' | 'overkill';
       feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
@@ -130,6 +134,7 @@ type ModalMode =
       mistakesLeft: number;
       spellIndex: number;
       intensity: IntensityLevel;
+      storyMode?: boolean;
       riddle: MathRiddle | null;
       outcome: 'playing' | 'won' | 'lost-turns' | 'lost-mistakes';
       feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
@@ -161,6 +166,7 @@ type ModalMode =
       mistakesLeft: number;
       spellIndex: number;
       intensity: IntensityLevel;
+      storyMode?: boolean;
       riddle: MathRiddle | null;
       outcome: 'playing' | 'won' | 'lost-turns' | 'lost-mistakes';
       feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
@@ -1560,7 +1566,10 @@ export class StoryModalUI {
           m.spellIndex = nextIdx;
           m.intensity = nextInt;
           const nextSpell = CURRICULUM_SPELLS[nextIdx];
-          m.riddle = nextSpell.generate(nextInt);
+          m.riddle =
+            m.storyMode && hasWordProblem(nextSpell.id)
+              ? (generateWordProblem(nextSpell.id, nextInt) ?? nextSpell.generate(nextInt))
+              : nextSpell.generate(nextInt);
           m.startMs = performance.now();
           m.retries = 0;
           m.feedback =
@@ -1576,6 +1585,23 @@ export class StoryModalUI {
           this.render();
         }),
       );
+
+      if (hasWordProblem(spell.id)) {
+        spellCard.appendChild(
+          renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
+            this.callbacks.onSoundClick();
+            m.storyMode = nextStory;
+            m.riddle =
+              nextStory && hasWordProblem(spell.id)
+                ? (generateWordProblem(spell.id, m.intensity) ?? spell.generate(m.intensity))
+                : spell.generate(m.intensity);
+            m.startMs = performance.now();
+            m.retries = 0;
+            m.feedback = null;
+            this.render();
+          }),
+        );
+      }
 
       const dummyActionsRow = document.createElement('div');
       dummyActionsRow.className = 'preview-tier-row';

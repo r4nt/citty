@@ -794,17 +794,16 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         const finalPrice = orig - (orig * disc) / 100;
         return {
           prompt: {
-            de: `Ein Zauberumhang kostet ${orig} € und hat ${disc} % Rabatt. Was ist der neue Preis?`,
-            en: `A magic cloak costs ${orig} € with ${disc}% off. What is the sale price?`,
+            de: 'Berechne den Preis nach dem Rabatt!',
+            en: 'Compute the price after the discount!',
           },
-          expression: '',
+          expression: `${orig} €  −  ${disc} %  =  ? €`,
           expected: { kind: 'integer', numberValue: finalPrice, unit: '€' },
           hint: {
             de: `${disc} % von ${orig} € sind ${(orig * disc) / 100} €. Ziehe das von ${orig} € ab!`,
             en: `${disc}% of ${orig} € is ${(orig * disc) / 100} €. Subtract that from ${orig} €!`,
           },
           expectedSeconds: 16,
-          riddleStyle: 'word-problem',
         };
       }
       if (intensity === 1) {
@@ -814,17 +813,16 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         const interest = (capital * rate) / 100;
         return {
           prompt: {
-            de: `Du legst ${capital} € für 1 Jahr zu ${rate} % Jahreszins an. Wie viel Euro Zinsen bekommst du?`,
-            en: `You deposit ${capital} € for 1 year at ${rate}% annual interest. How many euros of interest do you earn?`,
+            de: 'Berechne die Jahreszinsen Z = K · p %!',
+            en: 'Calculate the 1-year interest I = P × r%!',
           },
-          expression: '',
+          expression: `K = ${capital} €,  p = ${rate} %  →  Z = ? €`,
           expected: { kind: 'integer', numberValue: interest, unit: '€' },
           hint: {
             de: `1 % von ${capital} € sind ${capital / 100} €. Mal ${rate}!`,
             en: `1% of ${capital} € is ${capital / 100} €. Multiply by ${rate}!`,
           },
           expectedSeconds: 16,
-          riddleStyle: 'word-problem',
         };
       }
       // Reverse Base Value (Grundwert G)

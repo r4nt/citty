@@ -467,20 +467,21 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
       const w = intensity === -1 ? randInt(2, 4) : randInt(3, intensity === 2 ? 7 : 6);
       const h = intensity === -1 ? randInt(2, 3) : randInt(2, intensity === 2 ? 6 : 5);
       if (intensity >= 2) {
-        const cut = randInt(1, Math.min(4, w - 1));
+        const w2 = randInt(5, 8);
+        const h2 = randInt(4, 7);
+        const cut = randInt(1, Math.min(4, w2 - 1));
         return {
           prompt: {
-            de: `Ein Hof hat ${h} Reihen mit je ${w} Steinfliesen — aber ${cut} Fliesen fehlen für ein Blumenbeet! Wie viele Fliesen liegen?`,
-            en: `A courtyard has ${h} rows of ${w} stone tiles — minus ${cut} tiles removed for a flower bed! How many tiles remain?`,
+            de: 'Rechteck mit ausgeschnittener Ecke — wie viele Einheits-Quadrate?',
+            en: 'Rectangle with cutout corner — how many unit squares?',
           },
-          expression: '',
-          expected: { kind: 'integer', numberValue: w * h - cut },
+          expression: `(${w2} × ${h2}) − ${cut} = ?`,
+          expected: { kind: 'integer', numberValue: w2 * h2 - cut },
           hint: {
-            de: `Volles Rechteck: ${h} · ${w} = ${h * w}. Jetzt − ${cut}!`,
-            en: `Full rectangle: ${h} × ${w} = ${h * w}. Now subtract ${cut}!`,
+            de: `Volles Rechteck: ${w2} · ${h2} = ${w2 * h2}. Jetzt − ${cut}!`,
+            en: `Full rectangle: ${w2} × ${h2} = ${w2 * h2}. Now subtract ${cut}!`,
           },
           expectedSeconds: 13,
-          riddleStyle: 'word-problem',
         };
       }
       return {

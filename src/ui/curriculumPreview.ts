@@ -21,7 +21,7 @@ import {
 } from '../math/types';
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { renderDiagramSVG } from './diagrams';
-import { renderCharacterLessonStage } from './lessonStage';
+import { renderCharacterLessonStage, renderPracticeModeToggle } from './lessonStage';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
 import { renderInteractiveSkillGraph } from './skillGraphView';
 import type { ChapterJumpPreset } from './storyModal';
@@ -131,6 +131,7 @@ export class CurriculumPreviewUI {
   private stage: LessonStage = 'lesson';
   private cardIndex = 0;
   private currentIntensity: IntensityLevel = 0;
+  private practiceStoryMode = false;
   private currentRiddle: MathRiddle | null = null;
   private riddleStartMs = 0;
   private riddleRetries = 0;
@@ -258,10 +259,18 @@ export class CurriculumPreviewUI {
     }
   }
 
+  private generateDummyRiddle(spell: SpellDef, intensity: IntensityLevel): MathRiddle {
+    if (this.practiceStoryMode && hasWordProblem(spell.id)) {
+      const wp = generateWordProblem(spell.id, intensity);
+      if (wp) return wp;
+    }
+    return spell.generate(intensity);
+  }
+
   private enterDummyStage(): void {
     const spell = CURRICULUM_SPELLS[this.activeSpellIndex];
     this.stage = 'dummy';
-    this.currentRiddle = spell.generate(this.currentIntensity);
+    this.currentRiddle = this.generateDummyRiddle(spell, this.currentIntensity);
     this.riddleStartMs = performance.now();
     this.riddleRetries = 0;
     this.lastFeedback = null;
@@ -564,7 +573,7 @@ export class CurriculumPreviewUI {
                 : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Show Lesson” if you want the teacher to explain it first.`,
           };
           this.stage = 'dummy';
-          this.currentRiddle = nextSpell.generate(nextInt);
+          this.currentRiddle = this.generateDummyRiddle(nextSpell, nextInt);
           this.riddleStartMs = performance.now();
           this.riddleRetries = 0;
           this.render();
@@ -615,22 +624,13 @@ export class CurriculumPreviewUI {
     dummyActionsRow.appendChild(tooHardDummyBtn);
 
     if (hasWordProblem(spell.id)) {
-      const wpBtn = document.createElement('button');
-      wpBtn.type = 'button';
-      wpBtn.className = 'mini-btn mini-btn-primary';
-      wpBtn.style.flex = '0 0 auto';
-      wpBtn.textContent = pick(UI_STRINGS.tryWordProblemBtn, lang);
-      wpBtn.addEventListener('click', () => {
-        const wp = generateWordProblem(spell.id, this.currentIntensity);
-        if (wp) {
-          this.currentRiddle = wp;
-          this.riddleStartMs = performance.now();
-          this.riddleRetries = 0;
-          this.lastFeedback = null;
-          this.render();
-        }
-      });
-      dummyActionsRow.appendChild(wpBtn);
+      container.appendChild(
+        renderPracticeModeToggle(this.practiceStoryMode, (nextStory) => {
+          this.callbacks.onSoundClick?.();
+          this.practiceStoryMode = nextStory;
+          this.enterDummyStage();
+        }),
+      );
     }
     container.appendChild(dummyActionsRow);
 
@@ -780,16 +780,9 @@ export class CurriculumPreviewUI {
           this.activeSpellIndex = spellIndex;
           const spell = CURRICULUM_SPELLS[spellIndex];
           this.currentIntensity = this.pacing.getIntensity(spell.id);
+          this.practiceStoryMode = Boolean(wordProblemOnly && hasWordProblem(spell.id));
           this.cardIndex = 0;
-          this.stage = 'dummy';
-          this.currentRiddle = wordProblemOnly
-            ? (generateWordProblem(spell.id, this.currentIntensity) ??
-              spell.generate(this.currentIntensity))
-            : spell.generate(this.currentIntensity);
-          this.riddleStartMs = performance.now();
-          this.riddleRetries = 0;
-          this.lastFeedback = null;
-          this.render();
+          this.enterDummyStage();
         },
       },
     );
