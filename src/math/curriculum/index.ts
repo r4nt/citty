@@ -6,7 +6,6 @@ import { GRADE4_SPELLS } from './grade4';
 import { GRADE5_SPELLS } from './grade5';
 import { GRADE6_SPELLS } from './grade6';
 import { GRADE7_SPELLS } from './grade7';
-import { withWordProblemMix } from './wordProblems';
 
 export {
   getMathTopicClass,
@@ -19,10 +18,12 @@ export {
   findGlobalSpellIndex,
   getSkillTrackById,
   getTrackForSpellId,
+  getTrackLinearStep,
   SKILL_TRACKS,
   stepInsideTrack,
   type SkillTrackDef,
   type SkillTrackId,
+  type TrackLinearStep,
 } from './tracks';
 export {
   computeSkillGraphState,
@@ -59,6 +60,4 @@ export const CURRICULUM_SPELLS: readonly SpellDef[] = [
   ...GRADE5_SPELLS,
   ...GRADE6_SPELLS,
   ...GRADE7_SPELLS,
-]
-  .map(withWordProblemMix)
-  .sort((a, b) => a.grade - b.grade || a.basePower - b.basePower);
+].sort((a, b) => a.grade - b.grade || a.basePower - b.basePower);

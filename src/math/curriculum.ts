@@ -18,6 +18,7 @@ export {
   getMathTopicClassMeta,
   getSkillTrackById,
   getTrackForSpellId,
+  getTrackLinearStep,
   getWordProblemSpellIds,
   hasWordProblem,
   stepInsideTrack,
@@ -30,4 +31,5 @@ export {
   type SkillGraphState,
   type SkillTrackDef,
   type SkillTrackId,
+  type TrackLinearStep,
 } from './curriculum/index';

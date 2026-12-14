@@ -29,12 +29,17 @@ export function computeRelativeBattlePower(
 ): number {
   const info = getTrackForSpellId(spellId);
   const actualRung = info ? info.rungIndex : estimate.rungIndex;
-  const deltaSteps = (actualRung - estimate.rungIndex) * 2 + (intensity - estimate.intensity);
+  // Exact 1D linear step distance inside the track (4 intensities per rung: -1, 0, +1, +2)
+  // Guarantees strictly monotonic power when stepping - / + across rung boundaries!
+  const actualLinear = actualRung * 4 + (intensity + 1);
+  const estLinear = estimate.rungIndex * 4 + (estimate.intensity + 1);
+  const deltaSteps = actualLinear - estLinear;
   if (deltaSteps <= -2) return 3;
   if (deltaSteps === -1) return 4;
   if (deltaSteps === 0) return 5;
   if (deltaSteps === 1) return 6;
   if (deltaSteps === 2) return 7;
+  if (deltaSteps === 3) return 8;
   return 9;
 }
 

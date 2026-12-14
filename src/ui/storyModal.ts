@@ -5,6 +5,7 @@ import {
   CURRICULUM_SPELLS,
   findGlobalSpellIndex,
   getTrackForSpellId,
+  getTrackLinearStep,
   stepInsideTrack,
 } from '../math/curriculum';
 import { AdaptivePacingEngine } from '../math/pacing';
@@ -926,7 +927,7 @@ export class StoryModalUI {
     const wrap = document.createElement('div');
     wrap.className = 'intensity-dial';
 
-    const info = getTrackForSpellId(spell.id);
+    const pos = getTrackLinearStep(spell.id, intensity);
     const downStep = stepInsideTrack(spell.id, intensity, -1);
     const upStep = stepInsideTrack(spell.id, intensity, 1);
     const canDown = downStep.spellId !== spell.id || downStep.intensity !== intensity;
@@ -934,8 +935,8 @@ export class StoryModalUI {
 
     const label = document.createElement('span');
     label.className = 'intensity-label';
-    label.textContent = info
-      ? `${info.track.icon} ${lang === 'de' ? 'Stufe' : 'Lv.'} ${info.rungIndex + 1}/${info.track.spellIds.length}`
+    label.textContent = pos
+      ? `${pos.track.icon} ${lang === 'de' ? 'Stufe' : 'Lv.'} ${pos.rungIndex + 1}/${pos.track.spellIds.length} · #${pos.linearIndex + 1}/${pos.totalSteps}`
       : pick(UI_STRINGS.intensityLabel, lang);
 
     const minus = document.createElement('button');
@@ -1499,9 +1500,8 @@ export class StoryModalUI {
         },
         onJumpToRung: (nextGlobalIdx) => {
           this.callbacks.onSoundClick();
-          const nextSpell = CURRICULUM_SPELLS[nextGlobalIdx];
           m.spellIndex = nextGlobalIdx;
-          m.intensity = this.pacing.getIntensity(nextSpell.id);
+          m.intensity = 0;
           m.cardIndex = 0;
           m.stage = 'lesson';
           m.feedback = null;
@@ -1560,7 +1560,6 @@ export class StoryModalUI {
           m.spellIndex = nextIdx;
           m.intensity = nextInt;
           const nextSpell = CURRICULUM_SPELLS[nextIdx];
-          this.pacing.setIntensity(nextSpell.id, nextInt);
           m.riddle = nextSpell.generate(nextInt);
           m.startMs = performance.now();
           m.retries = 0;
@@ -1983,7 +1982,6 @@ export class StoryModalUI {
         m.spellIndex = nextIdx;
         m.intensity = nextInt;
         const nextSpell = CURRICULUM_SPELLS[nextIdx];
-        this.pacing.setIntensity(nextSpell.id, nextInt);
         m.riddle = nextSpell.generate(nextInt);
         m.feedback = null;
         this.render();
@@ -2153,7 +2151,6 @@ export class StoryModalUI {
         m.spellIndex = nextIdx;
         m.intensity = nextInt;
         const nextSpell = CURRICULUM_SPELLS[nextIdx];
-        this.pacing.setIntensity(nextSpell.id, nextInt);
         m.riddle = nextSpell.generate(nextInt);
         m.feedback = null;
         this.render();
@@ -2437,7 +2434,6 @@ export class StoryModalUI {
         m.spellIndex = nextIdx;
         m.intensity = nextInt;
         const nextSpell = CURRICULUM_SPELLS[nextIdx];
-        this.pacing.setIntensity(nextSpell.id, nextInt);
         m.riddle = nextSpell.generate(nextInt);
         m.feedback = null;
         this.render();

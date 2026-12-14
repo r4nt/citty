@@ -5,6 +5,7 @@ import {
   generateWordProblem,
   getMathTopicClass,
   getTrackForSpellId,
+  getTrackLinearStep,
   hasWordProblem,
   MATH_TOPIC_CLASSES,
   MathTopicClass,
@@ -347,7 +348,7 @@ export class CurriculumPreviewUI {
     const wrap = document.createElement('div');
     wrap.className = 'intensity-dial';
 
-    const info = getTrackForSpellId(spell.id);
+    const pos = getTrackLinearStep(spell.id, intensity);
     const downStep = stepInsideTrack(spell.id, intensity, -1);
     const upStep = stepInsideTrack(spell.id, intensity, 1);
     const canStepDown =
@@ -356,8 +357,8 @@ export class CurriculumPreviewUI {
 
     const label = document.createElement('span');
     label.className = 'intensity-label';
-    label.textContent = info
-      ? `${info.track.icon} ${lang === 'de' ? 'Stufe' : 'Lv.'} ${info.rungIndex + 1}/${info.track.spellIds.length}`
+    label.textContent = pos
+      ? `${pos.track.icon} ${lang === 'de' ? 'Stufe' : 'Lv.'} ${pos.rungIndex + 1}/${pos.track.spellIds.length} · #${pos.linearIndex + 1}/${pos.totalSteps}`
       : pick(UI_STRINGS.intensityLabel, lang);
 
     const minus = document.createElement('button');
@@ -509,8 +510,7 @@ export class CurriculumPreviewUI {
       },
       onJumpToRung: (nextGlobalIdx) => {
         this.callbacks.onSoundClick?.();
-        const nextSpell = CURRICULUM_SPELLS[nextGlobalIdx];
-        this.startLesson(nextGlobalIdx, false, this.pacing.getIntensity(nextSpell.id));
+        this.startLesson(nextGlobalIdx, false, 0);
       },
       onDecline: () => {
         const decision = this.pacing.recordTrial(
@@ -555,7 +555,6 @@ export class CurriculumPreviewUI {
         this.activeSpellIndex = nextIdx;
         this.currentIntensity = nextInt;
         const nextSpell = CURRICULUM_SPELLS[nextIdx];
-        this.pacing.setIntensity(nextSpell.id, nextInt);
         if (changedRung && !this.pacing.learnedSpellIds.has(nextSpell.id)) {
           this.lastFeedback = {
             kind: 'info',

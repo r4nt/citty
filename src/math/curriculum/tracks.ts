@@ -35,8 +35,8 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
     spellName: { de: 'Waage-Zauber', en: 'Balance Beam' },
     color: '#f472b6',
     spellIds: [
-      'g3-balance-intro',
       'g5-brackets',
+      'g3-balance-intro',
       'g7-terms',
       'g7-expand-factor',
       'g7-equations',
@@ -181,44 +181,61 @@ export function getTrackForSpellId(
   return SPELL_TO_TRACK.get(spellId) ?? null;
 }
 
+export interface TrackLinearStep {
+  track: SkillTrackDef;
+  rungIndex: number;
+  intensity: IntensityLevel;
+  /** 0-based deterministic linear position inside the track: rungIndex * 4 + (intensity + 1) */
+  linearIndex: number;
+  totalSteps: number;
+}
+
+/** Pure, stateless mapping of (spellId, intensity) -> deterministic 1D position inside its track. */
+export function getTrackLinearStep(
+  spellId: string,
+  intensity: IntensityLevel,
+): TrackLinearStep | null {
+  const info = getTrackForSpellId(spellId);
+  if (!info) return null;
+  const clampedInt = Math.max(-1, Math.min(2, intensity)) as IntensityLevel;
+  return {
+    track: info.track,
+    rungIndex: info.rungIndex,
+    intensity: clampedInt,
+    linearIndex: info.rungIndex * 4 + (clampedInt + 1),
+    totalSteps: info.track.spellIds.length * 4,
+  };
+}
+
 /**
- * Steps seamlessly by `direction` (-1 easier, +1 harder) across BOTH intensity (-1..+2)
- * AND rungs inside the same Skill Track!
- * Returns the new `(spellId, intensity)` — staying clamped at the easiest/hardest boundary.
+ * Pure, stateless, 100% symmetric 1D step inside a Skill Track:
+ *   linearIndex = rungIndex * 4 + (intensity + 1)
+ * Stepping +1 then -1 ALWAYS returns to the exact same (spellId, intensity),
+ * with zero dependence on persisted ratings or adaptive history!
  */
 export function stepInsideTrack(
   spellId: string,
   intensity: IntensityLevel,
   direction: -1 | 1,
 ): { spellId: string; intensity: IntensityLevel; changedRung: boolean } {
-  const info = getTrackForSpellId(spellId);
-  if (!info) {
+  const pos = getTrackLinearStep(spellId, intensity);
+  if (!pos) {
     const nextInt = Math.max(-1, Math.min(2, intensity + direction)) as IntensityLevel;
     return { spellId, intensity: nextInt, changedRung: false };
   }
 
-  const nextRawInt = intensity + direction;
-  if (nextRawInt >= -1 && nextRawInt <= 2) {
-    return { spellId, intensity: nextRawInt as IntensityLevel, changedRung: false };
+  const nextLinear = Math.max(0, Math.min(pos.totalSteps - 1, pos.linearIndex + direction));
+  if (nextLinear === pos.linearIndex) {
+    return { spellId, intensity: pos.intensity, changedRung: false };
   }
 
-  // Crossed intensity boundary -> step cleanly into the adjacent rung in this track!
-  if (direction === -1 && info.rungIndex > 0) {
-    return {
-      spellId: info.track.spellIds[info.rungIndex - 1],
-      intensity: 1, // step to Charged of the previous rung for a smooth transition
-      changedRung: true,
-    };
-  }
-  if (direction === 1 && info.rungIndex < info.track.spellIds.length - 1) {
-    return {
-      spellId: info.track.spellIds[info.rungIndex + 1],
-      intensity: -1, // enter the next rung gently at Calm (-1)!
-      changedRung: true,
-    };
-  }
-
-  return { spellId, intensity, changedRung: false };
+  const nextRung = Math.floor(nextLinear / 4);
+  const nextInt = ((nextLinear % 4) - 1) as IntensityLevel;
+  return {
+    spellId: pos.track.spellIds[nextRung],
+    intensity: nextInt,
+    changedRung: nextRung !== pos.rungIndex,
+  };
 }
 
 /** Helper to resolve a track's spell ID to its global index in `allSpells`. */

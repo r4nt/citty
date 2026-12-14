@@ -221,7 +221,18 @@ export class AdaptivePacingEngine {
     this.save();
   }
 
+  /**
+   * Returns the recommended default intensity for `spellId`:
+   * uses the track's persisted adaptive default ONLY when `spellId` is that track's
+   * current default rung, otherwise defaults cleanly to `0` (Standard).
+   */
   getIntensity(spellId: string): IntensityLevel {
+    const info = getTrackForSpellId(spellId);
+    if (info) {
+      const prog = this.getTrackProgress(info.track.id);
+      if (prog.rungIndex === info.rungIndex) return prog.intensity;
+      return 0;
+    }
     return this.spellIntensities.get(spellId) ?? 0;
   }
 

@@ -3,16 +3,19 @@ import {
   CURRICULUM_SPELLS,
   findGlobalSpellIndex,
   getTrackForSpellId,
+  getTrackLinearStep,
   SKILL_TRACKS,
   stepInsideTrack,
 } from '../curriculum';
 import { AdaptivePacingEngine } from '../pacing';
 import {
+  computeRelativeBattlePower,
   RELATIVE_CH1_BOSS_CONFIG,
   RELATIVE_CH2_BOSS_CONFIG,
   RELATIVE_MINI_BOSS_CONFIG,
   scaleRelativeMonsterLife,
 } from '../scaling';
+import type { IntensityLevel } from '../types';
 
 describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot Power', () => {
   it('partitions all 60 LehrplanPLUS spells into exactly 9 disjoint Skill-Ladder Tracks with zero gaps or duplicates', () => {
@@ -101,24 +104,60 @@ describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot
     expect(engine.getTrackProgress('algebra').rungIndex).toBe(5);
   });
 
-  it('steps seamlessly across rungs and intensities with stepInsideTrack (-/+)', () => {
-    // Crossing below -1 on g7-equations lands on previous Algebra rung (g7-expand-factor at +1)
+  it('steps symmetrically & deterministically across every rung and intensity in all 9 tracks (-/+ are exact inverses)', () => {
+    // Crossing below -1 on g7-equations lands on previous Algebra rung (g7-expand-factor at +2)
     const down = stepInsideTrack('g7-equations', -1, -1);
     expect(down.changedRung).toBe(true);
     expect(down.spellId).toBe('g7-expand-factor');
-    expect(down.intensity).toBe(1);
+    expect(down.intensity).toBe(2);
 
-    // Crossing above +2 on g3-balance-intro lands on next Algebra rung (g5-brackets at -1)
-    const up = stepInsideTrack('g3-balance-intro', 2, 1);
-    expect(up.changedRung).toBe(true);
-    expect(up.spellId).toBe('g5-brackets');
-    expect(up.intensity).toBe(-1);
+    // Stepping back up (+1) returns to the EXACT starting spot!
+    const backUp = stepInsideTrack(down.spellId, down.intensity, 1);
+    expect(backUp.changedRung).toBe(true);
+    expect(backUp.spellId).toBe('g7-equations');
+    expect(backUp.intensity).toBe(-1);
 
-    // Clamps cleanly at the bottom of a track
-    const clamped = stepInsideTrack('g3-balance-intro', -1, -1);
+    // Exhaustive symmetry & strict monotonic power check across ALL 9 tracks!
+    const intensities: IntensityLevel[] = [-1, 0, 1, 2];
+    for (const track of SKILL_TRACKS) {
+      let prevPower = 0;
+      const estimate = { rungIndex: 0, intensity: 0 as IntensityLevel };
+      for (let r = 0; r < track.spellIds.length; r++) {
+        const id = track.spellIds[r];
+        for (const int of intensities) {
+          const pos = getTrackLinearStep(id, int)!;
+          expect(pos.linearIndex).toBe(r * 4 + (int + 1));
+
+          // Power MUST NEVER drop when stepping forward through the track!
+          const p = computeRelativeBattlePower(id, int, estimate);
+          expect(p).toBeGreaterThanOrEqual(prevPower);
+          prevPower = p;
+
+          // If not at the top, (+1 then -1) must be an exact identity!
+          if (pos.linearIndex < pos.totalSteps - 1) {
+            const up = stepInsideTrack(id, int, 1);
+            const undo = stepInsideTrack(up.spellId, up.intensity, -1);
+            expect(undo.spellId).toBe(id);
+            expect(undo.intensity).toBe(int);
+          }
+        }
+      }
+    }
+
+    // Clamps cleanly at the bottom of the Algebra track (g5-brackets at -1)
+    const clamped = stepInsideTrack('g5-brackets', -1, -1);
     expect(clamped.changedRung).toBe(false);
-    expect(clamped.spellId).toBe('g3-balance-intro');
+    expect(clamped.spellId).toBe('g5-brackets');
     expect(clamped.intensity).toBe(-1);
+  });
+
+  it('never randomly hijacks pure-math drills with word problems when dialing +1/+2', () => {
+    const bigDiv = CURRICULUM_SPELLS.find((s) => s.id === 'g4-big-div')!;
+    const mult = CURRICULUM_SPELLS.find((s) => s.id === 'g2-mult')!;
+    for (let i = 0; i < 30; i++) {
+      expect(bigDiv.generate(2).riddleStyle).not.toBe('word-problem');
+      expect(mult.generate(1).riddleStyle).not.toBe('word-problem');
+    }
   });
 
   it('normalizes Relative Sweet-Spot Battle Power (⚡5) so Grade 7 Algebra and Grade 4 Written Division are equally viable in combat!', () => {
