@@ -925,7 +925,7 @@ export class StoryModalUI {
   }
 
   private isStoryBoosted(spellId: string, storyMode?: boolean): boolean {
-    return (Boolean(storyMode) && hasWordProblem(spellId)) || spellId === 'g7-word-equations';
+    return Boolean(storyMode) && hasWordProblem(spellId);
   }
 
   private generateSpellOrStoryRiddle(
@@ -1606,7 +1606,7 @@ export class StoryModalUI {
         ),
       );
 
-      if (hasWordProblem(spell.id) && spell.id !== 'g7-word-equations') {
+      if (hasWordProblem(spell.id)) {
         spellCard.appendChild(
           renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
             this.callbacks.onSoundClick();
@@ -2044,7 +2044,7 @@ export class StoryModalUI {
       ),
     );
 
-    if (hasWordProblem(spell.id) && spell.id !== 'g7-word-equations') {
+    if (hasWordProblem(spell.id)) {
       body.appendChild(
         renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
           this.callbacks.onSoundClick();
@@ -2231,7 +2231,7 @@ export class StoryModalUI {
       ),
     );
 
-    if (hasWordProblem(spell.id) && spell.id !== 'g7-word-equations') {
+    if (hasWordProblem(spell.id)) {
       body.appendChild(
         renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
           this.callbacks.onSoundClick();
@@ -2532,7 +2532,7 @@ export class StoryModalUI {
       ),
     );
 
-    if (hasWordProblem(spell.id) && spell.id !== 'g7-word-equations') {
+    if (hasWordProblem(spell.id)) {
       body.appendChild(
         renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
           this.callbacks.onSoundClick();

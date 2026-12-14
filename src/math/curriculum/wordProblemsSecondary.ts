@@ -1206,45 +1206,46 @@ export const SECONDARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
   },
 
   'g7-equations': (intensity) => {
-    // Story-mode for Balance of X: genuine 2-phase Citty modeling puzzles (Write equation -> Solve on Scale!)
+    // Unified 2-phase Citty Equation Story Mode: ALWAYS Write the Equation First -> Solve on Balance Scale!
+    // Merges all classic Grade 7 Bavarian Schulaufgabe modeling archetypes cleanly across -1..+2:
     if (intensity === -1) {
-      const x = randInt(4, 15);
-      const b = randInt(3, 10);
-      const rhs = x + b;
-      return {
-        riddleStyle: 'word-problem',
-        prompt: {
-          de: `Mortimers Waage: In einer versiegelten Urne liegen x Funken. Du legst ${b} Funken dazu — jetzt zeigt die Waage ${rhs}! Schreibe die Gleichung auf und löse sie auf der Waage!`,
-          en: `Mortimer’s Scale: A sealed urn holds x sparks. You add ${b} more sparks — now the scale balances at ${rhs}! Write the equation and solve it on the scale!`,
-        },
-        expression: '✍️  ? = ?   →   ⚖️  x = ?',
-        expected: {
-          kind: 'equation',
-          equationSpec: {
-            left: [
-              { kind: 'x', coeff: 1 },
-              { kind: 'const', value: b },
-            ],
-            right: [{ kind: 'const', value: rhs }],
-            targetX: x,
-            requireWriteFirst: true,
-            sampleEquation: `x + ${b} = ${rhs}`,
+      if (Math.random() < 0.5) {
+        const x = randInt(4, 15);
+        const b = randInt(3, 10);
+        const rhs = x + b;
+        return {
+          riddleStyle: 'word-problem',
+          prompt: {
+            de: `Mortimers Waage: In einer versiegelten Urne liegen x Funken. Du legst ${b} Funken dazu — jetzt zeigt die Waage ${rhs}! Schreibe die Gleichung auf und löse sie auf der Waage!`,
+            en: `Mortimer’s Scale: A sealed urn holds x sparks. You add ${b} more sparks — now the scale balances at ${rhs}! Write the equation and solve it on the scale!`,
           },
-        },
-        hint: { de: `Urne (x) plus ${b} ergibt ${rhs}: x + ${b} = ${rhs}!`, en: `Urn (x) plus ${b} equals ${rhs}: x + ${b} = ${rhs}!` },
-        expectedSeconds: 26,
-      };
-    }
-    if (intensity === 0) {
+          expression: '✍️  ? = ?   →   ⚖️  x = ?',
+          expected: {
+            kind: 'equation',
+            equationSpec: {
+              left: [
+                { kind: 'x', coeff: 1 },
+                { kind: 'const', value: b },
+              ],
+              right: [{ kind: 'const', value: rhs }],
+              targetX: x,
+              requireWriteFirst: true,
+              sampleEquation: `x + ${b} = ${rhs}`,
+            },
+          },
+          hint: { de: `Urne (x) plus ${b} ergibt ${rhs}: x + ${b} = ${rhs}!`, en: `Urn (x) plus ${b} equals ${rhs}: x + ${b} = ${rhs}!` },
+          expectedSeconds: 26,
+        };
+      }
       const a = randInt(2, 4);
-      const x = randInt(3, 9);
-      const b = randInt(3, 10);
+      const x = randInt(3, 10);
+      const b = randInt(3, 12);
       const rhs = a * x + b;
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Morgannas Kessel-Waage: ${a} gleiche Zauberbeutel (je x g) plus ein ${b}-g-Gewicht wiegen zusammen genau ${rhs} g! Stelle die Gleichung auf und löse sie auf der Waage!`,
-          en: `Morganna’s Scale: ${a} identical herb pouches (x g each) plus a ${b} g weight balance at exactly ${rhs} g! Write the equation and solve it on the scale!`,
+          de: `Ollies Runen-Rätsel: „Ich denke mir eine Geheimzahl x! Wenn du sie mit ${a} malnimmst und ${b} dazuzählst, öffnet sich das Siegel bei ${rhs}.“ Stelle die Gleichung auf und löse sie!`,
+          en: `Ollie’s Rune Riddle: “I’m thinking of a mystery number x! Multiply it by ${a} and add ${b}, and the rune seal unlocks at ${rhs}.” Write the equation and solve it!`,
         },
         expression: '✍️  ? = ?   →   ⚖️  x = ?',
         expected: {
@@ -1260,11 +1261,93 @@ export const SECONDARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
             sampleEquation: `${a}x + ${b} = ${rhs}`,
           },
         },
-        hint: { de: `${a} Beutel (${a}x) plus ${b} ergibt ${rhs}: ${a}x + ${b} = ${rhs}!`, en: `${a} pouches (${a}x) plus ${b} equals ${rhs}: ${a}x + ${b} = ${rhs}!` },
-        expectedSeconds: 32,
+        hint: { de: `${a}x + ${b} = ${rhs}!`, en: `${a}x + ${b} = ${rhs}!` },
+        expectedSeconds: 30,
+      };
+    }
+    if (intensity === 0) {
+      if (Math.random() < 0.5) {
+        const a = randInt(2, 4);
+        const x = randInt(3, 9);
+        const b = randInt(3, 10);
+        const rhs = a * x + b;
+        return {
+          riddleStyle: 'word-problem',
+          prompt: {
+            de: `Morgannas Kessel-Waage: ${a} gleiche Zauberbeutel (je x g) plus ein ${b}-g-Gewicht wiegen zusammen genau ${rhs} g! Stelle die Gleichung auf und löse sie auf der Waage!`,
+            en: `Morganna’s Scale: ${a} identical herb pouches (x g each) plus a ${b} g weight balance at exactly ${rhs} g! Write the equation and solve it on the scale!`,
+          },
+          expression: '✍️  ? = ?   →   ⚖️  x = ?',
+          expected: {
+            kind: 'equation',
+            equationSpec: {
+              left: [
+                { kind: 'x', coeff: a },
+                { kind: 'const', value: b },
+              ],
+              right: [{ kind: 'const', value: rhs }],
+              targetX: x,
+              requireWriteFirst: true,
+              sampleEquation: `${a}x + ${b} = ${rhs}`,
+            },
+          },
+          hint: { de: `${a} Beutel (${a}x) plus ${b} ergibt ${rhs}: ${a}x + ${b} = ${rhs}!`, en: `${a} pouches (${a}x) plus ${b} equals ${rhs}: ${a}x + ${b} = ${rhs}!` },
+          expectedSeconds: 32,
+        };
+      }
+      const x = randInt(5, 14);
+      const d = randInt(3, 9);
+      const total = 2 * x + d;
+      return {
+        riddleStyle: 'word-problem',
+        prompt: {
+          de: `Sternenfunken-Rätsel: Lumia hat ${d} Sternenfunken mehr gesammelt als Toby (Toby hat x Funken). Zusammen besitzen beide genau ${total} Funken! Schreibe die Gleichung auf und löse sie nach x!`,
+          en: `Starlight Spark Puzzle: Lumia collected ${d} more Starlight Sparks than Toby (Toby has x sparks). Together they have exactly ${total} sparks! Write the equation and solve for x!`,
+        },
+        expression: '✍️  ? = ?   →   ⚖️  x = ?',
+        expected: {
+          kind: 'equation',
+          equationSpec: {
+            left: [
+              { kind: 'x', coeff: 1 },
+              { kind: 'x', coeff: 1 },
+              { kind: 'const', value: d },
+            ],
+            right: [{ kind: 'const', value: total }],
+            targetX: x,
+            requireWriteFirst: true,
+            sampleEquation: `x + x + ${d} = ${total}`,
+          },
+        },
+        hint: { de: `Toby (x) plus Lumia (x + ${d}) ergibt ${total}: x + x + ${d} = ${total}!`, en: `Toby (x) plus Lumia (x + ${d}) equals ${total}: x + x + ${d} = ${total}!` },
+        expectedSeconds: 36,
       };
     }
     if (intensity === 1) {
+      if (Math.random() < 0.5) {
+        const width = randInt(4, 11);
+        const perim = 6 * width;
+        return {
+          riddleStyle: 'word-problem',
+          prompt: {
+            de: `Griseldas Kürbisfeld: Das rechteckige Beet hinter der Hexenhütte ist doppelt so lang wie breit (Breite = x, Länge = 2x). Der Zaun rundherum misst genau ${perim} m! Stelle die Umfangs-Gleichung auf und löse sie!`,
+            en: `Griselda’s Pumpkin Patch: The rectangular garden behind the Witch’s Hut is twice as long as it is wide (width = x, length = 2x). The fence around it measures exactly ${perim} m! Write the perimeter equation and solve it!`,
+          },
+          expression: '✍️  ? = ?   →   ⚖️  x = ?',
+          expected: {
+            kind: 'equation',
+            equationSpec: {
+              left: [{ kind: 'bracket', mult: 2, xCoeff: 3, constVal: 0 }],
+              right: [{ kind: 'const', value: perim }],
+              targetX: width,
+              requireWriteFirst: true,
+              sampleEquation: `2(x + 2x) = ${perim}`,
+            },
+          },
+          hint: { de: `Umfang = 2(x + 2x) = ${perim} (oder x + 2x + x + 2x = ${perim})!`, en: `Perimeter = 2(x + 2x) = ${perim} (or x + 2x + x + 2x = ${perim})!` },
+          expectedSeconds: 42,
+        };
+      }
       const c = randInt(2, 3);
       const diff = randInt(2, 3);
       const a = c + diff;
@@ -1298,113 +1381,29 @@ export const SECONDARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
         expectedSeconds: 40,
       };
     }
-    const k = randInt(2, 4);
-    const a = randInt(2, 6);
-    const x = randInt(3, 8);
-    const rhs = k * (x + a);
-    return {
-      riddleStyle: 'word-problem',
-      prompt: {
-        de: `Laternen-Lieferung: Pip packt ${k} identische Fest-Pakete — jedes enthält einen Hut (x €) und eine ${a}-€-Laterne. Alle ${k} Pakete kosten zusammen genau ${rhs} €! Stelle die Klammer-Gleichung auf und löse nach x!`,
-        en: `Lantern Delivery: Pip packs ${k} identical festival bundles — each holds a hat (x €) and a ${a} € lantern. All ${k} bundles cost ${rhs} € together! Write the bracket equation and solve for x!`,
-      },
-      expression: '✍️  ? = ?   →   ⚖️  x = ?',
-      expected: {
-        kind: 'equation',
-        equationSpec: {
-          left: [{ kind: 'bracket', mult: k, xCoeff: 1, constVal: a }],
-          right: [{ kind: 'const', value: rhs }],
-          targetX: x,
-          requireWriteFirst: true,
-          sampleEquation: `${k}(x + ${a}) = ${rhs}`,
-        },
-      },
-      hint: { de: `${k} Pakete zu je (x + ${a}) ergeben ${rhs}: ${k}(x + ${a}) = ${rhs}!`, en: `${k} bundles of (x + ${a}) equal ${rhs}: ${k}(x + ${a}) = ${rhs}!` },
-      expectedSeconds: 42,
-    };
-  },
-
-  'g7-word-equations': (intensity) => {
-    // Dedicated 2-phase Citty Word-Equation Forge (mirrors grade7.ts with Citty world stories)
-    if (intensity === -1) {
-      const a = randInt(2, 4);
-      const x = randInt(3, 10);
-      const b = randInt(3, 12);
-      const rhs = a * x + b;
+    if (Math.random() < 0.5) {
+      const k = randInt(2, 4);
+      const a = randInt(2, 6);
+      const x = randInt(3, 8);
+      const rhs = k * (x + a);
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Ollies Runen-Rätsel: „Ich denke mir eine Geheimzahl x! Wenn du sie mit ${a} malnimmst und ${b} dazuzählst, öffnet sich das Siegel bei ${rhs}.“ Stelle die Gleichung auf und löse sie!`,
-          en: `Ollie’s Rune Riddle: “I’m thinking of a mystery number x! Multiply it by ${a} and add ${b}, and the rune seal unlocks at ${rhs}.” Write the equation and solve it!`,
+          de: `Laternen-Lieferung: Pip packt ${k} identische Fest-Pakete — jedes enthält einen Hut (x €) und eine ${a}-€-Laterne. Alle ${k} Pakete kosten zusammen genau ${rhs} €! Stelle die Klammer-Gleichung auf und löse nach x!`,
+          en: `Lantern Delivery: Pip packs ${k} identical festival bundles — each holds a hat (x €) and a ${a} € lantern. All ${k} bundles cost ${rhs} € together! Write the bracket equation and solve for x!`,
         },
         expression: '✍️  ? = ?   →   ⚖️  x = ?',
         expected: {
           kind: 'equation',
           equationSpec: {
-            left: [
-              { kind: 'x', coeff: a },
-              { kind: 'const', value: b },
-            ],
+            left: [{ kind: 'bracket', mult: k, xCoeff: 1, constVal: a }],
             right: [{ kind: 'const', value: rhs }],
             targetX: x,
             requireWriteFirst: true,
-            sampleEquation: `${a}x + ${b} = ${rhs}`,
+            sampleEquation: `${k}(x + ${a}) = ${rhs}`,
           },
         },
-        hint: { de: `${a}x + ${b} = ${rhs}!`, en: `${a}x + ${b} = ${rhs}!` },
-        expectedSeconds: 30,
-      };
-    }
-    if (intensity === 0) {
-      const x = randInt(5, 14);
-      const d = randInt(3, 9);
-      const total = 2 * x + d;
-      return {
-        riddleStyle: 'word-problem',
-        prompt: {
-          de: `Sternenfunken-Rätsel: Lumia hat ${d} Sternenfunken mehr gesammelt als Toby (Toby hat x Funken). Zusammen besitzen beide genau ${total} Funken! Schreibe die Gleichung auf und löse sie nach x!`,
-          en: `Starlight Spark Puzzle: Lumia collected ${d} more Starlight Sparks than Toby (Toby has x sparks). Together they have exactly ${total} sparks! Write the equation and solve for x!`,
-        },
-        expression: '✍️  ? = ?   →   ⚖️  x = ?',
-        expected: {
-          kind: 'equation',
-          equationSpec: {
-            left: [
-              { kind: 'x', coeff: 1 },
-              { kind: 'x', coeff: 1 },
-              { kind: 'const', value: d },
-            ],
-            right: [{ kind: 'const', value: total }],
-            targetX: x,
-            requireWriteFirst: true,
-            sampleEquation: `x + x + ${d} = ${total}`,
-          },
-        },
-        hint: { de: `Toby (x) plus Lumia (x + ${d}) ergibt ${total}: x + x + ${d} = ${total}!`, en: `Toby (x) plus Lumia (x + ${d}) equals ${total}: x + x + ${d} = ${total}!` },
-        expectedSeconds: 36,
-      };
-    }
-    if (intensity === 1) {
-      const width = randInt(4, 11);
-      const perim = 6 * width;
-      return {
-        riddleStyle: 'word-problem',
-        prompt: {
-          de: `Griseldas Kürbisfeld: Das rechteckige Beet hinter der Hexenhütte ist doppelt so lang wie breit (Breite = x, Länge = 2x). Der Zaun rundherum misst genau ${perim} m! Stelle die Umfangs-Gleichung auf und löse sie!`,
-          en: `Griselda’s Pumpkin Patch: The rectangular garden behind the Witch’s Hut is twice as long as it is wide (width = x, length = 2x). The fence around it measures exactly ${perim} m! Write the perimeter equation and solve it!`,
-        },
-        expression: '✍️  ? = ?   →   ⚖️  x = ?',
-        expected: {
-          kind: 'equation',
-          equationSpec: {
-            left: [{ kind: 'bracket', mult: 2, xCoeff: 3, constVal: 0 }],
-            right: [{ kind: 'const', value: perim }],
-            targetX: width,
-            requireWriteFirst: true,
-            sampleEquation: `2(x + 2x) = ${perim}`,
-          },
-        },
-        hint: { de: `Umfang = 2(x + 2x) = ${perim} (oder x + 2x + x + 2x = ${perim})!`, en: `Perimeter = 2(x + 2x) = ${perim} (or x + 2x + x + 2x = ${perim})!` },
+        hint: { de: `${k} Pakete zu je (x + ${a}) ergeben ${rhs}: ${k}(x + ${a}) = ${rhs}!`, en: `${k} bundles of (x + ${a}) equal ${rhs}: ${k}(x + ${a}) = ${rhs}!` },
         expectedSeconds: 42,
       };
     }

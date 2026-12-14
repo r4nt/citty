@@ -994,13 +994,29 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `In einer geheimen Schatzkiste im Schattenwald funkeln x Sternenmünzen. Ollie legt ${b} weitere Münzen hinein — jetzt sind es genau ${total}! Wie viele lagen am Anfang darin?`,
-          en: `Inside a hidden chest in Shadow Woods, x star-coins are gleaming. Ollie drops in ${b} more coins — now there are exactly ${total}! How many were inside at first?`,
+          de: `In einer geheimen Schatzkiste im Schattenwald funkeln x Sternenmünzen. Ollie legt ${b} weitere Münzen hinein — jetzt sind es genau ${total}! Schreibe zuerst die Gleichung auf und löse sie dann auf der Waage!`,
+          en: `Inside a hidden chest in Shadow Woods, x star-coins are gleaming. Ollie drops in ${b} more coins — now there are exactly ${total}! Write the equation first, then solve it on the scale!`,
         },
-        expression: '',
-        expected: { kind: 'integer', numberValue: x },
-        hint: { de: `Rechne rückwärts: ${total} − ${b} = ?`, en: `Work backwards: ${total} − ${b} = ?` },
-        expectedSeconds: 14,
+        expression: '✍️  ? = ?   →   ⚖️  x = ?',
+        expected: {
+          kind: 'equation',
+          equationSpec: {
+            left: [
+              { kind: 'x', coeff: 1 },
+              { kind: 'const', value: b },
+            ],
+            right: [{ kind: 'const', value: total }],
+            targetX: x,
+            autoGuided: true,
+            requireWriteFirst: true,
+            sampleEquation: `x + ${b} = ${total}`,
+          },
+        },
+        hint: {
+          de: `Kiste (x) plus ${b} ergibt ${total}: x + ${b} = ${total}!`,
+          en: `Chest (x) plus ${b} equals ${total}: x + ${b} = ${total}!`,
+        },
+        expectedSeconds: 24,
       };
     }
     if (intensity === 0) {
@@ -1010,28 +1026,57 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Lumia hatte x Zauberbeeren im Körbchen. Sie verschenkt ${b} Beeren an Bramble und hat noch genau ${left} Beeren übrig! Wie viele Beeren hatte sie am Anfang?`,
-          en: `Lumia had x magic berries in her basket. She shares ${b} berries with Bramble and has exactly ${left} berries left! How many berries did she start with?`,
+          de: `Lumia hatte x Zauberbeeren im Körbchen. Sie verschenkt ${b} Beeren an Bramble und hat noch genau ${left} Beeren übrig! Schreibe die Gleichung auf und löse sie auf der Waage!`,
+          en: `Lumia had x magic berries in her basket. She shares ${b} berries with Bramble and has exactly ${left} berries left! Write the equation and solve it on the scale!`,
         },
-        expression: '',
-        expected: { kind: 'integer', numberValue: x },
-        hint: { de: `Umkehraufgabe (+): ${left} + ${b} = ?`, en: `Inverse move (+): ${left} + ${b} = ?` },
-        expectedSeconds: 15,
+        expression: '✍️  ? = ?   →   ⚖️  x = ?',
+        expected: {
+          kind: 'equation',
+          equationSpec: {
+            left: [
+              { kind: 'x', coeff: 1 },
+              { kind: 'const', value: -b },
+            ],
+            right: [{ kind: 'const', value: left }],
+            targetX: x,
+            autoGuided: true,
+            requireWriteFirst: true,
+            sampleEquation: `x - ${b} = ${left}`,
+          },
+        },
+        hint: {
+          de: `Anfangs (x) minus ${b} ergibt ${left}: x − ${b} = ${left}!`,
+          en: `Start (x) minus ${b} equals ${left}: x − ${b} = ${left}!`,
+        },
+        expectedSeconds: 26,
       };
     }
     if (intensity === 1) {
       const a = randInt(3, 6);
       const x = randInt(3, 9);
+      const total = a * x;
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Barnabas füllt ${a} identische Zauber-Beutel mit jeweils x Mondkeksen — zusammen sind es genau ${a * x} Kekse! Wie viele Kekse stecken in einem Beutel?`,
-          en: `Barnabas fills ${a} identical magic bags with x moon-cookies each — making ${a * x} cookies in total! How many cookies are in one bag?`,
+          de: `Barnabas füllt ${a} identische Zauber-Beutel mit jeweils x Mondkeksen — zusammen sind es genau ${total} Kekse! Schreibe die Gleichung auf und löse sie auf der Waage!`,
+          en: `Barnabas fills ${a} identical magic bags with x moon-cookies each — making ${total} cookies in total! Write the equation and solve it on the scale!`,
         },
-        expression: '',
-        expected: { kind: 'integer', numberValue: x },
-        hint: { de: `Teile ${a * x} gerecht durch ${a}!`, en: `Divide ${a * x} equally by ${a}!` },
-        expectedSeconds: 15,
+        expression: '✍️  ? = ?   →   ⚖️  x = ?',
+        expected: {
+          kind: 'equation',
+          equationSpec: {
+            left: [{ kind: 'x', coeff: a }],
+            right: [{ kind: 'const', value: total }],
+            targetX: x,
+            requireWriteFirst: true,
+            sampleEquation: `${a}x = ${total}`,
+          },
+        },
+        hint: {
+          de: `${a} Beutel mal x ergibt ${total}: ${a}x = ${total}!`,
+          en: `${a} bags times x equals ${total}: ${a}x = ${total}!`,
+        },
+        expectedSeconds: 26,
       };
     }
     const a = randInt(2, 4);
@@ -1041,13 +1086,28 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Morganna nimmt ${a} gleich schwere Fläschchen (je x g) und schüttet ${b} g davon wieder aus — die Waage zeigt danach genau ${rhs} g! Wie schwer ist ein Fläschchen?`,
-        en: `Morganna places ${a} identical potion vials (x g each) on her scale, then pours out ${b} g — leaving exactly ${rhs} g! How heavy is one vial?`,
+        de: `Morganna nimmt ${a} gleich schwere Fläschchen (je x g) und schüttet ${b} g davon wieder aus — die Waage zeigt danach genau ${rhs} g! Schreibe die Gleichung auf und löse sie auf der Waage!`,
+        en: `Morganna places ${a} identical potion vials (x g each) on her scale, then pours out ${b} g — leaving exactly ${rhs} g! Write the equation and solve it on the scale!`,
       },
-      expression: '',
-      expected: { kind: 'integer', numberValue: x },
-      hint: { de: `Erst + ${b} zurücklegen (${rhs + b} g), dann durch ${a} teilen!`, en: `First add ${b} back (${rhs + b} g), then divide by ${a}!` },
-      expectedSeconds: 20,
+      expression: '✍️  ? = ?   →   ⚖️  x = ?',
+      expected: {
+        kind: 'equation',
+        equationSpec: {
+          left: [
+            { kind: 'x', coeff: a },
+            { kind: 'const', value: -b },
+          ],
+          right: [{ kind: 'const', value: rhs }],
+          targetX: x,
+          requireWriteFirst: true,
+          sampleEquation: `${a}x - ${b} = ${rhs}`,
+        },
+      },
+      hint: {
+        de: `${a} Fläschchen (${a}x) minus ${b} ergibt ${rhs}: ${a}x − ${b} = ${rhs}!`,
+        en: `${a} vials (${a}x) minus ${b} equals ${rhs}: ${a}x − ${b} = ${rhs}!`,
+      },
+      expectedSeconds: 30,
     };
   },
 

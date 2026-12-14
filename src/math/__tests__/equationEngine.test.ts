@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CURRICULUM_SPELLS } from '../curriculum';
+import { CURRICULUM_SPELLS, generateWordProblem } from '../curriculum';
 import {
   applyOperationToBothSides,
   clickSingleTile,
@@ -441,11 +441,9 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     expect(calmRiddle.expected.equationSpec?.autoGuided).toBe(true);
   });
 
-  it('guarantees strict monotonic difficulty scaling on g7-equations & 2-phase modeling on g7-word-equations', () => {
+  it('guarantees strict monotonic difficulty scaling on g7-equations & unified 2-phase Write-First Story Mode on both g3-balance-intro and g7-equations', () => {
     const eqSpell = CURRICULUM_SPELLS.find((s) => s.id === 'g7-equations')!;
-    const wordEqSpell = CURRICULUM_SPELLS.find((s) => s.id === 'g7-word-equations')!;
     expect(eqSpell).toBeDefined();
-    expect(wordEqSpell).toBeDefined();
 
     for (let i = 0; i < 15; i++) {
       // -1: 1-step (coeff 1, no brackets, no x on right, never hijacked by word problem)
@@ -474,16 +472,22 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
       expect(rPlus2.expected.equationSpec!.left.some((t) => t.kind === 'bracket')).toBe(true);
       expect(rPlus2.expected.equationSpec!.right.some((t) => t.kind === 'x')).toBe(true);
 
-      // g7-word-equations: ALWAYS requires writing equation first & sampleEquation validates!
-      for (const lvl of [-1, 0, 1, 2] as const) {
-        const wr = wordEqSpell.generate(lvl);
-        expect(wr.riddleStyle).toBe('word-problem');
-        expect(wr.expected.kind).toBe('equation');
-        const spec = wr.expected.equationSpec!;
-        expect(spec.requireWriteFirst).toBe(true);
-        expect(spec.sampleEquation).toBeTruthy();
-        const check = parseAndValidateUserEquation(spec.sampleEquation!, spec.targetX);
-        expect(check.valid, `sampleEquation "${spec.sampleEquation}" failed for targetX=${spec.targetX}`).toBe(true);
+      // BOTH g3-balance-intro AND g7-equations Story Mode ALWAYS require writing the equation first!
+      for (const storyId of ['g3-balance-intro', 'g7-equations'] as const) {
+        for (const lvl of [-1, 0, 1, 2] as const) {
+          const wr = generateWordProblem(storyId, lvl)!;
+          expect(wr).not.toBeNull();
+          expect(wr.riddleStyle).toBe('word-problem');
+          expect(wr.expected.kind).toBe('equation');
+          const spec = wr.expected.equationSpec!;
+          expect(spec.requireWriteFirst).toBe(true);
+          expect(spec.sampleEquation).toBeTruthy();
+          const check = parseAndValidateUserEquation(spec.sampleEquation!, spec.targetX);
+          expect(
+            check.valid,
+            `${storyId} (${lvl}) sampleEquation "${spec.sampleEquation}" failed for targetX=${spec.targetX}`,
+          ).toBe(true);
+        }
       }
     }
   });

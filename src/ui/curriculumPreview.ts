@@ -350,7 +350,7 @@ export class CurriculumPreviewUI {
    * Shows Relative Sweet-Spot Battle Power (⚡ 3..9) calibrated to the child's personal skill in this track!
    */
   private isStoryBoosted(spellId: string, storyMode: boolean): boolean {
-    return (storyMode && hasWordProblem(spellId)) || spellId === 'g7-word-equations';
+    return storyMode && hasWordProblem(spellId);
   }
 
   private renderTrackPowerDial(
@@ -641,7 +641,7 @@ export class CurriculumPreviewUI {
     });
     dummyActionsRow.appendChild(tooHardDummyBtn);
 
-    if (hasWordProblem(spell.id) && spell.id !== 'g7-word-equations') {
+    if (hasWordProblem(spell.id)) {
       container.appendChild(
         renderPracticeModeToggle(this.practiceStoryMode, (nextStory) => {
           this.callbacks.onSoundClick?.();
@@ -1324,7 +1324,7 @@ export class CurriculumPreviewUI {
       ),
     );
 
-    if (hasWordProblem(spell.id) && spell.id !== 'g7-word-equations') {
+    if (hasWordProblem(spell.id)) {
       this.bodyEl.appendChild(
         renderPracticeModeToggle(this.battleStoryMode, (nextStory) => {
           this.callbacks.onSoundClick?.();

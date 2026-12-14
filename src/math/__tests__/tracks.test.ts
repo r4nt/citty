@@ -40,27 +40,27 @@ describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot
     const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
     engine.reset();
 
-    // Child crushes Grade 7 Equations fast (0 skulls)
-    const eqIdx = findGlobalSpellIndex(CURRICULUM_SPELLS, 'g7-equations');
-    const eqSpell = CURRICULUM_SPELLS[eqIdx];
+    // Child crushes Grade 7 Terms fast (0 skulls)
+    const termsIdx = findGlobalSpellIndex(CURRICULUM_SPELLS, 'g7-terms');
+    const termsSpell = CURRICULUM_SPELLS[termsIdx];
     const eqDec = engine.recordTrial(
-      eqIdx,
+      termsIdx,
       {
-        spellId: eqSpell.id,
-        branch: eqSpell.branch,
-        basePower: eqSpell.basePower,
+        spellId: termsSpell.id,
+        branch: termsSpell.branch,
+        basePower: termsSpell.basePower,
         intensity: 0,
         rating: 0,
-        solveSeconds: 8,
-        expectedSeconds: 26,
+        solveSeconds: 6,
+        expectedSeconds: 18,
         retries: 0,
       },
       CURRICULUM_SPELLS,
     );
 
-    // Algebra advances to rung 5 (g7-word-equations) while Written Mult/Div stays untouched at rung 0!
-    expect(CURRICULUM_SPELLS[eqDec.nextIndex].id).toBe('g7-word-equations');
-    expect(engine.getTrackProgress('algebra').rungIndex).toBe(5);
+    // Algebra advances to rung 4 (g7-equations) while Written Mult/Div stays untouched at rung 0!
+    expect(CURRICULUM_SPELLS[eqDec.nextIndex].id).toBe('g7-equations');
+    expect(engine.getTrackProgress('algebra').rungIndex).toBe(4);
     expect(engine.getTrackProgress('written-calc').rungIndex).toBe(0);
 
     // Now click "Too Hard" on g5-written-div-multi at intensity 0 -> steps down to intensity -1 on same rung first
@@ -101,7 +101,7 @@ describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot
     expect(CURRICULUM_SPELLS[step2.nextIndex].id).toBe('g4-big-div');
     expect(step2.recommendedIntensity).toBe(0);
     // Algebra progress remains completely untouched!
-    expect(engine.getTrackProgress('algebra').rungIndex).toBe(5);
+    expect(engine.getTrackProgress('algebra').rungIndex).toBe(4);
   });
 
   it('steps symmetrically & deterministically across every rung and intensity in all 9 tracks (-/+ are exact inverses)', () => {

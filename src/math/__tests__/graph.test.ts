@@ -119,7 +119,6 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
       'g7-terms',
       'g7-expand-factor',
       'g7-equations',
-      'g7-word-equations',
     ]);
   });
 });
@@ -169,28 +168,21 @@ describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () =>
     }
   });
 
-  it('keeps all regular drills 100% pure math on -/+ and cleanly separates Story Puzzles (Sachaufgaben)', () => {
+  it('keeps ALL 59 drills 100% pure math on -/+ and cleanly separates Story Puzzles (Sachaufgaben)', () => {
     const intensities: IntensityLevel[] = [-1, 0, 1, 2];
-    const spoilerOpPattern = /[+\-−·×:÷*]/;
 
-    // Full 60/60 story puzzles registered across Grades 1–7!
-    expect(getWordProblemSpellIds().length).toBe(60);
+    // Full 59/59 story puzzles registered across Grades 1–7!
+    expect(getWordProblemSpellIds().length).toBe(59);
 
     for (const spell of CURRICULUM_SPELLS) {
       for (const intensity of intensities) {
         for (let run = 0; run < 8; run++) {
           const r = spell.generate(intensity);
-          if (spell.id === 'g7-word-equations') {
-            expect(r.riddleStyle).toBe('word-problem');
-            expect(spoilerOpPattern.test(r.expression)).toBe(false);
-            expect(/\d/.test(r.expression)).toBe(false);
-          } else {
-            // Regular math spells NEVER unexpectedly ambush the player with a word problem when clicking +/-!
-            expect(
-              r.riddleStyle,
-              `Regular spell "${spell.id}" (intensity ${intensity}) should stay pure math; move story puzzles to wordProblems.ts!`,
-            ).not.toBe('word-problem');
-          }
+          // EVERY regular spell stays 100% pure math when clicking -/+ — Story Puzzles live cleanly in Story Mode!
+          expect(
+            r.riddleStyle,
+            `Spell "${spell.id}" (intensity ${intensity}) should stay pure math; story puzzles belong in wordProblems!`,
+          ).not.toBe('word-problem');
         }
       }
     }

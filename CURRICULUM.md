@@ -37,7 +37,7 @@ flowchart LR
   subgraph LOGIC["🔮 Integers, Algebra & Data"]
     g5int["g5-integers"] --> g5imd["g5-int-mult-div"]
     g5int --> g7trm["g7-terms"] --> g7exp["g7-expand-factor"]
-    g3bal["g3-balance-intro (Mystery Scale)"] -.-> g7equ["g7-equations (Interactive Balance)"] --> g7weq["g7-word-equations (Write & Solve)"]
+    g3bal["g3-balance-intro (Mystery Scale)"] -.-> g7equ["g7-equations (Balance Scale + Write-First Stories)"]
     g7trm["g7-terms"] --> g7equ
     g2dic["g2-dice-tally"] --> g4ch["g4-charts-chance"] --> g6rf["g6-data-relfreq"] --> g7st["g7-stats-median"] --> g7bp["g7-boxplots-mode"]
   end
@@ -71,4 +71,4 @@ flowchart LR
 - **Grade 4 (`grade4.ts`, 7 spells):** `g4-million-place`, `g4-area-perim`, `g4-charts-chance`, `g4-scale-map`, `g4-big-div`, `g4-divisibility`, `g4-written-mult`
 - **Grade 5 (`grade5.ts`, 10 spells):** `g5-integers`, `g5-powers`, `g5-angles-circles`, `g5-int-mult-div`, `g5-brackets`, `g5-primes-counting`, `g5-area-units`, `g5-dreisatz`, `g5-coords-geom`, `g5-written-div-multi`
 - **Grade 6 (`grade6.ts`, 11 spells):** `g6-equiv-frac`, `g6-fractions`, `g6-decimals`, `g6-frac-mult-div`, `g6-area-tri-para`, `g6-volume`, `g6-frac-decimal`, `g6-data-relfreq`, `g6-volume-units`, `g6-trapezoid-comp`, `g6-percent`
-- **Grade 7 (`grade7.ts`, 11 spells):** `g7-terms`, `g7-angles`, `g7-expand-factor`, `g7-parallel-angles`, `g7-stats-median`, `g7-boxplots-mode`, `g7-percent-applied`, `g7-congruence-thales`, `g7-congruence-ineq`, `g7-equations`, `g7-word-equations`
+- **Grade 7 (`grade7.ts`, 10 spells):** `g7-terms`, `g7-angles`, `g7-expand-factor`, `g7-parallel-angles`, `g7-stats-median`, `g7-boxplots-mode`, `g7-percent-applied`, `g7-congruence-thales`, `g7-congruence-ineq`, `g7-equations` (with unified Write-First Story Mode)

@@ -61,7 +61,6 @@ const ALGEBRA_IDS = new Set<string>([
   'g7-terms',
   'g7-expand-factor',
   'g7-equations',
-  'g7-word-equations',
 ]);
 
 const DATA_IDS = new Set<string>([

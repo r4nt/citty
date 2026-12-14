@@ -40,7 +40,6 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
       'g7-terms',
       'g7-expand-factor',
       'g7-equations',
-      'g7-word-equations',
     ],
   },
   {
