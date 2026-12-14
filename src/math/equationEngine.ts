@@ -92,19 +92,29 @@ export function formatRat(r: Rat): string {
 }
 
 /**
- * Parses a user-entered integer or fraction (e.g. "4", "-3", "1/3", "-14/3", "12/3").
+ * Parses a user-entered integer, fraction, or finite decimal (e.g. "4", "-3", "1/3", "-14/3", "0.5", "-1,25").
  * Reports `isSimplified: false` when the user entered an unreduced fraction like "12/3" or "2/6".
  */
 export function parseRatInput(raw: string): { rat: Rat; isSimplified: boolean } | null {
-  const s = raw.trim().replace(/−/g, '-').replace(/\s+/g, '');
+  const s = raw.trim().replace(/−/g, '-').replace(/,/g, '.').replace(/\s+/g, '');
   if (!s) return null;
   const parts = s.split('/');
   if (parts.length > 2) return null;
   if (parts.length === 1) {
-    if (!/^-?\d+$/.test(parts[0])) return null;
-    const n = Number(parts[0]);
-    if (!Number.isSafeInteger(n)) return null;
-    return { rat: rat(n, 1), isSimplified: true };
+    if (/^-?\d+$/.test(parts[0])) {
+      const n = Number(parts[0]);
+      if (!Number.isSafeInteger(n)) return null;
+      return { rat: rat(n, 1), isSimplified: true };
+    }
+    const decMatch = parts[0].match(/^(-?)(\d*)\.(\d+)$/);
+    if (!decMatch) return null;
+    const [, sign, intPart, fracPart] = decMatch;
+    if (fracPart.length > 6) return null;
+    const denom = 10 ** fracPart.length;
+    const numAbs = Number(`${intPart || '0'}${fracPart}`);
+    if (!Number.isSafeInteger(numAbs) || !Number.isSafeInteger(denom)) return null;
+    const signedNum = sign === '-' ? -numAbs : numAbs;
+    return { rat: rat(signedNum, denom), isSimplified: true };
   }
   if (!/^-?\d+$/.test(parts[0]) || !/^-?\d+$/.test(parts[1])) return null;
   const rawN = Number(parts[0]);

@@ -733,7 +733,10 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     expect(parseRatInput('')).toBeNull();
     expect(parseRatInput('1/0')).toBeNull();
     expect(parseRatInput('-4/6')?.isSimplified).toBe(false);
-    expect(parseRatInput('0.25')).toBeNull();
+    expect(parseRatInput('0.25')).toEqual({ rat: rat(1, 4), isSimplified: true });
+    expect(parseRatInput('-1,5')).toEqual({ rat: rat(-3, 2), isSimplified: true });
+    expect(parseRatInput(',5')).toEqual({ rat: rat(1, 2), isSimplified: true });
+    expect(parseRatInput('1.2.3')).toBeNull();
     expect(parseRatInput('1/4')?.rat).toEqual(rat(1, 4));
   });
 });

@@ -535,7 +535,7 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     };
     const okMult = () => multW.element.querySelector<HTMLButtonElement>('.wc-ok-btn')!.click();
 
-    // Empty submit + wrong answer error feedback + backspace
+    // Empty submit + wrong answer error feedback -> wrong guess stays visible, next digit replaces it!
     okMult();
     expect(multW.element.querySelector('.math-feedback.error')).not.toBeNull();
     tapMultKey('9');
@@ -543,10 +543,11 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     tapMultKey('9');
     okMult();
     expect(multW.element.querySelector('.math-feedback.error')).not.toBeNull();
-    tapMultKey('⌫');
+    expect(multW.element.querySelector('.eq-resolve-slot')?.textContent).toBe('9');
 
-    // Row 0 (1*3=3, 1*2=2) via keypad & keyboard
+    // Row 0 (1*3=3, 1*2=2): tapping '3' replaces wrong '9' automatically without needing Backspace!
     tapMultKey('3');
+    expect(multW.element.querySelector('.eq-resolve-slot')?.textContent).toBe('3');
     okMult();
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -588,13 +589,13 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     );
     document.body.appendChild(divW.element);
 
-    // Wrong guess shows error feedback, Backspace clears it cleanly
+    // Wrong guess shows error feedback & stays visible; typing '5' replaces it automatically!
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '6', bubbles: true }));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(divW.element.querySelector('.math-feedback.error')).not.toBeNull();
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
+    expect(divW.element.querySelector('.eq-resolve-slot')?.textContent).toBe('6');
 
-    // Solve via keyboard: 5, 1255, 90, then Enter to confirm!
+    // Solve via keyboard: 5 (auto-replaces 6!), 1255, 90, then Enter to confirm!
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     for (const ch of '1255') window.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true }));

@@ -156,11 +156,9 @@ describe('Adaptive Pacing Engine & 4-Card Spell Choice Picker', () => {
       const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
       engine.reset();
 
-      // Intensity getter/setter fallback for non-track spell + track default
+      // Default intensity for track and non-track spells
       expect(engine.getIntensity('g1-add-10')).toBe(0);
       expect(engine.getIntensity('custom-spell')).toBe(0);
-      engine.setIntensity('custom-spell', 1);
-      expect(engine.getIntensity('custom-spell')).toBe(1);
 
       // Wardrobe getEquipped across all 4 slots
       expect(engine.getEquipped('hat')).toBeNull();

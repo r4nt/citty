@@ -445,8 +445,16 @@ export function createEquationSolverWidget(
         e.preventDefault();
         e.stopPropagation();
         const cur = getSlot();
-        if (cur.length > 0 && cur !== '-' && !cur.includes('/') && cur.length < 7) {
+        if (cur.length > 0 && cur !== '-' && !cur.includes('/') && !cur.includes('.') && !cur.includes(',') && cur.length < 7) {
           setSlot(`${cur}/`);
+          render();
+        }
+      } else if (e.key === '.' || e.key === ',') {
+        e.preventDefault();
+        e.stopPropagation();
+        const cur = getSlot();
+        if (!cur.includes('/') && !cur.includes('.') && !cur.includes(',') && cur.length < 7) {
+          setSlot(cur === '' || cur === '-' ? `${cur}0${e.key}` : `${cur}${e.key}`);
           render();
         }
       } else if (/^[0-9]$/.test(e.key)) {
@@ -497,11 +505,18 @@ export function createEquationSolverWidget(
     } else if (e.key === '/') {
       e.preventDefault();
       e.stopPropagation();
-      if (opValueText.length > 0 && opValueText !== '-' && !opValueText.includes('/') && opValueText.length < 7) {
+      if (opValueText.length > 0 && opValueText !== '-' && !opValueText.includes('/') && !opValueText.includes('.') && !opValueText.includes(',') && opValueText.length < 7) {
         opValueText += '/';
       } else {
         activeOp = 'div';
         opIsX = false;
+      }
+      render();
+    } else if (e.key === '.' || e.key === ',') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!opValueText.includes('/') && !opValueText.includes('.') && !opValueText.includes(',') && opValueText.length < 7) {
+        opValueText = opValueText === '' || opValueText === '-' ? `${opValueText}0${e.key}` : `${opValueText}${e.key}`;
       }
       render();
     } else if (e.key === ':') {

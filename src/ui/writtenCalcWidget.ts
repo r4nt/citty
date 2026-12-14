@@ -56,8 +56,17 @@ export function createWrittenDivWidget(
 
   const state = createWrittenDivState(spec.dividend, spec.divisor);
   let inputText = '';
+  let clearOnNextDigit = false;
   let feedback: { kind: 'error' | 'info' | 'success'; text: string } | null = null;
   let submitted = false;
+
+  const appendDivDigit = (d: string) => {
+    if (clearOnNextDigit) {
+      inputText = '';
+      clearOnNextDigit = false;
+    }
+    if (inputText.length < getMaxInputLen()) inputText += d;
+  };
 
   const getMaxInputLen = (): number => {
     if (state.phase === 'divide') return 1;
@@ -79,6 +88,7 @@ export function createWrittenDivWidget(
     if (submitted || state.phase !== 'bringdown') return;
     const res = triggerBringDown(state);
     inputText = '';
+    clearOnNextDigit = false;
     if (res.ok) {
       feedback = res.message ? { kind: 'info', text: pick(res.message, lang) } : null;
       render();
@@ -107,6 +117,7 @@ export function createWrittenDivWidget(
     const res = submitWrittenDivInput(state, val);
     if (res.ok) {
       inputText = '';
+      clearOnNextDigit = false;
       feedback = res.message
         ? {
             kind: isWrittenDivComplete(state) ? 'success' : 'info',
@@ -115,6 +126,7 @@ export function createWrittenDivWidget(
         : null;
       render();
     } else {
+      clearOnNextDigit = true;
       feedback = res.message ? { kind: 'error', text: pick(res.message, lang) } : null;
       render();
     }
@@ -137,12 +149,13 @@ export function createWrittenDivWidget(
       if (e.key === 'Backspace') {
         e.preventDefault();
         e.stopPropagation();
+        clearOnNextDigit = false;
         inputText = inputText.slice(0, -1);
         render();
       } else if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
         e.stopPropagation();
-        if (inputText.length < getMaxInputLen()) inputText += e.key;
+        appendDivDigit(e.key);
         render();
       }
     }
@@ -398,9 +411,10 @@ export function createWrittenDivWidget(
       btn.textContent = d;
       btn.addEventListener('click', () => {
         if (d === '⌫') {
+          clearOnNextDigit = false;
           inputText = inputText.slice(0, -1);
-        } else if (inputText.length < getMaxInputLen()) {
-          inputText += d;
+        } else {
+          appendDivDigit(d);
         }
         render();
       });
@@ -417,6 +431,7 @@ export function createWrittenDivWidget(
     getAnswer: () => ({ solvedWrittenResult: submitted ? spec.quotient : undefined }),
     clear: () => {
       inputText = '';
+      clearOnNextDigit = false;
       feedback = null;
       render();
     },
@@ -440,8 +455,17 @@ export function createWrittenMultWidget(
 
   const state = createWrittenMultState(spec.a, spec.b);
   let inputText = '';
+  let clearOnNextDigit = false;
   let feedback: { kind: 'error' | 'info' | 'success'; text: string } | null = null;
   let submitted = false;
+
+  const appendMultDigit = (d: string) => {
+    if (clearOnNextDigit) {
+      inputText = '';
+      clearOnNextDigit = false;
+    }
+    if (inputText.length < 2) inputText += d;
+  };
 
   const confirmSolved = () => {
     if (submitted || !isWrittenMultComplete(state)) return;
@@ -467,6 +491,7 @@ export function createWrittenMultWidget(
     const res = submitWrittenMultInput(state, val);
     if (res.ok) {
       inputText = '';
+      clearOnNextDigit = false;
       feedback = res.message
         ? {
             kind: isWrittenMultComplete(state) ? 'success' : 'info',
@@ -475,6 +500,7 @@ export function createWrittenMultWidget(
         : null;
       render();
     } else {
+      clearOnNextDigit = true;
       feedback = res.message ? { kind: 'error', text: pick(res.message, lang) } : null;
       render();
     }
@@ -490,12 +516,13 @@ export function createWrittenMultWidget(
       if (e.key === 'Backspace') {
         e.preventDefault();
         e.stopPropagation();
+        clearOnNextDigit = false;
         inputText = inputText.slice(0, -1);
         render();
       } else if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
         e.stopPropagation();
-        if (inputText.length < 2) inputText += e.key;
+        appendMultDigit(e.key);
         render();
       }
     }
@@ -694,9 +721,10 @@ export function createWrittenMultWidget(
       btn.textContent = d;
       btn.addEventListener('click', () => {
         if (d === '⌫') {
+          clearOnNextDigit = false;
           inputText = inputText.slice(0, -1);
-        } else if (inputText.length < 2) {
-          inputText += d;
+        } else {
+          appendMultDigit(d);
         }
         render();
       });
@@ -713,6 +741,7 @@ export function createWrittenMultWidget(
     getAnswer: () => ({ solvedWrittenResult: submitted ? spec.product : undefined }),
     clear: () => {
       inputText = '';
+      clearOnNextDigit = false;
       feedback = null;
       render();
     },

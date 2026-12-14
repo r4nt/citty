@@ -236,11 +236,6 @@ export class AdaptivePacingEngine {
     return this.spellIntensities.get(spellId) ?? 0;
   }
 
-  setIntensity(spellId: string, level: IntensityLevel): void {
-    this.spellIntensities.set(spellId, level);
-    this.save();
-  }
-
   /** Returns the child's independent adaptive skill estimate for a given Skill Track. */
   getTrackProgress(trackId: SkillTrackId): TrackProgress {
     const existing = this.trackProgress.get(trackId);
