@@ -146,6 +146,7 @@ export class CurriculumPreviewUI {
   private bossIdx = 0;
   private battleSpellIdx = 0;
   private battleIntensity: IntensityLevel = 0;
+  private battleStoryMode = false;
   private battleRiddle: MathRiddle | null = null;
   private bossHp = 15;
   private bossTurnsLeft = 5;
@@ -348,10 +349,15 @@ export class CurriculumPreviewUI {
    * − / + adjusts intensity (-1..+2) AND seamlessly walks into easier/harder rungs inside the SAME track!
    * Shows Relative Sweet-Spot Battle Power (⚡ 3..9) calibrated to the child's personal skill in this track!
    */
+  private isStoryBoosted(spellId: string, storyMode: boolean): boolean {
+    return (storyMode && hasWordProblem(spellId)) || spellId === 'g7-word-equations';
+  }
+
   private renderTrackPowerDial(
     spell: SpellDef,
     intensity: IntensityLevel,
     onStep: (nextSpellIdx: number, nextIntensity: IntensityLevel, changedRung: boolean) => void,
+    storyBoost = false,
   ): HTMLElement {
     const lang = getLang();
     const wrap = document.createElement('div');
@@ -383,9 +389,9 @@ export class CurriculumPreviewUI {
 
     const pill = document.createElement('span');
     pill.className = 'intensity-pill';
-    const power = this.pacing.getRelativeBattlePower(spell.id, intensity);
+    const power = this.pacing.getRelativeBattlePower(spell.id, intensity, storyBoost);
     const nameKey = String(intensity) as '-1' | '0' | '1' | '2';
-    pill.textContent = `${pick(UI_STRINGS.intensityNames[nameKey], lang)} · ⚡ ${power}`;
+    pill.textContent = `${pick(UI_STRINGS.intensityNames[nameKey], lang)} · ⚡ ${power}${storyBoost ? ' 📖' : ''}`;
 
     const plus = document.createElement('button');
     plus.type = 'button';
@@ -484,7 +490,13 @@ export class CurriculumPreviewUI {
     spellCard.className = 'spell-stage-card';
     spellCard.style.setProperty('--spell-accent', spell.accentColor);
 
-    const power = this.pacing.getRelativeBattlePower(spell.id, this.currentIntensity);
+    const activeStoryBoost =
+      this.stage === 'dummy' && this.isStoryBoosted(spell.id, this.practiceStoryMode);
+    const power = this.pacing.getRelativeBattlePower(
+      spell.id,
+      this.currentIntensity,
+      activeStoryBoost,
+    );
     const head = document.createElement('div');
     head.className = 'spell-stage-head';
     head.innerHTML = `
@@ -559,28 +571,34 @@ export class CurriculumPreviewUI {
     dummyHead.textContent = `🎯 ${pick(UI_STRINGS.dummyTitle, lang)}`;
     container.appendChild(dummyHead);
 
+    const dummyStoryBoost = this.isStoryBoosted(spell.id, this.practiceStoryMode);
     container.appendChild(
-      this.renderTrackPowerDial(spell, this.currentIntensity, (nextIdx, nextInt, changedRung) => {
-        this.activeSpellIndex = nextIdx;
-        this.currentIntensity = nextInt;
-        const nextSpell = CURRICULUM_SPELLS[nextIdx];
-        if (changedRung && !this.pacing.learnedSpellIds.has(nextSpell.id)) {
-          this.lastFeedback = {
-            kind: 'info',
-            text:
-              lang === 'de'
-                ? `✨ Neue Stufe: „${nextSpell.name.de}“! Klicke auf „📖 Erklärung zeigen“, wenn dein Lehrer es erst erklären soll.`
-                : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Show Lesson” if you want the teacher to explain it first.`,
-          };
-          this.stage = 'dummy';
-          this.currentRiddle = this.generateDummyRiddle(nextSpell, nextInt);
-          this.riddleStartMs = performance.now();
-          this.riddleRetries = 0;
-          this.render();
-        } else {
-          this.enterDummyStage();
-        }
-      }),
+      this.renderTrackPowerDial(
+        spell,
+        this.currentIntensity,
+        (nextIdx, nextInt, changedRung) => {
+          this.activeSpellIndex = nextIdx;
+          this.currentIntensity = nextInt;
+          const nextSpell = CURRICULUM_SPELLS[nextIdx];
+          if (changedRung && !this.pacing.learnedSpellIds.has(nextSpell.id)) {
+            this.lastFeedback = {
+              kind: 'info',
+              text:
+                lang === 'de'
+                  ? `✨ Neue Stufe: „${nextSpell.name.de}“! Klicke auf „📖 Erklärung zeigen“, wenn dein Lehrer es erst erklären soll.`
+                  : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Show Lesson” if you want the teacher to explain it first.`,
+            };
+            this.stage = 'dummy';
+            this.currentRiddle = this.generateDummyRiddle(nextSpell, nextInt);
+            this.riddleStartMs = performance.now();
+            this.riddleRetries = 0;
+            this.render();
+          } else {
+            this.enterDummyStage();
+          }
+        },
+        dummyStoryBoost,
+      ),
     );
 
     const dummyActionsRow = document.createElement('div');
@@ -672,7 +690,11 @@ export class CurriculumPreviewUI {
       const res = validateAnswer(riddle.expected, ans);
       if (res.correct) {
         this.lastSolveSeconds = Math.max(0.5, (performance.now() - this.riddleStartMs) / 1000);
-        this.lastSpellPower = this.pacing.getRelativeBattlePower(spell.id, this.currentIntensity);
+        this.lastSpellPower = this.pacing.getRelativeBattlePower(
+          spell.id,
+          this.currentIntensity,
+          riddle.riddleStyle === 'word-problem',
+        );
         this.lastFeedback =
           res.note === 'unsimplified'
             ? { kind: 'info', text: pick(UI_STRINGS.simplifyHint, lang) }
@@ -1258,9 +1280,10 @@ export class CurriculumPreviewUI {
       return;
     }
 
-    // 9-Track Spellbar + Seamless −/+ Power Dial!
+    // 9-Track Spellbar + Seamless −/+ Power Dial + Story Puzzle (+2 ⚡) Toggle!
     const spell = CURRICULUM_SPELLS[this.battleSpellIdx];
-    const power = this.pacing.getRelativeBattlePower(spell.id, this.battleIntensity);
+    const battleBoost = this.isStoryBoosted(spell.id, this.battleStoryMode);
+    const power = this.pacing.getRelativeBattlePower(spell.id, this.battleIntensity, battleBoost);
     const activeTrack = getTrackForSpellId(spell.id);
 
     const trackBar = document.createElement('div');
@@ -1287,14 +1310,31 @@ export class CurriculumPreviewUI {
     this.bodyEl.appendChild(trackBar);
 
     this.bodyEl.appendChild(
-      this.renderTrackPowerDial(spell, this.battleIntensity, (nextIdx, nextInt) => {
-        this.battleSpellIdx = nextIdx;
-        this.battleIntensity = nextInt;
-        this.battleRiddle = null;
-        this.battleFeedback = null;
-        this.render();
-      }),
+      this.renderTrackPowerDial(
+        spell,
+        this.battleIntensity,
+        (nextIdx, nextInt) => {
+          this.battleSpellIdx = nextIdx;
+          this.battleIntensity = nextInt;
+          this.battleRiddle = null;
+          this.battleFeedback = null;
+          this.render();
+        },
+        battleBoost,
+      ),
     );
+
+    if (hasWordProblem(spell.id)) {
+      this.bodyEl.appendChild(
+        renderPracticeModeToggle(this.battleStoryMode, (nextStory) => {
+          this.callbacks.onSoundClick?.();
+          this.battleStoryMode = nextStory;
+          this.battleRiddle = null;
+          this.battleFeedback = null;
+          this.render();
+        }),
+      );
+    }
 
     // Gate check for regular monsters!
     if (this.battleMode === 'monster') {
@@ -1309,7 +1349,11 @@ export class CurriculumPreviewUI {
     }
 
     if (!this.battleRiddle) {
-      this.battleRiddle = spell.generate(this.battleIntensity);
+      this.battleRiddle =
+        this.battleStoryMode && hasWordProblem(spell.id)
+          ? (generateWordProblem(spell.id, this.battleIntensity) ??
+            spell.generate(this.battleIntensity))
+          : spell.generate(this.battleIntensity);
     }
     const riddle = this.battleRiddle;
 

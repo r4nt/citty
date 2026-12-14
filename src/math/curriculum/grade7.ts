@@ -635,8 +635,8 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         return {
           riddleStyle: 'word-problem',
           prompt: {
-            de: `Zahlenrätsel: Ich denke mir eine Zahl x. Wenn ich sie mit ${a} multipliziere und ${b} dazuzähle, erhalte ich ${rhs}. Stelle die Gleichung auf und löse sie!`,
-            en: `Number Riddle: I think of a number x. When I multiply it by ${a} and add ${b}, I get ${rhs}. Write the equation and solve it!`,
+            de: `Ollies Runen-Rätsel: „Ich denke mir eine Geheimzahl x! Wenn du sie mit ${a} malnimmst und ${b} dazuzählst, öffnet sich das Siegel bei ${rhs}.“ Stelle die Gleichung auf und löse sie!`,
+            en: `Ollie’s Rune Riddle: “I’m thinking of a mystery number x! Multiply it by ${a} and add ${b}, and the rune seal unlocks at ${rhs}.” Write the equation and solve it!`,
           },
           expression: '✍️  ? = ?   →   ⚖️  x = ?',
           expected: {
@@ -666,8 +666,8 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         return {
           riddleStyle: 'word-problem',
           prompt: {
-            de: `Altersrätsel: Mia ist ${d} Jahre älter als Ben (Alter = x). Zusammen sind beide genau ${total} Jahre alt. Schreibe die Gleichung auf und löse sie nach x!`,
-            en: `Age Puzzle: Mia is ${d} years older than Ben (age = x). Together they are exactly ${total} years old. Write the equation and solve for x!`,
+            de: `Sternenfunken-Rätsel: Lumia hat ${d} Sternenfunken mehr gesammelt als Toby (Toby hat x Funken). Zusammen besitzen beide genau ${total} Funken! Schreibe die Gleichung auf und löse sie nach x!`,
+            en: `Starlight Spark Puzzle: Lumia collected ${d} more Starlight Sparks than Toby (Toby has x sparks). Together they have exactly ${total} sparks! Write the equation and solve for x!`,
           },
           expression: '✍️  ? = ?   →   ⚖️  x = ?',
           expected: {
@@ -685,8 +685,8 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
             },
           },
           hint: {
-            de: `Ben ist x Jahre alt, Mia ist x + ${d} Jahre alt. Zusammen: x + x + ${d} = ${total}!`,
-            en: `Ben is x years old, Mia is x + ${d}. Together: x + x + ${d} = ${total}!`,
+            de: `Toby hat x Funken, Lumia hat x + ${d} Funken. Zusammen: x + x + ${d} = ${total}!`,
+            en: `Toby has x sparks, Lumia has x + ${d}. Together: x + x + ${d} = ${total}!`,
           },
           expectedSeconds: 36,
         };
@@ -697,8 +697,8 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         return {
           riddleStyle: 'word-problem',
           prompt: {
-            de: `Klassische 7.-Klasse-Schulaufgabe: Ein Rechteck ist doppelt so lang wie breit (Breite = x, Länge = 2x). Der Umfang beträgt ${perim} cm. Stelle die Umfangs-Gleichung auf und löse sie!`,
-            en: `Classic Grade 7 Exam: A rectangle is twice as long as it is wide (width = x, length = 2x). Its perimeter is ${perim} cm. Write the perimeter equation and solve it!`,
+            de: `Griseldas Kürbisfeld: Das rechteckige Beet hinter der Hexenhütte ist doppelt so lang wie breit (Breite = x, Länge = 2x). Der Zaun rundherum misst genau ${perim} m! Stelle die Umfangs-Gleichung auf und löse sie!`,
+            en: `Griselda’s Pumpkin Patch: The rectangular garden behind the Witch’s Hut is twice as long as it is wide (width = x, length = 2x). The fence around it measures exactly ${perim} m! Write the perimeter equation and solve it!`,
           },
           expression: '✍️  ? = ?   →   ⚖️  x = ?',
           expected: {
@@ -728,8 +728,8 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Kino-Vergleich: ${a} Kinokarten (je x €) plus ${b} € Popcorn kosten genauso viel wie ${c} Kinokarten plus ${d} € Snacks. Stelle die Gleichung auf und löse sie!`,
-          en: `Cinema Deal: ${a} movie tickets (x € each) plus ${b} € popcorn cost the exact same as ${c} tickets plus ${d} € snacks. Write the equation and solve it!`,
+          de: `Pips Boutique-Vergleich: ${a} Zauberhüte (je x €) plus ${b} € für ein Glitzerband kosten genauso viel wie ${c} Zauberhüte plus ${d} € für eine Mondlaterne! Stelle die Gleichung auf und finde den Preis x!`,
+          en: `Pip’s Boutique Deal: ${a} magic hats (x € each) plus ${b} € for a glowing ribbon cost the exact same as ${c} magic hats plus ${d} € for a moon lantern! Write the equation and find hat price x!`,
         },
         expression: '✍️  ? = ?   →   ⚖️  x = ?',
         expected: {

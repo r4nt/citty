@@ -4,8 +4,10 @@ import { gcd, pickOne, randInt } from './helpers';
 type WordGen = (intensity: IntensityLevel) => MathRiddle;
 
 /**
- * Realistic Bavarian Probe (Grundschule) & Schulaufgabe (Gymnasium) text puzzles (Sachaufgaben)
- * spanning Grades 1–7, testing reading comprehension, modeling & multi-step reasoning!
+ * Story-integrated Bavarian LehrplanPLUS text puzzles (Sachaufgaben, Grades 1–7)
+ * set natively in Citty's Shadow Woods & Moonlit Lantern Town — starring Ollie, Lumia,
+ * Pip, Barnabas, Morganna, Griselda, Silas, Captain Vander, Mortimer, Mittens, Bramble & Toby!
+ * Every puzzle is 100% spoiler-free (`expression: ''`) and grants +2 ⚡ Battle Power!
  */
 const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
   // ===== GRADE 1 =====
@@ -15,8 +17,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Im Garten leuchten ${a} gelbe Laternen. Ollie hängt noch ${b} grüne Laternen dazu. Wie viele Laternen leuchten jetzt zusammen?`,
-        en: `There are ${a} yellow lanterns glowing in the garden. Ollie hangs ${b} more green lanterns. How many lanterns glow altogether?`,
+        de: `In der Schattenwald-Lichtung leuchten schon ${a} goldene Laternen. Ollie die Eule hängt noch ${b} grüne Laternen an die Äste. Wie viele Laternen leuchten jetzt zusammen?`,
+        en: `In the Shadow Woods clearing, ${a} golden lanterns are already glowing. Ollie the Owl hangs ${b} more green lanterns on the branches. How many lanterns glow altogether?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: a + b },
@@ -30,8 +32,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Auf dem Dach sitzen ${start} Eulen. Plötzlich fliegen ${gone} Eulen in den Wald. Wie viele Eulen sitzen noch auf dem Dach?`,
-        en: `${start} owls sit on the roof. Suddenly ${gone} owls fly into the woods. How many owls are still on the roof?`,
+        de: `Auf dem Dach der Taverne „Zur Schwarzen Katze“ sitzen ${start} kleine Waldeulen. Plötzlich flattern ${gone} Eulen los zu Lumia. Wie viele Eulen sitzen noch auf dem Dach?`,
+        en: `On the roof of The Black Cat Tavern, ${start} little owls are perched. Suddenly ${gone} owls flutter off to visit Lumia. How many owls remain on the roof?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: start - gone },
@@ -45,8 +47,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Im Zauberbus sitzen ${a} kleine Katzen. An der Haltestelle steigen ${b} neue Katzen ein. Wie viele Katzen fahren jetzt mit?`,
-        en: `${a} kittens ride the magic bus. At the stop, ${b} more kittens climb aboard. How many kittens are on the bus now?`,
+        de: `Auf Kapitän Vanders Laternenboot sitzen ${a} kleine Katzen. An den Flüster-Docks klettern noch ${b} neugierige Kätzchen an Bord! Wie viele Katzen segeln jetzt mit?`,
+        en: `Captain Vander’s lantern ferry already carries ${a} kittens. At the Whispering Docks, ${b} more curious kittens hop aboard! How many kittens are sailing now?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: a + b },
@@ -63,8 +65,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Ein Burghof hat ${h} Reihen mit je ${w} Steinfliesen — aber ${cut} Fliesen fehlen für ein Blumenbeet! Wie viele Fliesen liegen noch im Hof?`,
-        en: `A courtyard has ${h} rows of ${w} stone tiles — minus ${cut} tiles removed for a flower bed! How many stone tiles remain?`,
+        de: `Auf dem Burgplatz rund um Tobys Brunnen liegen ${h} Reihen mit je ${w} Mondstein-Fliesen — aber ${cut} Fliesen wurden für leuchtende Waldblumen herausgenommen. Wie viele Fliesen liegen noch dort?`,
+        en: `Around Toby’s fountain in Citadel Square, there are ${h} rows of ${w} moonstone tiles — except ${cut} tiles were removed to plant glowing forest flowers. How many tiles remain?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: w * h - cut },
@@ -83,8 +85,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `In der Straßenbahn sitzen ${start} Fahrgäste. Am Marktplatz steigen ${off} aus und ${on} neue Fahrgäste ein. Wie viele sitzen jetzt in der Bahn?`,
-        en: `A tram carries ${start} passengers. At Market Square, ${off} get off and ${on} new passengers board. How many passengers are on the tram now?`,
+        de: `Auf der Geisterfähre über die Flüster-Docks reisen ${start} freundliche Nachtgeister. Am Hafen steigen ${off} Geister aus und ${on} neue Gäste steigen ein. Wie viele reisen jetzt weiter?`,
+        en: `On the phantom ferry at Whispering Docks, ${start} friendly night-spirits are riding. At the pier, ${off} step ashore and ${on} new guests climb aboard. How many are on the ferry now?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: ans },
@@ -98,12 +100,12 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Für das Laternenfest kauft Pip ${packs} Schachteln mit je ${perPack} Sternenkerzen. Wie viele Kerzen hat Pip insgesamt?`,
-        en: `For the Lantern Festival, Pip buys ${packs} boxes with ${perPack} star candles each. How many candles does Pip have in total?`,
+        de: `Für das große Laternenfest packt Pip der Rotfuchs ${packs} Kisten mit je ${perPack} Sternenkerzen. Wie viele Sternenkerzen hat Pip insgesamt bereitgestellt?`,
+        en: `For the Lantern Festival, Pip the Red Fox packs ${packs} boxes holding ${perPack} star-candles each. How many star-candles does Pip have altogether?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: packs * perPack },
-      hint: { de: `${packs} gleich große Schachteln → ${packs} · ${perPack}!`, en: `${packs} equal boxes → ${packs} × ${perPack}!` },
+      hint: { de: `${packs} gleich große Kisten → ${packs} · ${perPack}!`, en: `${packs} equal boxes → ${packs} × ${perPack}!` },
       expectedSeconds: 14,
     };
   },
@@ -115,8 +117,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Barnabas verteilt ${total} Kekse gerecht an ${kids} Katzen. Wie viele Kekse bekommt jede Katze, und wie viele bleiben übrig?`,
-        en: `Barnabas shares ${total} cookies equally among ${kids} kittens. How many does each kitten get, and how many are left over?`,
+        de: `In der Taverne „Zur Schwarzen Katze“ verteilt Barnabas ${total} warme Mondkekse gerecht an ${kids} hungrige Kätzchen. Wie viele Kekse bekommt jedes Kätzchen, und wie viele bleiben auf dem Teller übrig?`,
+        en: `At The Black Cat Tavern, Barnabas shares ${total} warm moon-cookies equally among ${kids} hungry kittens. How many cookies does each kitten get, and how many are left on the plate?`,
       },
       expression: '',
       expected: { kind: 'remainder', quotient: each, remainder: rem },
@@ -132,8 +134,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Klassenarbeit-Aufgabe: Du kaufst ein Buch für ${c1} € und einen Zauberstift für ${c2} €. Du bezahlst mit einem 20-€-Schein. Wie viel Rückgeld bekommst du?`,
-        en: `Exam Word Problem: You buy a book for ${c1} € and a magic pen for ${c2} €. You pay with a 20 € bill. How much change do you receive?`,
+        de: `In Pips Boutique kaufst du einen Sternenhut für ${c1} € und einen Mondschal für ${c2} €. Du bezahlst bei Pip mit einem 20-€-Schein. Wie viel Rückgeld bekommst du?`,
+        en: `At Pip’s Boutique, you buy a Starlight Hat for ${c1} € and a Moon Scarf for ${c2} €. You hand Pip a 20 € note. How much change do you get back?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: change, unit: '€' },
@@ -150,8 +152,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Geheimzahl-Rätsel: In einer Schatzkiste liegen x Goldmünzen. Ollie legt ${b} weitere Münzen hinein — jetzt sind es zusammen ${total} Münzen! Wie viele waren am Anfang drin?`,
-        en: `Mystery Riddle: A treasure chest holds x gold coins. Ollie drops in ${b} more coins — now there are ${total} coins in total! How many were inside at first?`,
+        de: `In einer geheimen Schatzkiste im Schattenwald funkeln x Sternenmünzen. Ollie legt ${b} weitere Münzen hinein — jetzt sind es zusammen genau ${total} Münzen! Wie viele lagen am Anfang darin?`,
+        en: `Inside a hidden chest in the Shadow Woods, x star-coins are gleaming. Ollie drops in ${b} more coins — now there are exactly ${total} coins altogether! How many were inside at first?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: x },
@@ -170,8 +172,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Bäcker-Sachaufgabe: Im Korb liegen ${bags} Päckchen Mehl zu je ${bagG} g und noch ${extraG} g Zucker. Wie viele Gramm (g) wiegt der Inhalt zusammen?`,
-        en: `Bakery Word Problem: A basket holds ${bags} packs of flour at ${bagG} g each plus ${extraG} g of sugar. How many grams (g) altogether?`,
+        de: `In Morgannas Trank-Apotheke liegen ${bags} Beutel Mondkraut zu je ${bagG} g und noch ${extraG} g Glitzerstaub im Korb. Wie viele Gramm (g) wiegen alle Zauberzutaten zusammen?`,
+        en: `In Morganna’s Potion Apothecary, her basket holds ${bags} pouches of moon-herbs at ${bagG} g each plus ${extraG} g of stardust. How many grams (g) do the potion ingredients weigh altogether?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: totalG, unit: 'g' },
@@ -186,12 +188,12 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Die Schulbücherei hat ${total} Bücher. Am Montag werden ${day1} ausgeliehen, am Dienstag ${day2}. Wie viele Bücher stehen noch im Regal?`,
-        en: `The school library has ${total} books. ${day1} are borrowed Monday and ${day2} on Tuesday. How many books remain on the shelves?`,
+        de: `In Ollies Laternen-Turm lagern ${total} alte Zauberrollen. Am Montag leihen sich die Waldeulen ${day1} Rollen aus, am Dienstag noch einmal ${day2}. Wie viele Zauberrollen liegen noch im Regal?`,
+        en: `Ollie’s Lantern Tower holds ${total} ancient spell scrolls. Young owls borrow ${day1} scrolls on Monday and ${day2} more on Tuesday. How many scrolls are still on the shelves?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: total - day1 - day2 },
-      hint: { de: `Addiere erst die ausgeliehenen Bücher (${day1 + day2}), dann von ${total} abziehen!`, en: `First add borrowed books (${day1 + day2}), then subtract from ${total}!` },
+      hint: { de: `Addiere erst die ausgeliehenen Rollen (${day1 + day2}), dann von ${total} abziehen!`, en: `First add borrowed scrolls (${day1 + day2}), then subtract from ${total}!` },
       expectedSeconds: 22,
     };
   },
@@ -204,8 +206,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Laternentabelle: Am Montag zündet Ollie ${mon} Laternen an, am Dienstag ${tue} und am Mittwoch ${wed}. Wie viele Laternen leuchteten an allen drei Tagen zusammen?`,
-        en: `Lantern Log: Ollie lights ${mon} lanterns on Monday, ${tue} on Tuesday, and ${wed} on Wednesday. How many lanterns did Ollie light over all three days?`,
+        de: `Ollies Laternen-Protokoll für die Altstadt: Am Montag entzündet er ${mon} Laternen, am Dienstag ${tue} und am Mittwoch ${wed}. Wie viele Laternen hat Ollie in diesen drei Nächten zusammen angezündet?`,
+        en: `Ollie’s Old Town Lantern Log: he lights ${mon} lanterns on Monday, ${tue} on Tuesday, and ${wed} on Wednesday. How many lanterns did Ollie light across all three nights?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: mon + tue + wed },
@@ -217,7 +219,6 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     };
   },
   'g4-area-perim': () => {
-    // Classic Bavarian 4th-grade Probe: garden fence with a gate!
     const w = randInt(8, 15);
     const h = randInt(5, 11);
     const gate = pickOne([2, 3]);
@@ -225,8 +226,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Typische 4.-Klasse-Probe: Ein rechteckiger Garten ist ${w} m lang und ${h} m breit. Er bekommt rundherum einen Zaun — aber für das Gartentor bleiben ${gate} m frei! Wie viele Meter Zaun braucht man?`,
-        en: `Classic Grade 4 Exam: A rectangular garden is ${w} m long and ${h} m wide. A fence goes all around it, leaving a ${gate} m opening for a gate! How many meters of fence are needed?`,
+        de: `Griseldas rechteckiges Kürbisfeld hinter der Hexenhütte ist ${w} m lang und ${h} m breit. Igel Brombeer baut rundherum einen Holzzaun — aber für das schiefe Gartentor bleiben ${gate} m frei! Wie viele Meter Zaun braucht er?`,
+        en: `Griselda’s rectangular pumpkin patch behind the Witch’s Hut is ${w} m long and ${h} m wide. Bramble the Hedgehog builds a fence all around it, leaving a ${gate} m opening for the crooked wooden gate! How many meters of fence are needed?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: fence, unit: 'm' },
@@ -235,21 +236,21 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     };
   },
   'g4-written-mult': () => {
-    const classes = randInt(12, 22);
+    const cats = randInt(12, 22);
     const ticket = randInt(11, 18);
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Ausflug-Sachaufgabe: ${classes} Kinder fahren in den Tierpark. Jedes Kind bezahlt ${ticket} € für Bus und Eintritt. Wie viel Euro sammelt die Lehrerin insgesamt ein?`,
-        en: `Field-Trip Word Problem: ${classes} students visit the zoo. Each ticket + bus costs ${ticket} €. How many euros does the teacher collect in total?`,
+        de: `Nachtfahrt an den Flüster-Docks: ${cats} Stadtbewohner segeln mit Kapitän Vander zur Mondinsel. Jeder bezahlt ${ticket} € für Laternen-Pass und warme Fischsuppe. Wie viel Euro sammelt der Kapitän insgesamt ein?`,
+        en: `Moonlight Voyage at Whispering Docks: ${cats} townsfolk sail with Captain Vander to Moon Island. Each pays ${ticket} € for a lantern pass and warm fish stew. How many euros does the Captain collect in total?`,
       },
       expression: '',
       expected: {
         kind: 'written-mult',
-        writtenMultSpec: { a: classes, b: ticket, product: classes * ticket },
+        writtenMultSpec: { a: cats, b: ticket, product: cats * ticket },
         unit: '€',
       },
-      hint: { de: `Spalte ${ticket} = 10 + ${ticket - 10}: ${classes * 10} + ${classes * (ticket - 10)}!`, en: `Split ${ticket} = 10 + ${ticket - 10}: ${classes * 10} + ${classes * (ticket - 10)}!` },
+      hint: { de: `Spalte ${ticket} = 10 + ${ticket - 10}: ${cats * 10} + ${cats * (ticket - 10)}!`, en: `Split ${ticket} = 10 + ${ticket - 10}: ${cats * 10} + ${cats * (ticket - 10)}!` },
       expectedSeconds: 22,
     };
   },
@@ -260,15 +261,15 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Im Zaubertheater stehen genau ${seats} Stühle in gleich langen Reihen mit je ${perRow} Stühlen. Wie viele Reihen gibt es?`,
-        en: `A magic theater has ${seats} chairs arranged in equal rows of ${perRow} chairs each. How many rows are there?`,
+        de: `Für Lumias große Feen-Mathemagie-Prüfung stehen genau ${seats} leuchtende Pilzhocker in gleich langen Reihen mit je ${perRow} Hockern bereit. Wie viele Reihen wurden aufgestellt?`,
+        en: `For Lumia’s big Fairy Mathmagic Exam, exactly ${seats} glowing toadstool seats are arranged in equal rows of ${perRow} seats each. How many rows are set up?`,
       },
       expression: '',
       expected: {
         kind: 'written-div',
         writtenDivSpec: { dividend: seats, divisor: perRow, quotient: rows },
       },
-      hint: { de: `Teile ${seats} schrittweise durch ${perRow}!`, en: `Divide ${seats} by ${perRow} chunk by chunk!` },
+      hint: { de: `Teile ${seats} schrittweise durch ${perRow}!`, en: `Divide ${seats} by ${perRow} step by step!` },
       expectedSeconds: 20,
     };
   },
@@ -281,8 +282,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Lager-Aufgabe: In der Schmiede liegen ${total} Zaubersteine. Immer ${perBox} Steine passen in eine Kiste. Wie viele volle Kisten werden gebraucht?`,
-        en: `Workshop Word Problem: The forge has ${total} magic stones. Exactly ${perBox} stones fit in each crate. How many crates are needed?`,
+        de: `In Silas’ Alter Schmiede liegen ${total} geschmiedete Runensteine. Genau ${perBox} Runensteine passen in eine Eisenkiste für die Stadtmauer. Wie viele volle Kisten kann Silas packen?`,
+        en: `In Silas’s Old Blacksmith, ${total} freshly forged rune-stones are stacked. Exactly ${perBox} rune-stones fit inside each iron crate for the town wall. How many full crates can Silas pack?`,
       },
       expression: '',
       expected: {
@@ -301,8 +302,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Turmuhr-Rätsel: Das Ziffernblatt einer Uhr teilt den Vollkreis (360°) in 12 gleich große Stunden. Welchen Winkel überstreicht der Stundenzeiger in ${hours} Stunden?`,
-        en: `Clock-Tower Puzzle: A clock face splits a full 360° circle into 12 equal hours. How many degrees does the hour hand sweep in ${hours} hours?`,
+        de: `Die große Mond-Uhr über dem Burgplatz teilt den Vollkreis (360°) in 12 gleich große Stunden. Welchen Winkel überstreicht der goldene Stundenzeiger während einer ${hours}-stündigen Nachtwache?`,
+        en: `The grand Moon-Clock above Citadel Square splits a full 360° circle into 12 equal hours. How many degrees does the golden hour hand sweep during a ${hours}-hour night watch?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: hours * 30, unit: '°' },
@@ -321,12 +322,12 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Wetter-Aufgabe: Abends zeigt das Thermometer ${start} °C. In der Nacht fällt die Temperatur um ${drop} °C, und mittags steigt sie um ${rise} °C. Wie warm ist es mittags?`,
-        en: `Weather Problem: In the evening the thermometer reads ${start} °C. Overnight it drops by ${drop} °C, then rises by ${rise} °C by noon. What is the noon temperature?`,
+        de: `Nachtfrost am Alten Friedhof: Abends liest Mortimer ${start} °C an seiner Laterne ab. Um Mitternacht fällt die Temperatur noch um ${drop} °C, aber mittags steigt sie um ${rise} °C. Wie warm ist es mittags?`,
+        en: `Night Frost at the Old Graveyard: At dusk, Mortimer’s lantern thermometer reads ${start} °C. At midnight it drops by ${drop} °C, then rises by ${rise} °C by noon. What is the noon temperature?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: ans, unit: '°C', allowNegative: true },
-      hint: { de: `Nachts: ${start} − ${drop} = ${start - drop} °C. Dann + ${rise} °C nach rechts!`, en: `Overnight: ${start} − ${drop} = ${start - drop} °C. Then + ${rise} °C right!` },
+      hint: { de: `Um Mitternacht: ${start} − ${drop} = ${start - drop} °C. Dann + ${rise} °C nach rechts!`, en: `At midnight: ${start} − ${drop} = ${start - drop} °C. Then + ${rise} °C right!` },
       expectedSeconds: 18,
     };
   },
@@ -337,8 +338,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Rezept-Dreisatz: Für ${baseServ} Pfannkuchen braucht man ${baseServ * perServ} g Mehl. Wie viel Gramm Mehl braucht man für ${targetServ} Pfannkuchen?`,
-        en: `Recipe Proportion: ${baseServ} pancakes require ${baseServ * perServ} g of flour. How many grams of flour are needed for ${targetServ} pancakes?`,
+        de: `In der Taverne „Zur Schwarzen Katze“ backt Barnabas Mond-Pfannkuchen: Für ${baseServ} Pfannkuchen braucht er ${baseServ * perServ} g Sternenmehl. Wie viel Gramm Mehl braucht er für ${targetServ} Pfannkuchen?`,
+        en: `At The Black Cat Tavern, Barnabas flips moon-pancakes: ${baseServ} pancakes take ${baseServ * perServ} g of star-flour. How many grams of flour does he need for ${targetServ} pancakes?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: targetServ * perServ, unit: 'g' },
@@ -353,8 +354,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Schulaufgabe: Ein rechteckiger Flur ist ${wM} m lang und ${hM} m breit. Er soll mit quadratischen Fliesen von je 1 dm² Fläche belegt werden. Wie viele Fliesen braucht man?`,
-        en: `Exam Problem: A hallway is ${wM} m long and ${hM} m wide. It will be tiled with square tiles of area 1 dm² each. How many tiles are needed?`,
+        de: `Silas will den rechteckigen Boden seiner Alten Schmiede (${wM} m lang und ${hM} m breit) mit feuerfesten Runenfliesen von je 1 dm² auslegen. Wie viele Runenfliesen muss er schmieden?`,
+        en: `Silas is tiling the rectangular floor of his Old Blacksmith (${wM} m long and ${hM} m wide) with fireproof rune tiles of area 1 dm² each. How many rune tiles must he forge?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: areaDm2, unit: 'dm²' },
@@ -379,8 +380,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Kuchen-Sachaufgabe: Pip isst ${a}/${ad} eines Kuchens, und Toby isst ${b}/${bd}. Welcher Bruchteil des Kuchens ist noch ÜBRIG?`,
-        en: `Cake Word Problem: Pip eats ${a}/${ad} of a cake and Toby eats ${b}/${bd}. What fraction of the cake is LEFT OVER?`,
+        de: `Nach einem langen Abenteuer teilen sich Pip und Toby einen großen Kürbiskuchen von Griselda: Pip nascht ${a}/${ad} und Toby isst ${b}/${bd}. Welcher Bruchteil des Kuchens bleibt noch für dein Kätzchen ÜBRIG?`,
+        en: `After a big quest, Pip and Toby share one of Griselda’s pumpkin pies: Pip eats ${a}/${ad} and Toby eats ${b}/${bd}. What fraction of the pie is LEFT OVER for your kitten?`,
       },
       expression: '',
       expected: { kind: 'fraction', num: left / g, den: lcm / g },
@@ -399,8 +400,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Einkauf: Im Laden kaufst du Saft für ${itemA.toFixed(2)} € und Äpfel für ${itemB.toFixed(2)} €. Du zahlst mit 10 €. Wie viel Rückgeld bekommst du?`,
-        en: `Shopping: You buy juice for ${itemA.toFixed(2)} € and apples for ${itemB.toFixed(2)} €. You pay with 10 €. How much change do you get?`,
+        de: `Auf dem Mondmarkt holst du für Lumia einen Beeren-Zaubertrank für ${itemA.toFixed(2)} € und Leucht-Äpfel für ${itemB.toFixed(2)} €. Du zahlst mit einem 10-€-Schein. Wie viel Rückgeld bekommst du?`,
+        en: `At the Moon Market, you pick up a berry potion for Lumia costing ${itemA.toFixed(2)} € and glow-apples for ${itemB.toFixed(2)} €. You pay with a 10 € note. How much change do you receive?`,
       },
       expression: '',
       expected: { kind: 'decimal', numberValue: change, unit: '€' },
@@ -414,8 +415,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Segelboot-Aufgabe: Ein dreieckiges Segel ist unten ${base} m breit und ${h} m hoch. Wie viele Quadratmeter (m²) Stoff braucht man?`,
-        en: `Sailboat Problem: A triangular sail has base ${base} m and height ${h} m. How many square meters (m²) of cloth are needed?`,
+        de: `Kapitän Vanders Geisterschiff braucht ein neues dreieckiges Sternensegel! Es ist unten ${base} m breit und ${h} m hoch. Wie viele Quadratmeter (m²) Segelstoff muss Mittens zuschneiden?`,
+        en: `Captain Vander’s phantom ship needs a new triangular starlight sail! Its base is ${base} m wide and its height is ${h} m. How many square meters (m²) of sailcloth must Mittens cut?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: (base * h) / 2, unit: 'm²' },
@@ -432,8 +433,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `L-förmiger Burghof: Ein großes Rechteck (${bigW} m lang, ${bigH} m breit) hat eine ausgeschnittene Ecke (${cutW} m mal ${cutH} m) für einen Teich. Wie groß ist die gepflasterte Fläche?`,
-        en: `L-Shaped Courtyard: A large rectangle (${bigW} m by ${bigH} m) has a corner cutout (${cutW} m by ${cutH} m) for a pond. What is the remaining paved area?`,
+        de: `L-förmiger Burghof der Altstadt: Das große Rechteck ist ${bigW} m lang und ${bigH} m breit — aber eine Ecke (${cutW} m mal ${cutH} m) wurde für einen schimmernden Mondteich ausgespart. Wie groß ist die gepflasterte Fläche?`,
+        en: `L-Shaped Old Town Courtyard: the main rectangle is ${bigW} m long and ${bigH} m wide, with a corner cutout (${cutW} m by ${cutH} m) carved out for a glowing moon-pond. What is the paved area?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: area, unit: 'm²' },
@@ -451,8 +452,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Aquarium-Aufgabe: Ein Aquarium ist ${lDm * 10} cm lang, ${wDm * 10} cm breit und ${hDm * 10} cm hoch. Wie viele Liter Wasser passen hinein?`,
-        en: `Aquarium Problem: A fish tank is ${lDm * 10} cm long, ${wDm * 10} cm wide, and ${hDm * 10} cm tall. How many Liters of water fit inside?`,
+        de: `Mittens die Hafenkatze hütet ein Kristall-Aquarium für Leuchtfische an den Flüster-Docks: Es ist ${lDm * 10} cm lang, ${wDm * 10} cm breit und ${hDm * 10} cm hoch. Wie viele Liter Wasser passen genau hinein?`,
+        en: `Mittens the Dock Cat tends a crystal glow-fish tank at Whispering Docks: it is ${lDm * 10} cm long, ${wDm * 10} cm wide, and ${hDm * 10} cm tall. How many Liters of water fit inside?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: lDm * wDm * hDm, unit: 'L' },
@@ -469,8 +470,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Klassen-Umfrage: Von ${total} Schülerinnen und Schülern kommen ${pct} % mit dem Fahrrad zur Schule. Wie viele Kinder fahren mit dem Fahrrad?`,
-        en: `School Survey: Out of ${total} students, ${pct}% ride their bicycle to school. How many students bike to school?`,
+        de: `Laternenstadt-Umfrage: Von den ${total} magischen Tieren in der Stadt tragen bereits ${pct} % einen Leuchthut aus Pips Boutique! Wie viele Tiere tragen schon einen Leuchthut?`,
+        en: `Lantern Town Survey: Out of ${total} magical critters living in town, ${pct}% already wear a glowing hat from Pip’s Boutique! How many critters are wearing a glowing hat?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: (total * pct) / 100 },
@@ -491,8 +492,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Boutique-Rabatt: Ein Zauberumhang kostet regulär ${orig} €, ist heute aber um ${disc} % reduziert. Wie viel Euro kostet er jetzt?`,
-          en: `Boutique Sale: A magic cloak normally costs ${orig} €, but today it is ${disc}% off. What is the new sale price?`,
+          de: `Mondlicht-Rabatt in Pips Boutique: Ein schimmernder Sternenumhang kostet regulär ${orig} €, aber zum Laternenfest gibt Pip ${disc} % Rabatt! Wie viel Euro kostet der Umhang jetzt?`,
+          en: `Moonlight Sale at Pip’s Boutique: A shimmering Starlight Cloak normally costs ${orig} €, and for the Lantern Festival Pip takes ${disc}% off! What is the sale price?`,
         },
         expression: '',
         expected: { kind: 'integer', numberValue: finalPrice, unit: '€' },
@@ -509,8 +510,8 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Sparkonto-Aufgabe: Du legst ${capital} € für 1 Jahr zu ${rate} % Jahreszins auf der Bank an. Wie viel Euro Zinsen bekommst du nach einem Jahr?`,
-        en: `Savings Problem: You deposit ${capital} € in a bank for 1 year at ${rate}% annual interest. How many euros of interest do you earn?`,
+        de: `Laternen-Schatzkammer: Die Altstadt legt ${capital} € für 1 Jahr zu ${rate} % Jahreszins an, um neue Laternen zu finanzieren. Wie viel Euro Zinsen kommen nach einem Jahr dazu?`,
+        en: `Lantern Vault Savings: Old Town deposits ${capital} € for 1 year at ${rate}% annual interest to fund new street lanterns. How many euros of interest are earned after one year?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: interest, unit: '€' },
@@ -521,24 +522,22 @@ const WORD_PROBLEM_GENERATORS: Readonly<Record<string, WordGen>> = {
       expectedSeconds: 18,
     };
   },
-  // Note: Grade 7 algebra word problems have their own dedicated 2-phase modeling node `g7-word-equations`
-  // so plain `g7-equations` keeps a strictly monotonic difficulty curve!
+  // Note: Grade 7 algebra word problems also have their dedicated 2-phase modeling node `g7-word-equations`
   'g7-stats-median': () => {
     const mean = randInt(10, 16);
     const scores = [mean - 3, mean - 1, mean + 2];
-    // What 4th score gives an exact average of `mean`? (4*mean - sum(3)) = mean + 2!
     const needed = 4 * mean - (scores[0] + scores[1] + scores[2]);
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Schulaufgabe: In 3 Mathe-Tests hat Mia ${scores[0]}, ${scores[1]} und ${scores[2]} Punkte erreicht. Wie viele Punkte braucht sie im 4. Test für einen Durchschnitt von genau ${mean} Punkten?`,
-        en: `Exam Problem: On 3 math quizzes, Mia scored ${scores[0]}, ${scores[1]}, and ${scores[2]}. What score does she need on quiz #4 to average exactly ${mean}?`,
+        de: `Lumias Feen-Mathemagie-Prüfung! In den ersten 3 Übungs-Prüfungen hat Lumia ${scores[0]}, ${scores[1]} und ${scores[2]} Punkte geholt. Wie viele Punkte braucht sie in der 4. Prüfung für einen Durchschnitt von genau ${mean} Punkten?`,
+        en: `Lumia’s Fairy Mathmagic Test! On her first 3 practice trials, Lumia scored ${scores[0]}, ${scores[1]}, and ${scores[2]} points. What score does she need on trial #4 to average exactly ${mean} points?`,
       },
       expression: '',
       expected: { kind: 'integer', numberValue: needed },
       hint: {
-        de: `Für Ø ${mean} aus 4 Tests braucht sie insgesamt 4 · ${mean} = ${4 * mean} Punkte. Sie hat schon ${scores[0] + scores[1] + scores[2]}!`,
-        en: `To average ${mean} over 4 quizzes she needs 4 × ${mean} = ${4 * mean} total points. She already has ${scores[0] + scores[1] + scores[2]}!`,
+        de: `Für Ø ${mean} aus 4 Prüfungen braucht Lumia insgesamt 4 · ${mean} = ${4 * mean} Punkte. Sie hat schon ${scores[0] + scores[1] + scores[2]}!`,
+        en: `To average ${mean} over 4 trials Lumia needs 4 × ${mean} = ${4 * mean} total points. She already has ${scores[0] + scores[1] + scores[2]}!`,
       },
       expectedSeconds: 24,
     };
@@ -554,8 +553,8 @@ export function getWordProblemSpellIds(): readonly string[] {
 }
 
 /**
- * Generates an exam-style text puzzle (Sachaufgabe) for a spell if available,
- * otherwise returns null so the caller falls back to the spell's standard generator.
+ * Generates a story-integrated exam-style text puzzle (Sachaufgabe) for a spell if available,
+ * otherwise returns null so the caller falls back to the spell's pure-math generator.
  */
 export function generateWordProblem(spellId: string, intensity: IntensityLevel): MathRiddle | null {
   const gen = WORD_PROBLEM_GENERATORS[spellId];
@@ -563,21 +562,9 @@ export function generateWordProblem(spellId: string, intensity: IntensityLevel):
 }
 
 /**
- * Wraps a spell's `generate` function so that at Charged/Overcharged intensities (+1/+2)
- * it naturally mixes real exam-style text puzzles (~42% chance) alongside quick riddles,
- * while keeping Calm (-1) and Standard (0) strictly calibrated to the base difficulty!
+ * Legacy helper kept for backward compatibility; no longer auto-wrapped onto CURRICULUM_SPELLS
+ * because players explicitly toggle Pure Math <-> Story Puzzle (+2 ⚡) instead!
  */
 export function withWordProblemMix(spell: SpellDef): SpellDef {
-  if (!hasWordProblem(spell.id)) return spell;
-  const origGenerate = spell.generate;
-  return {
-    ...spell,
-    generate(intensity: IntensityLevel): MathRiddle {
-      if (intensity >= 1 && Math.random() < 0.42) {
-        const wp = generateWordProblem(spell.id, intensity);
-        if (wp) return wp;
-      }
-      return origGenerate(intensity);
-    },
-  };
+  return spell;
 }

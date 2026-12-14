@@ -22,10 +22,14 @@ export interface TrackEstimateRef {
  * Solves BOTH RPG traps: high Algebra skill never locks out Written Division in combat,
  * while permanent Track Mastery Ranks (Lv. 1..N / Grade 1..7) show true growth without rubber-banding!
  */
+/** Extra battle power awarded when casting a spell as a Story Puzzle (Sachaufgabe)! */
+export const STORY_PUZZLE_POWER_BONUS = 2;
+
 export function computeRelativeBattlePower(
   spellId: string,
   intensity: IntensityLevel,
   estimate: TrackEstimateRef,
+  isStoryPuzzle = false,
 ): number {
   const info = getTrackForSpellId(spellId);
   const actualRung = info ? info.rungIndex : estimate.rungIndex;
@@ -34,13 +38,14 @@ export function computeRelativeBattlePower(
   const actualLinear = actualRung * 4 + (intensity + 1);
   const estLinear = estimate.rungIndex * 4 + (estimate.intensity + 1);
   const deltaSteps = actualLinear - estLinear;
-  if (deltaSteps <= -2) return 3;
-  if (deltaSteps === -1) return 4;
-  if (deltaSteps === 0) return 5;
-  if (deltaSteps === 1) return 6;
-  if (deltaSteps === 2) return 7;
-  if (deltaSteps === 3) return 8;
-  return 9;
+  let base = 9;
+  if (deltaSteps <= -2) base = 3;
+  else if (deltaSteps === -1) base = 4;
+  else if (deltaSteps === 0) base = 5;
+  else if (deltaSteps === 1) base = 6;
+  else if (deltaSteps === 2) base = 7;
+  else if (deltaSteps === 3) base = 8;
+  return base + (isStoryPuzzle ? STORY_PUZZLE_POWER_BONUS : 0);
 }
 
 /** Clean roaming monster HP (3..7) calibrated to Relative Sweet-Spot Power (⚡ 5)! */

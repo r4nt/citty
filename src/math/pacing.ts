@@ -255,14 +255,18 @@ export class AdaptivePacingEngine {
   }
 
   /**
-   * Computes the Relative Sweet-Spot Battle Power (3..9) for casting `spellId` at `intensity`,
-   * normalized against the child's personal skill estimate in THAT track!
+   * Computes the Relative Sweet-Spot Battle Power (3..9, +2 for Story Puzzles) for casting
+   * `spellId` at `intensity`, normalized against the child's personal skill estimate in THAT track!
    */
-  getRelativeBattlePower(spellId: string, intensity: IntensityLevel): number {
+  getRelativeBattlePower(
+    spellId: string,
+    intensity: IntensityLevel,
+    isStoryPuzzle = false,
+  ): number {
     const info = getTrackForSpellId(spellId);
-    if (!info) return 5;
+    if (!info) return 5 + (isStoryPuzzle ? 2 : 0);
     const prog = this.getTrackProgress(info.track.id);
-    return computeRelativeBattlePower(spellId, intensity, prog);
+    return computeRelativeBattlePower(spellId, intensity, prog, isStoryPuzzle);
   }
 
   /** Returns all 9 Skill-Ladder Tracks with their current adaptive rung, Mastery Rank, and Battle Power. */

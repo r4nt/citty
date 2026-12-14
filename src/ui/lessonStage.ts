@@ -279,7 +279,7 @@ export function renderPracticeModeToggle(
   const storyBtn = document.createElement('button');
   storyBtn.type = 'button';
   storyBtn.className = `practice-mode-pill ${storyMode ? 'active active-story' : ''}`;
-  storyBtn.textContent = lang === 'de' ? '📖 Textaufgabe' : '📖 Story Puzzle';
+  storyBtn.textContent = lang === 'de' ? '📖 Textaufgabe (+2 ⚡)' : '📖 Story Puzzle (+2 ⚡)';
   storyBtn.addEventListener('click', () => {
     if (!storyMode) onChange(true);
   });

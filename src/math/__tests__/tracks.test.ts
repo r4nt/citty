@@ -184,6 +184,11 @@ describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot
     expect(engine.getRelativeBattlePower('g7-equations', 0)).toBe(5);
     expect(engine.getRelativeBattlePower('g4-big-div', 0)).toBe(5);
 
+    // Casting as a Story Puzzle grants a +2 ⚡ power boost (⚡ 5 -> ⚡ 7, enabling Overkill on 5 HP monsters!)
+    expect(engine.getRelativeBattlePower('g7-equations', 0, true)).toBe(7);
+    expect(engine.getRelativeBattlePower('g4-big-div', 0, true)).toBe(7);
+    expect(engine.getRelativeBattlePower('g4-big-div', 2, true)).toBe(9);
+
     // Stretching +2 deals ⚡ 7 (Overkill on 5 HP monsters!) in BOTH tracks!
     expect(engine.getRelativeBattlePower('g7-equations', 2)).toBe(7);
     expect(engine.getRelativeBattlePower('g4-big-div', 2)).toBe(7);
