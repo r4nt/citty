@@ -104,8 +104,35 @@ export function computeSkillGraphLayout(spells: readonly SpellDef[]): SkillGraph
     lanes.push({ branch, y: curY, height: laneH });
 
     for (let g = 1; g <= 7; g++) {
-      const list = cellMap.get(`${branch}:${g}`) ?? [];
-      if (list.length === 0) continue;
+      const rawList = cellMap.get(`${branch}:${g}`) ?? [];
+      if (rawList.length === 0) continue;
+      // Topological sort within the same (branch, grade) cell so prerequisites always sit ABOVE dependents!
+      const cellIds = new Set(rawList.map((s) => s.id));
+      const list: SpellDef[] = [];
+      const placed = new Set<string>();
+      const remaining = [...rawList];
+      let guard = remaining.length * remaining.length + 2;
+      while (remaining.length > 0 && guard-- > 0) {
+        let progressed = false;
+        for (let i = 0; i < remaining.length; i++) {
+          const cand = remaining[i];
+          const deps = [...(cand.requires ?? []), ...(cand.trains ?? [])].filter(
+            (d) => cellIds.has(d) && !placed.has(d),
+          );
+          if (deps.length === 0) {
+            list.push(cand);
+            placed.add(cand.id);
+            remaining.splice(i, 1);
+            progressed = true;
+            break;
+          }
+        }
+        if (!progressed) {
+          const next = remaining.shift()!;
+          list.push(next);
+          placed.add(next.id);
+        }
+      }
       const cellTotalH = list.length * NODE_H + (list.length - 1) * NODE_GAP_Y;
       const startY = curY + 22 + LANE_PAD_Y + (contentH - cellTotalH) / 2;
       const x = colX.get(g)!;
@@ -231,13 +258,23 @@ export function renderInteractiveSkillGraph(
   const buildCurvePath = (from: GraphNodeLayout, to: GraphNodeLayout): string => {
     const sameCol = Math.abs(from.x - to.x) < 1;
     if (sameCol) {
-      // Curve neatly around the right side when two connected spells share the same grade column
-      const sx = from.x + from.width;
-      const sy = from.y + from.height / 2;
-      const tx = to.x + to.width;
-      const ty = to.y + to.height / 2;
-      const bulge = 26;
-      return `M ${sx} ${sy} C ${sx + bulge} ${sy}, ${tx + bulge} ${ty}, ${tx} ${ty}`;
+      // Connect vertically (bottom -> top if flowing down, or top -> bottom if flowing up)
+      // so same-grade arrows point cleanly ↓ / ↑ instead of hooking backwards to the left!
+      const goingDown = to.y >= from.y;
+      const sx = from.x + from.width / 2;
+      const sy = goingDown ? from.y + from.height : from.y;
+      const tx = to.x + to.width / 2;
+      const ty = goingDown ? to.y : to.y + to.height;
+      const dy = Math.abs(ty - sy);
+      // Adjacent nodes in the same cell get a straight clean vertical arrow;
+      // longer same-column jumps across lanes curve gently right while STILL arriving vertically!
+      if (dy <= NODE_GAP_Y + 8) {
+        return `M ${sx} ${sy} L ${tx} ${ty}`;
+      }
+      const bulge = Math.min(42, 16 + dy * 0.08);
+      const ctrlY1 = goingDown ? sy + Math.min(36, dy * 0.35) : sy - Math.min(36, dy * 0.35);
+      const ctrlY2 = goingDown ? ty - Math.min(36, dy * 0.35) : ty + Math.min(36, dy * 0.35);
+      return `M ${sx} ${sy} C ${sx + bulge} ${ctrlY1}, ${tx + bulge} ${ctrlY2}, ${tx} ${ty}`;
     }
     const sx = from.x + from.width;
     const sy = from.y + from.height / 2;

@@ -21,7 +21,11 @@ import {
 } from '../math/types';
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { renderDiagramSVG } from './diagrams';
-import { renderCharacterLessonStage, renderPracticeModeToggle } from './lessonStage';
+import {
+  renderBranchingPathsStrip,
+  renderCharacterLessonStage,
+  renderPracticeModeToggle,
+} from './lessonStage';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
 import { renderInteractiveSkillGraph } from './skillGraphView';
 import type { ChapterJumpPreset } from './storyModal';
@@ -555,6 +559,7 @@ export class CurriculumPreviewUI {
         this.startLesson(decision.nextIndex, false, decision.recommendedIntensity);
       },
       onTryDummy: () => this.enterDummyStage(),
+      learnedSpellIds: this.pacing.learnedSpellIds,
       onSoundSuccess: () => this.callbacks.onSoundSuccess?.(),
       onRegisterInput: (handle) => {
         this.activeInput = handle;
@@ -604,6 +609,19 @@ export class CurriculumPreviewUI {
         dummyStoryBoost,
       ),
     );
+
+    const posAtDummy = getTrackLinearStep(spell.id, this.currentIntensity);
+    if (posAtDummy && posAtDummy.linearIndex >= posAtDummy.totalSteps - 1) {
+      const branchBar = renderBranchingPathsStrip(
+        spell.id,
+        this.pacing.learnedSpellIds,
+        (nextGlobalIdx) => {
+          this.callbacks.onSoundClick?.();
+          this.startLesson(nextGlobalIdx, false, 0);
+        },
+      );
+      if (branchBar) container.appendChild(branchBar);
+    }
 
     const dummyActionsRow = document.createElement('div');
     dummyActionsRow.className = 'preview-tier-row';

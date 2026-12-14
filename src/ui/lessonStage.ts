@@ -2,6 +2,7 @@ import { getLang, pick, UI_STRINGS } from '../i18n/strings';
 import {
   CURRICULUM_SPELLS,
   findGlobalSpellIndex,
+  getBranchingNextPaths,
   getTrackForSpellId,
 } from '../math/curriculum';
 import type { SpellDef } from '../math/types';
@@ -23,6 +24,7 @@ export interface CharacterLessonOptions {
   onDecline: () => void;
   /** Called when user finishes the last card and clicks "Try on Training Dummy!" */
   onTryDummy: () => void;
+  learnedSpellIds?: ReadonlySet<string>;
   onSoundSuccess?: () => void;
   /** Returns any active interactive widget (e.g. teacher-demo equation solver) so caller can dispose it */
   onRegisterInput?: (handle: StructuredInputWidget) => void;
@@ -94,6 +96,16 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
 
     navBar.append(easierBtn, levelBadge, harderBtn);
     container.appendChild(navBar);
+
+    // At the top rung (track ceiling), offer branching Next Paths from the Skill Graph!
+    if (harderIdx < 0) {
+      const branchBar = renderBranchingPathsStrip(
+        spell.id,
+        opts.learnedSpellIds,
+        (nextIdx) => opts.onJumpToRung(nextIdx),
+      );
+      if (branchBar) container.appendChild(branchBar);
+    }
   }
 
   // 2. Step progress dots + card counter
@@ -295,4 +307,48 @@ export function renderPracticeModeToggle(
 
   wrap.append(mathBtn, storyBtn);
   return wrap;
+}
+
+/**
+ * Shown whenever the player hits the ceiling (top rung/step) of a Skill Track,
+ * offering 1-tap branching paths into connected tracks from the Skill Graph!
+ */
+export function renderBranchingPathsStrip(
+  spellId: string,
+  learnedSpellIds: ReadonlySet<string> | undefined,
+  onSelectSpell: (nextGlobalSpellIndex: number) => void,
+): HTMLElement | null {
+  const paths = getBranchingNextPaths(spellId, CURRICULUM_SPELLS, learnedSpellIds, 4);
+  if (paths.length === 0) return null;
+
+  const lang = getLang();
+  const box = document.createElement('div');
+  box.className = 'next-paths-strip';
+
+  const title = document.createElement('div');
+  title.className = 'next-paths-title';
+  title.textContent =
+    lang === 'de'
+      ? '✨ Ende dieses Pfads erreicht — weiter auf einem neuen Pfad:'
+      : '✨ Track ceiling reached — branch into a next path:';
+  box.appendChild(title);
+
+  const row = document.createElement('div');
+  row.className = 'next-paths-row';
+
+  for (const p of paths) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'next-path-chip';
+    btn.style.setProperty('--path-color', p.track.color);
+    btn.innerHTML = `
+      <span class="next-path-track">${p.track.icon} ${pick(p.track.name, lang)}</span>
+      <span class="next-path-spell">${pick(p.spell.name, lang)} · ${pick(UI_STRINGS.gradeLabel, lang)} ${p.spell.grade} →</span>
+    `;
+    btn.addEventListener('click', () => onSelectSpell(p.spellIndex));
+    row.appendChild(btn);
+  }
+
+  box.appendChild(row);
+  return box;
 }

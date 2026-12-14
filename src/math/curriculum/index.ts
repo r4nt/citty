@@ -16,11 +16,13 @@ export {
 } from './categories';
 export {
   findGlobalSpellIndex,
+  getBranchingNextPaths,
   getSkillTrackById,
   getTrackForSpellId,
   getTrackLinearStep,
   SKILL_TRACKS,
   stepInsideTrack,
+  type NextPathOption,
   type SkillTrackDef,
   type SkillTrackId,
   type TrackLinearStep,

@@ -28,7 +28,11 @@ import {
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { CosmeticSlot, getCosmeticsBySlot } from '../math/wardrobe';
 import { renderDiagramSVG } from './diagrams';
-import { renderCharacterLessonStage, renderPracticeModeToggle } from './lessonStage';
+import {
+  renderBranchingPathsStrip,
+  renderCharacterLessonStage,
+  renderPracticeModeToggle,
+} from './lessonStage';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
 
 export type StoryPhase =
@@ -1567,6 +1571,7 @@ export class StoryModalUI {
           m.feedback = null;
           this.render();
         },
+        learnedSpellIds: this.pacing.learnedSpellIds,
         onSoundSuccess: () => this.callbacks.onSoundSuccess(),
         onRegisterInput: (handle) => {
           this.activeInput = handle;
@@ -1610,6 +1615,24 @@ export class StoryModalUI {
           activeStoryBoost,
         ),
       );
+
+      const posAtStoryDummy = getTrackLinearStep(spell.id, m.intensity);
+      if (posAtStoryDummy && posAtStoryDummy.linearIndex >= posAtStoryDummy.totalSteps - 1) {
+        const branchBar = renderBranchingPathsStrip(
+          spell.id,
+          this.pacing.learnedSpellIds,
+          (nextGlobalIdx) => {
+            this.callbacks.onSoundClick();
+            m.spellIndex = nextGlobalIdx;
+            m.intensity = 0;
+            m.cardIndex = 0;
+            m.stage = 'lesson';
+            m.feedback = null;
+            this.render();
+          },
+        );
+        if (branchBar) spellCard.appendChild(branchBar);
+      }
 
       if (hasWordProblem(spell.id)) {
         spellCard.appendChild(

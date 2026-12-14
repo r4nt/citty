@@ -3066,3 +3066,60 @@ body,
   color: #fef3c7;
   box-shadow: inset 0 0 0 1px rgba(255, 179, 71, 0.65);
 }
+
+/* Branching Next Paths strip shown at a Skill Track's ceiling */
+.next-paths-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(49, 46, 129, 0.42), rgba(15, 23, 42, 0.85));
+  border: 1px solid rgba(255, 210, 90, 0.42);
+}
+
+.next-paths-title {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #fde68a;
+}
+
+.next-paths-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.next-path-chip {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--path-color, #a78bfa) 55%, transparent);
+  border-left: 3px solid var(--path-color, #a78bfa);
+  background: rgba(15, 23, 42, 0.84);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.14s ease;
+}
+
+.next-path-chip:hover {
+  background: rgba(30, 41, 59, 0.96);
+  transform: translateY(-1px);
+}
+
+.next-path-track {
+  font-size: 0.76rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.next-path-spell {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}

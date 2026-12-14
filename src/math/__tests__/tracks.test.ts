@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CURRICULUM_SPELLS,
   findGlobalSpellIndex,
+  getBranchingNextPaths,
   getTrackForSpellId,
   getTrackLinearStep,
   SKILL_TRACKS,
@@ -203,5 +204,26 @@ describe('Hybrid 11-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spo
     expect(5 * RELATIVE_MINI_BOSS_CONFIG.maxTurns).toBeGreaterThanOrEqual(RELATIVE_MINI_BOSS_CONFIG.maxHp);
     expect(5 * RELATIVE_CH1_BOSS_CONFIG.maxTurns).toBeGreaterThanOrEqual(RELATIVE_CH1_BOSS_CONFIG.maxHp);
     expect(5 * RELATIVE_CH2_BOSS_CONFIG.maxTurns).toBeGreaterThanOrEqual(RELATIVE_CH2_BOSS_CONFIG.maxHp);
+  });
+
+  it('offers branching Next Paths at the ceiling of EVERY single Skill Track so players never hit a dead end', () => {
+    for (const track of SKILL_TRACKS) {
+      const ceilingSpellId = track.spellIds[track.spellIds.length - 1];
+      const nextPaths = getBranchingNextPaths(ceilingSpellId, CURRICULUM_SPELLS);
+      expect(
+        nextPaths.length,
+        `Track "${track.id}" ceiling "${ceilingSpellId}" should offer branching next paths`,
+      ).toBeGreaterThanOrEqual(3);
+
+      const targetTracks = new Set(nextPaths.map((p) => p.track.id));
+      expect(targetTracks.has(track.id)).toBe(false);
+      expect(targetTracks.size).toBe(nextPaths.length);
+    }
+
+    // Top of Addition & Subtraction (g3-written-sub) directly unlocks Division & Multiplication!
+    const addSubNext = getBranchingNextPaths('g3-written-sub', CURRICULUM_SPELLS);
+    const addSubTrackIds = addSubNext.map((p) => p.track.id);
+    expect(addSubTrackIds).toContain('div');
+    expect(addSubTrackIds).toContain('decimals-pct');
   });
 });

@@ -33,10 +33,24 @@ describe('Interactive SVG Skill Graph Layout', () => {
       }
     }
 
-    // Every edge must connect two valid laid-out nodes
+    // Every edge must connect two valid laid-out nodes and NEVER go backwards to the left!
     for (const e of layout.edges) {
-      expect(layout.nodeById.has(e.fromId)).toBe(true);
-      expect(layout.nodeById.has(e.toId)).toBe(true);
+      const from = layout.nodeById.get(e.fromId);
+      const to = layout.nodeById.get(e.toId);
+      expect(from).toBeDefined();
+      expect(to).toBeDefined();
+      expect(
+        from!.x,
+        `Edge ${e.fromId} -> ${e.toId} points backwards to the left!`,
+      ).toBeLessThanOrEqual(to!.x);
+
+      // Same-branch, same-grade prerequisites must sit cleanly ABOVE dependents (flowing ↓)
+      if (from!.x === to!.x && from!.spell.branch === to!.spell.branch) {
+        expect(
+          from!.y,
+          `Same-cell edge ${e.fromId} -> ${e.toId} should flow top-to-bottom`,
+        ).toBeLessThan(to!.y);
+      }
     }
   });
 });

@@ -261,3 +261,107 @@ export function stepInsideTrack(
 export function findGlobalSpellIndex(allSpells: readonly SpellDef[], spellId: string): number {
   return allSpells.findIndex((s) => s.id === spellId);
 }
+
+export interface NextPathOption {
+  track: SkillTrackDef;
+  spell: SpellDef;
+  spellIndex: number;
+  /** 'direct' = builds directly on this spell/track via Skill Graph; 'explore' = another unmastered track */
+  relation: 'direct' | 'explore';
+}
+
+/**
+ * Computes up to `maxCount` branching "Next Path" choices in OTHER Skill Tracks
+ * whenever the player reaches the ceiling (top rung) of a track!
+ * Uses the Skill Graph DAG (`requires` + `trains`) first so natural continuations
+ * (e.g. Add/Sub -> Division, Multiplication, Decimals; Fractions -> Decimals & Percent;
+ * Integers/Brackets -> Algebra) appear first, then falls back to other tracks if at a Grade 7 leaf.
+ */
+export function getBranchingNextPaths(
+  spellId: string,
+  allSpells: readonly SpellDef[],
+  learnedSpellIds?: ReadonlySet<string>,
+  maxCount = 4,
+): NextPathOption[] {
+  const curInfo = getTrackForSpellId(spellId);
+  if (!curInfo) return [];
+  const curTrack = curInfo.track;
+  const curTrackSet = new Set(curTrack.spellIds);
+
+  // Collect best candidate per OTHER track via Skill Graph edges
+  const bestByTrack = new Map<
+    SkillTrackId,
+    { spell: SpellDef; spellIndex: number; score: number; relation: 'direct' | 'explore' }
+  >();
+
+  allSpells.forEach((candidate, idx) => {
+    const candInfo = getTrackForSpellId(candidate.id);
+    if (!candInfo || candInfo.track.id === curTrack.id) return;
+
+    const deps = [...(candidate.requires ?? []), ...(candidate.trains ?? [])];
+    const directOnSpell = deps.includes(spellId);
+    const directOnTrack = !directOnSpell && deps.some((d) => curTrackSet.has(d));
+    if (!directOnSpell && !directOnTrack) return;
+
+    const isUnlearned = !learnedSpellIds?.has(candidate.id);
+    // Higher score = stronger match: direct dependent of ceiling spell > track dependent; prefer unlearned & gentler entry
+    const score =
+      (directOnSpell ? 100 : 50) +
+      (isUnlearned ? 25 : 0) -
+      candInfo.rungIndex * 2;
+
+    const prev = bestByTrack.get(candInfo.track.id);
+    if (!prev || score > prev.score) {
+      bestByTrack.set(candInfo.track.id, {
+        spell: candidate,
+        spellIndex: idx,
+        score,
+        relation: 'direct',
+      });
+    }
+  });
+
+  const out: NextPathOption[] = [...bestByTrack.entries()]
+    .sort((a, b) => b[1].score - a[1].score)
+    .slice(0, maxCount)
+    .map(([trackId, entry]) => ({
+      track: getSkillTrackById(trackId),
+      spell: entry.spell,
+      spellIndex: entry.spellIndex,
+      relation: entry.relation,
+    }));
+
+  // If fewer than 3 direct DAG paths (e.g. Grade 7 leaf tracks like Algebra or Data),
+  // suggest other tracks (preferring ones with unlearned spells) so there's NEVER a dead end!
+  if (out.length < Math.min(3, maxCount)) {
+    const chosenTracks = new Set<SkillTrackId>([curTrack.id, ...out.map((o) => o.track.id)]);
+    const currentSpell = allSpells.find((s) => s.id === spellId);
+    const curGrade = currentSpell?.grade ?? 1;
+
+    const exploreCandidates: { option: NextPathOption; score: number }[] = [];
+    for (const track of SKILL_TRACKS) {
+      if (chosenTracks.has(track.id)) continue;
+      // Pick the first unlearned spell in that track (or its top spell if all learned)
+      const targetId =
+        track.spellIds.find((id) => !learnedSpellIds?.has(id)) ??
+        track.spellIds[track.spellIds.length - 1];
+      const idx = findGlobalSpellIndex(allSpells, targetId);
+      if (idx < 0) continue;
+      const sp = allSpells[idx];
+      const hasUnlearned = track.spellIds.some((id) => !learnedSpellIds?.has(id));
+      const score = (hasUnlearned ? 40 : 0) - Math.abs(sp.grade - curGrade) * 3;
+      exploreCandidates.push({
+        option: { track, spell: sp, spellIndex: idx, relation: 'explore' },
+        score,
+      });
+    }
+
+    exploreCandidates.sort((a, b) => b.score - a.score);
+    for (const c of exploreCandidates) {
+      if (out.length >= Math.min(3, maxCount)) break;
+      out.push(c.option);
+    }
+  }
+
+  return out;
+}
