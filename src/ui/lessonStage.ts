@@ -8,7 +8,12 @@ import {
 import type { SpellDef } from '../math/types';
 import { renderDiagramSVG } from './diagrams';
 import { createEquationSolverWidget } from './equationSolver';
-import { extractLumiaSpeech, formatLessonCard, getTeacherProfile } from './lessonFormatter';
+import {
+  extractLumiaSpeech,
+  formatLessonCard,
+  getTeacherProfile,
+  preventAwkwardMathBreaks,
+} from './lessonFormatter';
 import type { StructuredInputWidget } from './mathInput';
 
 export interface CharacterLessonOptions {
@@ -172,7 +177,7 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
     for (const ex of formatted.examples) {
       const exEl = document.createElement('div');
       exEl.className = 'lesson-chalkboard-expr';
-      exEl.textContent = ex;
+      exEl.textContent = preventAwkwardMathBreaks(ex);
       board.appendChild(exEl);
     }
     bubble.appendChild(board);

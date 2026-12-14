@@ -4,6 +4,8 @@ import {
   extractLumiaSpeech,
   formatLessonCard,
   getTeacherProfile,
+  preventAwkwardMathBreaks,
+  splitChalkboardExamples,
 } from '../../ui/lessonFormatter';
 
 describe('Conversational Character Lesson Formatter', () => {
@@ -56,5 +58,69 @@ describe('Conversational Character Lesson Formatter', () => {
       expect(de.startsWith('Lumia ')).toBe(false);
       expect(en.startsWith('Lumia ')).toBe(false);
     }
+  });
+
+  it('never breaks parentheses, times (15:00), ratios (1 : 200), German division (:), or ordinals (5. Klasse) across ALL 59 spells (DE & EN)', () => {
+    const hasBalancedMathParens = (s: string): boolean => {
+      let depth = 0;
+      for (let i = 0; i < s.length; i++) {
+        if (s[i] === '(') {
+          depth++;
+        } else if (s[i] === ')') {
+          // Ignore top-level numbered-list markers like "1) ", "2) ", "3) "
+          if (depth === 0 && i > 0 && /[1-9]/.test(s[i - 1]) && (i === 1 || /[\s:]/.test(s[i - 2]))) {
+            continue;
+          }
+          depth--;
+          if (depth < 0) return false;
+        }
+      }
+      return depth === 0;
+    };
+
+    for (const spell of CURRICULUM_SPELLS) {
+      for (const card of spell.explanationCards) {
+        for (const lang of ['de', 'en'] as const) {
+          const formatted = formatLessonCard(card, lang);
+          for (const piece of [...formatted.lines, ...formatted.examples]) {
+            expect(
+              hasBalancedMathParens(piece),
+              `Unbalanced parens in ${spell.id} (${lang}): "${piece}"`,
+            ).toBe(true);
+            expect(
+              /^[=→≈+×·:]/.test(piece),
+              `Orphan leading operator in ${spell.id} (${lang}): "${piece}"`,
+            ).toBe(false);
+            expect(
+              /[=→≈+×·−]$/.test(piece),
+              `Orphan trailing operator in ${spell.id} (${lang}): "${piece}"`,
+            ).toBe(false);
+            expect(
+              /\(\d+:$/.test(piece),
+              `Split inside time/division colon in ${spell.id} (${lang}): "${piece}"`,
+            ).toBe(false);
+            expect(
+              /\b(?:der|die|das|im|am)\s+\d+\.$/.test(piece),
+              `Broken German ordinal in ${spell.id} (${lang}): "${piece}"`,
+            ).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it('splits pipe-separated chalkboard formulas into clean rows while keeping coordinate pairs & atomic math chunks intact', () => {
+    expect(
+      splitChalkboardExamples('3 · (x + 4) = 3x + 12   |   7x − (2x + 3) = 5x − 3'),
+    ).toEqual(['3 · (x + 4) = 3x + 12', '7x − (2x + 3) = 5x − 3']);
+
+    // Coordinate pair inside parens must NOT split on |
+    expect(splitChalkboardExamples('P(−3 | 2) bis Q(5 | 2)')).toEqual(['P(−3 | 2) bis Q(5 | 2)']);
+
+    // Non-breaking math grouping keeps parens, units, and "= ?" glued
+    expect(preventAwkwardMathBreaks('(x + 4) · 3 = ?')).toBe('(x\u00A0+\u00A04)\u00A0·\u00A03\u00A0=\u00A0?');
+    const longExpr = preventAwkwardMathBreaks('(18 m × 6 m) − (4 m × 3 m) = ? m²');
+    expect(longExpr).toContain('(18\u00A0m\u00A0×\u00A06\u00A0m)');
+    expect(longExpr).toContain('=\u00A0?\u00A0m²');
   });
 });

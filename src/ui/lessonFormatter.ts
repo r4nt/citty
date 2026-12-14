@@ -186,6 +186,140 @@ export interface FormattedLessonCard {
   examples: string[];
 }
 
+function hasBalancedParens(s: string): boolean {
+  let depth = 0;
+  for (const ch of s) {
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      depth--;
+      if (depth < 0) return false;
+    }
+  }
+  return depth === 0;
+}
+
+/**
+ * Splits a true numbered list ("1) ...! 2) ...! 3) ...") into separate beats
+ * WITHOUT ever breaking math parentheses like "(3 + 4) · 5", "(−3 | 2)", or "(M5 LB 3)",
+ * and without breaking inline clauses like "2) MULTIPLY before 3) ADD".
+ */
+function splitNumberedList(raw: string): string {
+  if (!/(?:^|[:.!?]\s+)1\)\s/.test(raw)) return raw;
+  let out = '';
+  let depth = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '(') depth++;
+    else if (ch === ')' && depth > 0) depth--;
+
+    if (depth === 0 && /\s/.test(ch)) {
+      const rest = raw.slice(i + 1);
+      const prevNonSpace = out.trimEnd().slice(-1);
+      if (/^[2-9]\)\s/.test(rest) && /[.!?:;]/.test(prevNonSpace)) {
+        out = `${out.trimEnd()}\n`;
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return out.replace(/^1\)\s+/, '');
+}
+
+/**
+ * Finds the last top-level prose colon ("word: <formula>") at parenthesis depth 0
+ * that has NO space before `:` and AT LEAST ONE space after `:`.
+ * This naturally ignores times ("15:00"), ratios ("1 : 200"), and German division ("12 : 3 = 4").
+ */
+function splitTrailingProseColonMath(
+  sentence: string,
+): { spoken: string; formula: string } | null {
+  let depth = 0;
+  let candidateIdx = -1;
+  for (let i = 0; i < sentence.length; i++) {
+    const ch = sentence[i];
+    if (ch === '(') depth++;
+    else if (ch === ')' && depth > 0) depth--;
+    else if (
+      ch === ':' &&
+      depth === 0 &&
+      i >= 12 &&
+      !/\s/.test(sentence[i - 1]) &&
+      /\s/.test(sentence[i + 1] ?? '')
+    ) {
+      candidateIdx = i;
+    }
+  }
+  if (candidateIdx < 0) return null;
+
+  const spoken = sentence.slice(0, candidateIdx).trim();
+  const formula = sentence
+    .slice(candidateIdx + 1)
+    .trim()
+    .replace(/[.!]$/, '');
+
+  if (formula.length < 3 || formula.length > 72) return null;
+  if (!/[=→≈]/.test(formula)) return null;
+  if (!hasBalancedParens(spoken) || !hasBalancedParens(formula)) return null;
+  // Don't extract full prose sentences (e.g. "Wenn ein Zaubertrank...") as a chalkboard formula
+  if (/^(?:Wenn|If|Weil|Because|Erst|First|Dann|Then|Bei|At|Von|From|In|Der|Die|Das|The)\b/i.test(formula)) {
+    return null;
+  }
+  return { spoken, formula };
+}
+
+/**
+ * Splits multi-example chalkboard strings separated by top-level ` | ` (outside parentheses,
+ * so coordinate pairs like `P(x | y)` or `(−3 | 2)` stay intact) into clean individual rows.
+ */
+export function splitChalkboardExamples(example: string): string[] {
+  const rows: string[] = [];
+  let cur = '';
+  let depth = 0;
+  for (let i = 0; i < example.length; i++) {
+    const ch = example[i];
+    if (ch === '(') depth++;
+    else if (ch === ')' && depth > 0) depth--;
+
+    if (
+      depth === 0 &&
+      ch === '|' &&
+      /\s/.test(example[i - 1] ?? '') &&
+      /\s/.test(example[i + 1] ?? '')
+    ) {
+      const piece = cur.trim();
+      if (piece) rows.push(piece);
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  const tail = cur.trim();
+  if (tail) rows.push(tail);
+  return rows.length > 0 ? rows : [example.trim()];
+}
+
+/**
+ * Inserts non-breaking spaces inside atomic math chunks so narrow screens never break
+ * inside parentheses `(x + 4)`, orphan `= ?`, or split a number from its unit (`12 cm`, `4 €`).
+ */
+export function preventAwkwardMathBreaks(expr: string): string {
+  const NBSP = '\u00A0';
+  // 1. Keep everything inside (...) on one line (only for compact math parens up to 24 chars)
+  let out = expr.replace(/\([^()]{1,24}\)/g, (m) => m.replace(/ /g, NBSP));
+  // 2. Keep numbers glued to their units/symbols (e.g. "12 cm", "4 €", "15 %", "35 min")
+  out = out.replace(
+    /([\d?]) +(cm²|mm²|dm²|m²|km²|cm³|dm³|m³|cm|mm|dm|km|kg|ml|min|m|g|l|h|€|%)/g,
+    `$1${NBSP}$2`,
+  );
+  // 3. Keep "= ?", "= ? €", "→ ?" glued so "?" is never orphaned alone on a new line
+  out = out.replace(/([=→≈□]) +\?/g, `$1${NBSP}?`);
+  // 4. Keep leading unary/binary signs glued to the following token inside short equations
+  if (out.length <= 26) {
+    out = out.replace(/ /g, NBSP);
+  }
+  return out;
+}
+
 /**
  * Splits a dense textbook-style paragraph into short, airy conversational lines
  * and extracts explicit worked examples (like "Beispiel: 3x + 2x = 5x" or "Example: ...")
@@ -197,24 +331,30 @@ export function formatLessonCard(card: TeachingCard, lang: Lang): FormattedLesso
 
   if (card.example) {
     const ex = pick(card.example, lang).trim();
-    if (ex) examples.push(ex);
+    if (ex) examples.push(...splitChalkboardExamples(ex));
   }
 
-  // First split numbered lists like "1) ... 2) ... 3) ..." into separate beats
-  const preSplit = raw
-    .replace(/\s+(?=[2-9]\)\s)/g, '\n')
-    .replace(/^1\)\s+/, '');
+  // First split true numbered lists ("1) ...! 2) ...!") without breaking math parens like "(3 + 4)"
+  const preSplit = splitNumberedList(raw);
 
-  // Split into sentences without breaking decimals (3.5), thousands (1.000), or abbreviations (z.B., Kl., Nr.)
+  // Split into sentences without breaking decimals (3.5), thousands (1.000), ordinals (5. Klasse), or abbreviations
   const rawSentences: string[] = [];
   for (const block of preSplit.split('\n')) {
     const trimmed = block.trim();
     if (!trimmed) continue;
 
-    // Protect common abbreviations and numbers like 1.000 / 3.5 / z.B. / Kl. 3
+    // Protect decimals, thousands, abbreviations, and German ordinals ("in der 5. Klasse", "1. Schritt")
     const protectedText = trimmed
       .replace(/(\d)\.(\d)/g, '$1§$2')
-      .replace(/\b(z\.B|Kl|Gr|Nr|ca|usw|bzw)\./gi, '$1§');
+      .replace(/\b(z\.B|Kl|Gr|Nr|ca|usw|bzw)\./gi, '$1§')
+      .replace(
+        /\b(der|die|das|den|dem|des|im|am|vom|zum|zur|ab|bis)\s+(\d+)\./gi,
+        '$1 $2§',
+      )
+      .replace(
+        /\b(\d+)\.(?=\s+(?:Klasse|Schritt|Stelle|Teil|Mal|Stufe|Seite|Ziffer|Zeile|Spalte|Winkel|Bruch|Zahl|Tag|Stunde|Minute)\b)/gi,
+        '$1§',
+      );
 
     const parts = protectedText.split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ0-9„"(−-])|(?<=[!?])\s+/);
     for (const p of parts) {
@@ -227,19 +367,30 @@ export function formatLessonCard(card: TeachingCard, lang: Lang): FormattedLesso
   for (const sentence of rawSentences) {
     // Pull out explicit "Beispiel: ..." / "Example: ..." / "z.B. ..." sentences onto the chalkboard
     const exMatch = sentence.match(/^(?:Beispiel|Example|z\.B\.?)\s*:?\s*(.+)$/i);
-    if (exMatch && exMatch[1].trim().length > 0 && exMatch[1].trim().length <= 64) {
-      examples.push(exMatch[1].trim().replace(/[.!]$/, ''));
+    if (
+      exMatch &&
+      exMatch[1].trim().length > 0 &&
+      exMatch[1].trim().length <= 68 &&
+      hasBalancedParens(exMatch[1].trim())
+    ) {
+      examples.push(...splitChalkboardExamples(exMatch[1].trim().replace(/[.!]$/, '')));
       continue;
     }
 
-    // If a sentence ends with ": <math formula>" where the formula has "=" or "→", split the math onto the chalkboard!
-    const colonMath = sentence.match(/^(.{12,}?):\s*([^:]{3,56}[=→≈][^:]{1,40})[.!]?$/);
-    if (colonMath && examples.length < 2) {
-      const spoken = colonMath[1].trim();
-      const formula = colonMath[2].trim().replace(/[.!]$/, '');
-      if (spoken) lines.push(spoken.endsWith('!') || spoken.endsWith('?') ? spoken : `${spoken}:`);
-      examples.push(formula);
-      continue;
+    // If a sentence ends with a prose colon ": <math formula>" (outside parens, not time/division/ratio), move formula to chalkboard!
+    if (examples.length < 2) {
+      const colonMath = splitTrailingProseColonMath(sentence);
+      if (colonMath) {
+        if (colonMath.spoken) {
+          lines.push(
+            colonMath.spoken.endsWith('!') || colonMath.spoken.endsWith('?')
+              ? colonMath.spoken
+              : `${colonMath.spoken}:`,
+          );
+        }
+        examples.push(...splitChalkboardExamples(colonMath.formula));
+        continue;
+      }
     }
 
     lines.push(sentence);

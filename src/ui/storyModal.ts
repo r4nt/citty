@@ -28,6 +28,7 @@ import {
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { CosmeticSlot, getCosmeticsBySlot } from '../math/wardrobe';
 import { renderDiagramSVG } from './diagrams';
+import { preventAwkwardMathBreaks } from './lessonFormatter';
 import {
   renderBranchingPathsStrip,
   renderCharacterLessonStage,
@@ -1723,7 +1724,7 @@ export class StoryModalUI {
       if (riddle.expression.trim().length > 0) {
         const ex = document.createElement('div');
         ex.className = 'riddle-expression';
-        ex.textContent = riddle.expression;
+        ex.textContent = preventAwkwardMathBreaks(riddle.expression);
         spellCard.appendChild(ex);
       }
 
@@ -1928,7 +1929,7 @@ export class StoryModalUI {
     if (riddle.expression.trim().length > 0) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = riddle.expression;
+      ex.textContent = preventAwkwardMathBreaks(riddle.expression);
       card.appendChild(ex);
     }
 
@@ -2119,7 +2120,7 @@ export class StoryModalUI {
     if (riddle.expression.trim().length > 0) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = riddle.expression;
+      ex.textContent = preventAwkwardMathBreaks(riddle.expression);
       card.appendChild(ex);
     }
 
@@ -2297,7 +2298,7 @@ export class StoryModalUI {
     if (riddle.expression.trim().length > 0) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = riddle.expression;
+      ex.textContent = preventAwkwardMathBreaks(riddle.expression);
       card.appendChild(ex);
     }
 
@@ -2421,7 +2422,7 @@ export class StoryModalUI {
         : `Show Lumia the right answer (${pick(spell.name, lang)}):`;
     const ex = document.createElement('div');
     ex.className = 'riddle-expression';
-    ex.textContent = mistake.expression;
+    ex.textContent = preventAwkwardMathBreaks(mistake.expression);
     card.append(pr, ex);
 
     if (m.feedback) {
@@ -2598,7 +2599,7 @@ export class StoryModalUI {
     if (riddle.expression.trim().length > 0) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = riddle.expression;
+      ex.textContent = preventAwkwardMathBreaks(riddle.expression);
       card.appendChild(ex);
     }
 

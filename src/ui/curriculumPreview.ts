@@ -21,6 +21,7 @@ import {
 } from '../math/types';
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { renderDiagramSVG } from './diagrams';
+import { preventAwkwardMathBreaks } from './lessonFormatter';
 import {
   renderBranchingPathsStrip,
   renderCharacterLessonStage,
@@ -697,7 +698,7 @@ export class CurriculumPreviewUI {
     if (riddle.expression.trim().length > 0) {
       const expr = document.createElement('div');
       expr.className = 'riddle-expression';
-      expr.textContent = riddle.expression;
+      expr.textContent = preventAwkwardMathBreaks(riddle.expression);
       container.appendChild(expr);
     }
 
@@ -1405,7 +1406,7 @@ export class CurriculumPreviewUI {
     if (riddle.expression.trim().length > 0) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = riddle.expression;
+      ex.textContent = preventAwkwardMathBreaks(riddle.expression);
       riddleCard.appendChild(ex);
     }
 
