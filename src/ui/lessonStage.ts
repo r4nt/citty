@@ -63,24 +63,33 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
     easierBtn.type = 'button';
     easierBtn.className = 'lesson-rung-btn';
     easierBtn.disabled = easierIdx < 0;
-    easierBtn.textContent = lang === 'de' ? '← Leichtere Lektion' : '← Easier Lesson';
     if (easierIdx >= 0) {
-      easierBtn.title = pick(CURRICULUM_SPELLS[easierIdx].name, lang);
+      const prevName = pick(CURRICULUM_SPELLS[easierIdx].name, lang);
+      easierBtn.title = prevName;
+      easierBtn.innerHTML = `<span class="lesson-rung-dir">← ${lang === 'de' ? 'Leichter' : 'Easier'}</span><span class="lesson-rung-sub">${prevName}</span>`;
       easierBtn.addEventListener('click', () => opts.onJumpToRung(easierIdx));
+    } else {
+      easierBtn.innerHTML = `<span class="lesson-rung-dir">← ${lang === 'de' ? 'Start' : 'Start'}</span>`;
     }
 
     const levelBadge = document.createElement('div');
     levelBadge.className = 'lesson-rung-center';
-    levelBadge.textContent = `${track.icon} ${lang === 'de' ? 'Stufe' : 'Lv.'} ${rungIndex + 1}/${track.spellIds.length} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}`;
+    levelBadge.innerHTML = `
+      <span class="lesson-rung-cat">${track.icon} ${pick(track.name, lang)}</span>
+      <span class="lesson-rung-meta">${lang === 'de' ? 'Stufe' : 'Lv.'} ${rungIndex + 1}/${track.spellIds.length} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}</span>
+    `;
 
     const harderBtn = document.createElement('button');
     harderBtn.type = 'button';
     harderBtn.className = 'lesson-rung-btn lesson-rung-btn-up';
     harderBtn.disabled = harderIdx < 0;
-    harderBtn.textContent = lang === 'de' ? 'Schwerere Lektion →' : 'Harder Lesson →';
     if (harderIdx >= 0) {
-      harderBtn.title = pick(CURRICULUM_SPELLS[harderIdx].name, lang);
+      const nextName = pick(CURRICULUM_SPELLS[harderIdx].name, lang);
+      harderBtn.title = nextName;
+      harderBtn.innerHTML = `<span class="lesson-rung-dir">${lang === 'de' ? 'Schwerer' : 'Harder'} →</span><span class="lesson-rung-sub">${nextName}</span>`;
       harderBtn.addEventListener('click', () => opts.onJumpToRung(harderIdx));
+    } else {
+      harderBtn.innerHTML = `<span class="lesson-rung-dir">${lang === 'de' ? 'Max. Stufe' : 'Top Level'} ✓</span>`;
     }
 
     navBar.append(easierBtn, levelBadge, harderBtn);

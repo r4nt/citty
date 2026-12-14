@@ -17,9 +17,9 @@ import {
 } from '../scaling';
 import type { IntensityLevel } from '../types';
 
-describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot Power', () => {
-  it('partitions all 60 LehrplanPLUS spells into exactly 9 disjoint Skill-Ladder Tracks with zero gaps or duplicates', () => {
-    expect(SKILL_TRACKS.length).toBe(9);
+describe('Hybrid 11-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot Power', () => {
+  it('partitions all 59 LehrplanPLUS spells into exactly 11 cohesive disjoint Skill-Ladder Tracks with zero gaps or duplicates', () => {
+    expect(SKILL_TRACKS.length).toBe(11);
     const seen = new Set<string>();
     const allIds = new Set(CURRICULUM_SPELLS.map((s) => s.id));
 
@@ -58,10 +58,10 @@ describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot
       CURRICULUM_SPELLS,
     );
 
-    // Algebra advances to rung 4 (g7-equations) while Written Mult/Div stays untouched at rung 0!
+    // Algebra advances to rung 3 (g7-equations) while Division stays untouched at rung 0!
     expect(CURRICULUM_SPELLS[eqDec.nextIndex].id).toBe('g7-equations');
-    expect(engine.getTrackProgress('algebra').rungIndex).toBe(4);
-    expect(engine.getTrackProgress('written-calc').rungIndex).toBe(0);
+    expect(engine.getTrackProgress('algebra').rungIndex).toBe(3);
+    expect(engine.getTrackProgress('div').rungIndex).toBe(0);
 
     // Now click "Too Hard" on g5-written-div-multi at intensity 0 -> steps down to intensity -1 on same rung first
     const g5DivIdx = findGlobalSpellIndex(CURRICULUM_SPELLS, 'g5-written-div-multi');
@@ -83,7 +83,7 @@ describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot
     expect(CURRICULUM_SPELLS[step1.nextIndex].id).toBe('g5-written-div-multi');
     expect(step1.recommendedIntensity).toBe(-1);
 
-    // Click "Too Hard" again at intensity -1 -> steps cleanly back to g4-big-div inside written-calc!
+    // Click "Too Hard" again at intensity -1 -> steps cleanly back to g4-big-div inside pure Division track!
     const step2 = engine.recordTrial(
       g5DivIdx,
       {
@@ -101,7 +101,7 @@ describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot
     expect(CURRICULUM_SPELLS[step2.nextIndex].id).toBe('g4-big-div');
     expect(step2.recommendedIntensity).toBe(0);
     // Algebra progress remains completely untouched!
-    expect(engine.getTrackProgress('algebra').rungIndex).toBe(4);
+    expect(engine.getTrackProgress('algebra').rungIndex).toBe(3);
   });
 
   it('steps symmetrically & deterministically across every rung and intensity in all 9 tracks (-/+ are exact inverses)', () => {
@@ -144,10 +144,10 @@ describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot
       }
     }
 
-    // Clamps cleanly at the bottom of the Algebra track (g5-brackets at -1)
-    const clamped = stepInsideTrack('g5-brackets', -1, -1);
+    // Clamps cleanly at the bottom of the pure Algebra track (g3-balance-intro at -1)
+    const clamped = stepInsideTrack('g3-balance-intro', -1, -1);
     expect(clamped.changedRung).toBe(false);
-    expect(clamped.spellId).toBe('g5-brackets');
+    expect(clamped.spellId).toBe('g3-balance-intro');
     expect(clamped.intensity).toBe(-1);
   });
 
@@ -164,20 +164,20 @@ describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot
     const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
     engine.reset();
 
-    // Child is at Algebra rung 4 (g7-equations, Grade 7) and Written Calc rung 4 (g4-big-div, Grade 4)
+    // Child is at Algebra rung 3 (g7-equations, Grade 7) and Division rung 1 (g4-big-div, Grade 4)
     engine.trackProgress.set('algebra', {
       rungIndex: getTrackForSpellId('g7-equations')!.rungIndex,
       intensity: 0,
       velocity: 1.2,
       trials: 4,
-      bestRungIndex: 4,
+      bestRungIndex: 3,
     });
-    engine.trackProgress.set('written-calc', {
+    engine.trackProgress.set('div', {
       rungIndex: getTrackForSpellId('g4-big-div')!.rungIndex,
       intensity: 0,
       velocity: 1.0,
       trials: 2,
-      bestRungIndex: 4,
+      bestRungIndex: 1,
     });
 
     // Both tracks deal ⚡ 5 at their respective sweet spots!
@@ -193,9 +193,9 @@ describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot
     expect(engine.getRelativeBattlePower('g7-equations', 2)).toBe(7);
     expect(engine.getRelativeBattlePower('g4-big-div', 2)).toBe(7);
 
-    // Stepping down deals ⚡ 4 / ⚡ 3
+    // Stepping down inside Division deals ⚡ 4 / ⚡ 3
     expect(engine.getRelativeBattlePower('g4-big-div', -1)).toBe(4);
-    expect(engine.getRelativeBattlePower('g4-written-mult', 0)).toBe(3);
+    expect(engine.getRelativeBattlePower('g2-div-rem', 0)).toBe(3);
 
     // Bosses & roaming monsters are always cleanly winnable with ⚡ 5 sweet-spot casts!
     expect(scaleRelativeMonsterLife(0.65)).toBe(3);

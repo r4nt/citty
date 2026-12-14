@@ -3,8 +3,10 @@ import type { IntensityLevel, SpellDef } from '../types';
 
 export type SkillTrackId =
   | 'algebra'
-  | 'written-calc'
-  | 'numbers'
+  | 'add-sub'
+  | 'mult'
+  | 'div'
+  | 'number-sense'
   | 'fractions'
   | 'decimals-pct'
   | 'area-vol'
@@ -23,9 +25,9 @@ export interface SkillTrackDef {
 }
 
 /**
- * 9 coherent, 1-dimensional Skill-Ladder Tracks covering 100% of all 60 LehrplanPLUS spells.
+ * 11 coherent, 1-dimensional Skill-Ladder Tracks covering 100% of all 59 LehrplanPLUS spells.
  * Each track has its own independent adaptive skill estimate, Mastery Rank, and seamless
- * `− / +` power stepping across rungs!
+ * `− / +` power stepping across rungs — with zero jarring topic jumps!
  */
 export const SKILL_TRACKS: readonly SkillTrackDef[] = [
   {
@@ -35,7 +37,6 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
     spellName: { de: 'Waage-Zauber', en: 'Balance Beam' },
     color: '#f472b6',
     spellIds: [
-      'g5-brackets',
       'g3-balance-intro',
       'g7-terms',
       'g7-expand-factor',
@@ -43,25 +44,10 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
     ],
   },
   {
-    id: 'written-calc',
-    icon: '🧮',
-    name: { de: 'Schriftliches Rechnen', en: 'Written Mult & Div' },
-    spellName: { de: 'Ziffern-Schmiede', en: 'Column Forge' },
-    color: '#38bdf8',
-    spellIds: [
-      'g2-div-rem',
-      'g3-written-sub',
-      'g3-semi-mult',
-      'g4-written-mult',
-      'g4-big-div',
-      'g5-written-div-multi',
-    ],
-  },
-  {
-    id: 'numbers',
+    id: 'add-sub',
     icon: '➕',
-    name: { de: 'Kopfrechnen & Zahlen', en: 'Mental Math & Integers' },
-    spellName: { de: 'Zahlen-Funke', en: 'Number Spark' },
+    name: { de: 'Addition & Subtraktion', en: 'Addition & Subtraction' },
+    spellName: { de: 'Plus-Minus-Funke', en: 'Sum Spark' },
     color: '#ffb347',
     spellIds: [
       'g1-add-10',
@@ -70,11 +56,45 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
       'g1-bridge-10',
       'g1-double-half',
       'g2-add-100',
-      'g2-mult',
-      'g3-round-place',
       'g3-add-1000',
+      'g3-written-sub',
+    ],
+  },
+  {
+    id: 'mult',
+    icon: '✖️',
+    name: { de: 'Multiplikation', en: 'Multiplication' },
+    spellName: { de: 'Mal-Schmiede', en: 'Times Forge' },
+    color: '#38bdf8',
+    spellIds: [
+      'g2-mult',
+      'g3-semi-mult',
+      'g4-written-mult',
+    ],
+  },
+  {
+    id: 'div',
+    icon: '➗',
+    name: { de: 'Division', en: 'Division' },
+    spellName: { de: 'Teiler-Strahl', en: 'Division Ray' },
+    color: '#60a5fa',
+    spellIds: [
+      'g2-div-rem',
+      'g4-big-div',
+      'g5-written-div-multi',
+    ],
+  },
+  {
+    id: 'number-sense',
+    icon: '🔮',
+    name: { de: 'Zahlen, Klammern & Potenzen', en: 'Integers, Brackets & Powers' },
+    spellName: { de: 'Zahlen-Magie', en: 'Number Magic' },
+    color: '#c084fc',
+    spellIds: [
+      'g3-round-place',
       'g4-million-place',
       'g4-divisibility',
+      'g5-brackets',
       'g5-integers',
       'g5-int-mult-div',
       'g5-powers',
@@ -109,8 +129,8 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
       'g3-solids-3d',
       'g4-area-perim',
       'g6-area-tri-para',
-      'g6-volume',
       'g6-trapezoid-comp',
+      'g6-volume',
     ],
   },
   {
@@ -141,8 +161,8 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
       'g3-units',
       'g4-scale-map',
       'g5-area-units',
-      'g5-dreisatz',
       'g6-volume-units',
+      'g5-dreisatz',
     ],
   },
   {

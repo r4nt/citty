@@ -373,7 +373,7 @@ export class CurriculumPreviewUI {
     const label = document.createElement('span');
     label.className = 'intensity-label';
     label.textContent = pos
-      ? `${pos.track.icon} ${lang === 'de' ? 'Stufe' : 'Lv.'} ${pos.rungIndex + 1}/${pos.track.spellIds.length} · #${pos.linearIndex + 1}/${pos.totalSteps}`
+      ? `${pos.track.icon} ${pick(pos.track.name, lang)} · ${lang === 'de' ? 'Stufe' : 'Lv.'} ${pos.rungIndex + 1}/${pos.track.spellIds.length} · #${pos.linearIndex + 1}/${pos.totalSteps}`
       : pick(UI_STRINGS.intensityLabel, lang);
 
     const minus = document.createElement('button');
@@ -497,10 +497,14 @@ export class CurriculumPreviewUI {
       this.currentIntensity,
       activeStoryBoost,
     );
+    const catPillHtml = activeTrackInfo
+      ? `<span class="spell-category-pill" style="--cat-color:${activeTrackInfo.track.color}">${activeTrackInfo.track.icon} ${pick(activeTrackInfo.track.name, lang)} · ${lang === 'de' ? 'Stufe' : 'Lv.'} ${activeTrackInfo.rungIndex + 1}/${activeTrackInfo.track.spellIds.length}</span>`
+      : '';
     const head = document.createElement('div');
     head.className = 'spell-stage-head';
     head.innerHTML = `
       <div>
+        ${catPillHtml}
         <div class="spell-topic">${pick(spell.topic, lang)} · <span class="lp-ref">${spell.lehrplanRef}</span></div>
         <h3 class="spell-name">${pick(spell.name, lang)}</h3>
         <div class="spell-teacher">${pick(UI_STRINGS.teacherLabel, lang)}: <strong>${pick(spell.teacherName, lang)}</strong> · ${pick(spell.teacherShop, lang)}</div>

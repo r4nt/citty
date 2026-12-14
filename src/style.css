@@ -2733,17 +2733,37 @@ body,
 }
 
 .lesson-rung-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
   font-size: 0.82rem;
   font-weight: 800;
   color: #e2e8f0;
   text-align: center;
-  flex: 1 1 auto;
+  flex: 1 1 130px;
+}
+
+.lesson-rung-cat {
+  font-size: 0.84rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.lesson-rung-meta {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #94a3b8;
 }
 
 .lesson-rung-btn {
   appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
   padding: 5px 11px;
-  border-radius: 999px;
+  border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.08);
   color: #f8fafc;
@@ -2752,6 +2772,42 @@ body,
   font-weight: 800;
   cursor: pointer;
   transition: transform 0.1s ease, background 0.12s ease;
+  max-width: 44%;
+}
+
+.lesson-rung-btn-up {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.lesson-rung-dir {
+  font-size: 0.76rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.lesson-rung-sub {
+  font-size: 0.68rem;
+  font-weight: 700;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 145px;
+}
+
+.spell-category-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  margin-bottom: 5px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 900;
+  color: #f8fafc;
+  background: color-mix(in srgb, var(--cat-color, #a78bfa) 22%, rgba(15, 23, 42, 0.85));
+  border: 1px solid color-mix(in srgb, var(--cat-color, #a78bfa) 55%, transparent);
 }
 
 .lesson-rung-btn:hover:not(:disabled) {
