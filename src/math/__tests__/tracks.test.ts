@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import {
+  CURRICULUM_SPELLS,
+  findGlobalSpellIndex,
+  getTrackForSpellId,
+  SKILL_TRACKS,
+  stepInsideTrack,
+} from '../curriculum';
+import { AdaptivePacingEngine } from '../pacing';
+import {
+  RELATIVE_CH1_BOSS_CONFIG,
+  RELATIVE_CH2_BOSS_CONFIG,
+  RELATIVE_MINI_BOSS_CONFIG,
+  scaleRelativeMonsterLife,
+} from '../scaling';
+
+describe('Hybrid 9-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot Power', () => {
+  it('partitions all 60 LehrplanPLUS spells into exactly 9 disjoint Skill-Ladder Tracks with zero gaps or duplicates', () => {
+    expect(SKILL_TRACKS.length).toBe(9);
+    const seen = new Set<string>();
+    const allIds = new Set(CURRICULUM_SPELLS.map((s) => s.id));
+
+    for (const track of SKILL_TRACKS) {
+      expect(track.spellIds.length).toBeGreaterThanOrEqual(3);
+      for (const id of track.spellIds) {
+        expect(allIds.has(id), `Unknown spellId "${id}" in track "${track.id}"`).toBe(true);
+        expect(seen.has(id), `Duplicate spellId "${id}" across tracks`).toBe(false);
+        seen.add(id);
+      }
+    }
+
+    const missing = [...allIds].filter((id) => !seen.has(id));
+    expect(missing, `Spells missing from SKILL_TRACKS: ${missing.join(', ')}`).toEqual([]);
+  });
+
+  it('tracks Algebra and Written Calculation completely independently and steps down cleanly inside the same track on "Too Hard"', () => {
+    const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
+    engine.reset();
+
+    // Child crushes Grade 7 Equations fast (0 skulls)
+    const eqIdx = findGlobalSpellIndex(CURRICULUM_SPELLS, 'g7-equations');
+    const eqSpell = CURRICULUM_SPELLS[eqIdx];
+    const eqDec = engine.recordTrial(
+      eqIdx,
+      {
+        spellId: eqSpell.id,
+        branch: eqSpell.branch,
+        basePower: eqSpell.basePower,
+        intensity: 0,
+        rating: 0,
+        solveSeconds: 8,
+        expectedSeconds: 26,
+        retries: 0,
+      },
+      CURRICULUM_SPELLS,
+    );
+
+    // Algebra advances to rung 5 (g7-word-equations) while Written Mult/Div stays untouched at rung 0!
+    expect(CURRICULUM_SPELLS[eqDec.nextIndex].id).toBe('g7-word-equations');
+    expect(engine.getTrackProgress('algebra').rungIndex).toBe(5);
+    expect(engine.getTrackProgress('written-calc').rungIndex).toBe(0);
+
+    // Now click "Too Hard" on g5-written-div-multi at intensity 0 -> steps down to intensity -1 on same rung first
+    const g5DivIdx = findGlobalSpellIndex(CURRICULUM_SPELLS, 'g5-written-div-multi');
+    const g5Div = CURRICULUM_SPELLS[g5DivIdx];
+    const step1 = engine.recordTrial(
+      g5DivIdx,
+      {
+        spellId: g5Div.id,
+        branch: g5Div.branch,
+        basePower: g5Div.basePower,
+        intensity: 0,
+        rating: 'declined',
+        solveSeconds: 0,
+        expectedSeconds: 45,
+        retries: 0,
+      },
+      CURRICULUM_SPELLS,
+    );
+    expect(CURRICULUM_SPELLS[step1.nextIndex].id).toBe('g5-written-div-multi');
+    expect(step1.recommendedIntensity).toBe(-1);
+
+    // Click "Too Hard" again at intensity -1 -> steps cleanly back to g4-big-div inside written-calc!
+    const step2 = engine.recordTrial(
+      g5DivIdx,
+      {
+        spellId: g5Div.id,
+        branch: g5Div.branch,
+        basePower: g5Div.basePower,
+        intensity: -1,
+        rating: 'declined',
+        solveSeconds: 0,
+        expectedSeconds: 45,
+        retries: 0,
+      },
+      CURRICULUM_SPELLS,
+    );
+    expect(CURRICULUM_SPELLS[step2.nextIndex].id).toBe('g4-big-div');
+    expect(step2.recommendedIntensity).toBe(0);
+    // Algebra progress remains completely untouched!
+    expect(engine.getTrackProgress('algebra').rungIndex).toBe(5);
+  });
+
+  it('steps seamlessly across rungs and intensities with stepInsideTrack (-/+)', () => {
+    // Crossing below -1 on g7-equations lands on previous Algebra rung (g7-expand-factor at +1)
+    const down = stepInsideTrack('g7-equations', -1, -1);
+    expect(down.changedRung).toBe(true);
+    expect(down.spellId).toBe('g7-expand-factor');
+    expect(down.intensity).toBe(1);
+
+    // Crossing above +2 on g3-balance-intro lands on next Algebra rung (g5-brackets at -1)
+    const up = stepInsideTrack('g3-balance-intro', 2, 1);
+    expect(up.changedRung).toBe(true);
+    expect(up.spellId).toBe('g5-brackets');
+    expect(up.intensity).toBe(-1);
+
+    // Clamps cleanly at the bottom of a track
+    const clamped = stepInsideTrack('g3-balance-intro', -1, -1);
+    expect(clamped.changedRung).toBe(false);
+    expect(clamped.spellId).toBe('g3-balance-intro');
+    expect(clamped.intensity).toBe(-1);
+  });
+
+  it('normalizes Relative Sweet-Spot Battle Power (⚡5) so Grade 7 Algebra and Grade 4 Written Division are equally viable in combat!', () => {
+    const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
+    engine.reset();
+
+    // Child is at Algebra rung 4 (g7-equations, Grade 7) and Written Calc rung 4 (g4-big-div, Grade 4)
+    engine.trackProgress.set('algebra', {
+      rungIndex: getTrackForSpellId('g7-equations')!.rungIndex,
+      intensity: 0,
+      velocity: 1.2,
+      trials: 4,
+      bestRungIndex: 4,
+    });
+    engine.trackProgress.set('written-calc', {
+      rungIndex: getTrackForSpellId('g4-big-div')!.rungIndex,
+      intensity: 0,
+      velocity: 1.0,
+      trials: 2,
+      bestRungIndex: 4,
+    });
+
+    // Both tracks deal ⚡ 5 at their respective sweet spots!
+    expect(engine.getRelativeBattlePower('g7-equations', 0)).toBe(5);
+    expect(engine.getRelativeBattlePower('g4-big-div', 0)).toBe(5);
+
+    // Stretching +2 deals ⚡ 7 (Overkill on 5 HP monsters!) in BOTH tracks!
+    expect(engine.getRelativeBattlePower('g7-equations', 2)).toBe(7);
+    expect(engine.getRelativeBattlePower('g4-big-div', 2)).toBe(7);
+
+    // Stepping down deals ⚡ 4 / ⚡ 3
+    expect(engine.getRelativeBattlePower('g4-big-div', -1)).toBe(4);
+    expect(engine.getRelativeBattlePower('g4-written-mult', 0)).toBe(3);
+
+    // Bosses & roaming monsters are always cleanly winnable with ⚡ 5 sweet-spot casts!
+    expect(scaleRelativeMonsterLife(0.65)).toBe(3);
+    expect(scaleRelativeMonsterLife(1.0)).toBe(5);
+    expect(5 * RELATIVE_MINI_BOSS_CONFIG.maxTurns).toBeGreaterThanOrEqual(RELATIVE_MINI_BOSS_CONFIG.maxHp);
+    expect(5 * RELATIVE_CH1_BOSS_CONFIG.maxTurns).toBeGreaterThanOrEqual(RELATIVE_CH1_BOSS_CONFIG.maxHp);
+    expect(5 * RELATIVE_CH2_BOSS_CONFIG.maxTurns).toBeGreaterThanOrEqual(RELATIVE_CH2_BOSS_CONFIG.maxHp);
+  });
+});

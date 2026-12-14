@@ -1,10 +1,69 @@
-import type { SpellDef } from './types';
+import { getTrackForSpellId } from './curriculum/tracks';
+import type { IntensityLevel, SpellDef } from './types';
 
 export interface BossScaleConfig {
   maxHp: number;
   maxTurns: number;
   maxMistakes: number;
 }
+
+export interface TrackEstimateRef {
+  rungIndex: number;
+  intensity: IntensityLevel;
+}
+
+/**
+ * Relative Sweet-Spot Battle Power (3..9) normalized to the child's personal skill estimate
+ * in THAT spell's category/track!
+ * - Comfortable sweet spot in ANY track (e.g. Grade 7 Algebra OR Grade 4 Written Division) = ⚡ 5!
+ * - Stepping down (-1 / -2 steps) = ⚡ 4 / ⚡ 3
+ * - Stretching up (+1 / +2 / +3+ steps) = ⚡ 6 / ⚡ 7 / ⚡ 9 (triggers Overkill + bonus Sparks!)
+ *
+ * Solves BOTH RPG traps: high Algebra skill never locks out Written Division in combat,
+ * while permanent Track Mastery Ranks (Lv. 1..N / Grade 1..7) show true growth without rubber-banding!
+ */
+export function computeRelativeBattlePower(
+  spellId: string,
+  intensity: IntensityLevel,
+  estimate: TrackEstimateRef,
+): number {
+  const info = getTrackForSpellId(spellId);
+  const actualRung = info ? info.rungIndex : estimate.rungIndex;
+  const deltaSteps = (actualRung - estimate.rungIndex) * 2 + (intensity - estimate.intensity);
+  if (deltaSteps <= -2) return 3;
+  if (deltaSteps === -1) return 4;
+  if (deltaSteps === 0) return 5;
+  if (deltaSteps === 1) return 6;
+  if (deltaSteps === 2) return 7;
+  return 9;
+}
+
+/** Clean roaming monster HP (3..7) calibrated to Relative Sweet-Spot Power (⚡ 5)! */
+export function scaleRelativeMonsterLife(powerScale: number): number {
+  if (powerScale <= 0.72) return 3;
+  if (powerScale <= 0.92) return 4;
+  if (powerScale <= 1.08) return 5;
+  if (powerScale <= 1.24) return 6;
+  return 7;
+}
+
+export const RELATIVE_MINI_BOSS_CONFIG: BossScaleConfig = {
+  maxHp: 10,
+  maxTurns: 2,
+  maxMistakes: 2,
+};
+
+export const RELATIVE_CH1_BOSS_CONFIG: BossScaleConfig = {
+  maxHp: 15,
+  maxTurns: 4,
+  maxMistakes: 2,
+};
+
+export const RELATIVE_CH2_BOSS_CONFIG: BossScaleConfig = {
+  maxHp: 21,
+  maxTurns: 5,
+  maxMistakes: 2,
+};
 
 /**
  * Finds the highest basePower among spells the player has ACTUALLY learned.

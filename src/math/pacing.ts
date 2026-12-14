@@ -1,12 +1,43 @@
 import type { BiText } from '../i18n/strings';
 import { computeSkillGraphState } from './curriculum/graph';
+import {
+  findGlobalSpellIndex,
+  getTrackForSpellId,
+  SKILL_TRACKS,
+  SkillTrackDef,
+  SkillTrackId,
+} from './curriculum/tracks';
+import { computeRelativeBattlePower } from './scaling';
 import type { IntensityLevel, MathBranch, SkullRating, SpellDef } from './types';
 import type { CosmeticSlot } from './wardrobe';
+
+export interface TrackProgress {
+  /** Current recommended rung index (0 .. track.spellIds.length - 1) */
+  rungIndex: number;
+  /** Recommended intensity at that rung (-1 | 0 | 1 | 2) */
+  intensity: IntensityLevel;
+  /** Adaptive pace multiplier for this track (0.5 .. 2.5) */
+  velocity: number;
+  /** Completed trials in this track */
+  trials: number;
+  /** Highest mastered rung index (permanent RPG rank — never rubber-bands!) */
+  bestRungIndex: number;
+}
+
+export interface TrackSpellSummary {
+  track: SkillTrackDef;
+  progress: TrackProgress;
+  currentSpell: SpellDef;
+  currentSpellIndex: number;
+  battlePower: number;
+}
 
 export interface TrialEvent {
   spellId: string;
   branch: MathBranch;
   basePower: number;
+  /** Optional current intensity when solving or declining (enables smooth step-down within track!) */
+  intensity?: IntensityLevel;
   rating: SkullRating | 'declined';
   solveSeconds: number;
   expectedSeconds: number;
@@ -34,6 +65,7 @@ export interface SavedPacingState {
   spellRatings: Record<string, SkullRating>;
   spellIntensities: Record<string, IntensityLevel>;
   branchVelocity: Record<string, number>;
+  trackProgress?: Partial<Record<SkillTrackId, TrackProgress>>;
   starlightSparks: number;
   collarLevel: number;
   unlockedHats: string[];
@@ -55,6 +87,7 @@ export class AdaptivePacingEngine {
   readonly spellRatings = new Map<string, SkullRating>();
   readonly spellIntensities = new Map<string, IntensityLevel>();
   readonly branchVelocity = new Map<MathBranch, number>();
+  readonly trackProgress = new Map<SkillTrackId, TrackProgress>();
   readonly unlockedHats = new Set<string>();
   readonly unlockedCosmetics = new Set<string>(['classic']);
   equippedHat: string | null = null;
@@ -82,6 +115,7 @@ export class AdaptivePacingEngine {
         spellRatings: Object.fromEntries(this.spellRatings),
         spellIntensities: Object.fromEntries(this.spellIntensities),
         branchVelocity: Object.fromEntries(this.branchVelocity),
+        trackProgress: Object.fromEntries(this.trackProgress),
         starlightSparks: this.starlightSparks,
         collarLevel: this.collarLevel,
         unlockedHats: [...this.unlockedHats],
@@ -126,6 +160,12 @@ export class AdaptivePacingEngine {
           this.branchVelocity.set(k as MathBranch, v);
         }
       }
+      if (data.trackProgress) {
+        this.trackProgress.clear();
+        for (const [k, v] of Object.entries(data.trackProgress)) {
+          if (v) this.trackProgress.set(k as SkillTrackId, { ...v });
+        }
+      }
       if (typeof data.starlightSparks === 'number') this.starlightSparks = data.starlightSparks;
       if (typeof data.collarLevel === 'number') this.collarLevel = data.collarLevel;
       if (Array.isArray(data.unlockedHats)) {
@@ -164,6 +204,7 @@ export class AdaptivePacingEngine {
     this.spellRatings.clear();
     this.spellIntensities.clear();
     this.branchVelocity.clear();
+    this.trackProgress.clear();
     this.unlockedHats.clear();
     this.unlockedCosmetics.clear();
     this.unlockedCosmetics.add('classic');
@@ -187,6 +228,51 @@ export class AdaptivePacingEngine {
   setIntensity(spellId: string, level: IntensityLevel): void {
     this.spellIntensities.set(spellId, level);
     this.save();
+  }
+
+  /** Returns the child's independent adaptive skill estimate for a given Skill Track. */
+  getTrackProgress(trackId: SkillTrackId): TrackProgress {
+    const existing = this.trackProgress.get(trackId);
+    if (existing) return existing;
+    return {
+      rungIndex: 0,
+      intensity: 0,
+      velocity: 1.0,
+      trials: 0,
+      bestRungIndex: 0,
+    };
+  }
+
+  /**
+   * Computes the Relative Sweet-Spot Battle Power (3..9) for casting `spellId` at `intensity`,
+   * normalized against the child's personal skill estimate in THAT track!
+   */
+  getRelativeBattlePower(spellId: string, intensity: IntensityLevel): number {
+    const info = getTrackForSpellId(spellId);
+    if (!info) return 5;
+    const prog = this.getTrackProgress(info.track.id);
+    return computeRelativeBattlePower(spellId, intensity, prog);
+  }
+
+  /** Returns all 9 Skill-Ladder Tracks with their current adaptive rung, Mastery Rank, and Battle Power. */
+  getTrackSummaries(allSpells: readonly SpellDef[]): TrackSpellSummary[] {
+    const out: TrackSpellSummary[] = [];
+    for (const track of SKILL_TRACKS) {
+      const prog = this.getTrackProgress(track.id);
+      const clampedRung = Math.max(0, Math.min(track.spellIds.length - 1, prog.rungIndex));
+      const targetId = track.spellIds[clampedRung];
+      const idx = findGlobalSpellIndex(allSpells, targetId);
+      if (idx < 0) continue;
+      const spell = allSpells[idx];
+      out.push({
+        track,
+        progress: prog,
+        currentSpell: spell,
+        currentSpellIndex: idx,
+        battlePower: computeRelativeBattlePower(spell.id, prog.intensity, prog),
+      });
+    }
+    return out;
   }
 
   addSparks(amount: number): void {
@@ -377,12 +463,19 @@ export class AdaptivePacingEngine {
     return offers;
   }
 
-  recordTrial(currentIndex: number, ev: TrialEvent): PacingDecision {
+  recordTrial(
+    currentIndex: number,
+    ev: TrialEvent,
+    allSpells?: readonly SpellDef[],
+  ): PacingDecision {
     const fast = ev.solveSeconds <= ev.expectedSeconds * 0.75 && ev.retries === 0;
     const curBranchVel = this.branchVelocity.get(ev.branch) ?? 1.0;
+    const trackInfo = getTrackForSpellId(ev.spellId);
+    const curIntensity: IntensityLevel = ev.intensity ?? this.getIntensity(ev.spellId);
 
     let delta = 1;
     let recIntensity: IntensityLevel = 0;
+    let trackNextSpellId: string | null = null;
     let reason: BiText;
 
     if (ev.rating === 'declined') {
@@ -390,60 +483,188 @@ export class AdaptivePacingEngine {
       this.branchVelocity.set(ev.branch, Math.max(0.45, curBranchVel * 0.55));
       this.targetPower = Math.max(3, Math.round(this.targetPower * 0.8));
       delta = 0;
-      recIntensity = -1;
-      reason = {
-        de: 'Kein Problem! Wir schalten einen Gang runter — wähle einfach einen sanfteren Zauber oder probier (-1) Sanft.',
-        en: 'No rush! Slowing down — pick a gentler spell or try (-1) Calm intensity.',
-      };
+
+      if (trackInfo) {
+        const prev = this.getTrackProgress(trackInfo.track.id);
+        const nextVel = Math.max(0.5, prev.velocity * 0.65);
+        if (curIntensity > -1) {
+          // Step down intensity first (e.g. Standard 0 -> Calm -1) on this same rung!
+          recIntensity = (curIntensity - 1) as IntensityLevel;
+          trackNextSpellId = ev.spellId;
+          this.trackProgress.set(trackInfo.track.id, {
+            ...prev,
+            rungIndex: trackInfo.rungIndex,
+            intensity: recIntensity,
+            velocity: nextVel,
+          });
+          this.spellIntensities.set(ev.spellId, recIntensity);
+          reason = {
+            de: `Kein Problem! In „${trackInfo.track.name.de}“ schalten wir eine Stufe sanfter — probier erst diese leichtere Version!`,
+            en: `No problem! Stepping down gently inside “${trackInfo.track.name.en}” — try this calmer version first!`,
+          };
+        } else if (trackInfo.rungIndex > 0) {
+          // Already at Calm (-1): step back to the next easier spell IN THIS EXACT TRACK!
+          const easierRung = trackInfo.rungIndex - 1;
+          trackNextSpellId = trackInfo.track.spellIds[easierRung];
+          recIntensity = 0;
+          this.trackProgress.set(trackInfo.track.id, {
+            ...prev,
+            rungIndex: easierRung,
+            intensity: recIntensity,
+            velocity: nextVel,
+          });
+          this.spellIntensities.set(trackNextSpellId, recIntensity);
+          reason = {
+            de: `Kein Problem! Wir gehen in „${trackInfo.track.name.de}“ eine Stufe zurück auf die leichtere Vorstufe!`,
+            en: `No problem! Stepping back one rung inside “${trackInfo.track.name.en}” to the easier version!`,
+          };
+        } else {
+          recIntensity = -1;
+          trackNextSpellId = ev.spellId;
+          this.trackProgress.set(trackInfo.track.id, {
+            ...prev,
+            rungIndex: 0,
+            intensity: -1,
+            velocity: nextVel,
+          });
+          reason = {
+            de: `Wir bleiben ganz entspannt am Start von „${trackInfo.track.name.de}“ (Sanft −1)!`,
+            en: `Staying relaxed right at the start of “${trackInfo.track.name.en}” (Calm −1)!`,
+          };
+        }
+      } else {
+        recIntensity = -1;
+        reason = {
+          de: 'Kein Problem! Wir schalten einen Gang runter — wähle einfach einen sanfteren Zauber oder probier (-1) Sanft.',
+          en: 'No rush! Slowing down — pick a gentler spell or try (-1) Calm intensity.',
+        };
+      }
     } else {
       this.learnedSpellIds.add(ev.spellId);
       this.spellRatings.set(ev.spellId, ev.rating);
 
-      // Immediately adapt targetPower toward the chosen spell's power!
+      // Update per-track independent skill estimate!
+      if (trackInfo) {
+        const prev = this.getTrackProgress(trackInfo.track.id);
+        const maxRung = trackInfo.track.spellIds.length - 1;
+        let nextRung = trackInfo.rungIndex;
+        let nextInt: IntensityLevel = curIntensity;
+        let nextVel = prev.velocity;
+        const bestRung = Math.max(prev.bestRungIndex, trackInfo.rungIndex);
+
+        if (ev.rating === 0) {
+          if (fast) {
+            nextVel = Math.min(2.5, prev.velocity * 1.4);
+            if (trackInfo.rungIndex < maxRung) {
+              nextRung = Math.min(maxRung, trackInfo.rungIndex + (nextVel >= 1.4 ? 2 : 1));
+              nextInt = 0;
+            } else {
+              nextInt = Math.min(2, curIntensity + 1) as IntensityLevel;
+            }
+          } else {
+            nextVel = Math.min(2.2, prev.velocity * 1.18);
+            if (trackInfo.rungIndex < maxRung) {
+              nextRung = trackInfo.rungIndex + 1;
+              nextInt = 0;
+            } else {
+              nextInt = Math.min(2, curIntensity + 1) as IntensityLevel;
+            }
+          }
+        } else if (ev.rating === 1) {
+          nextVel = Math.max(0.85, Math.min(1.4, prev.velocity * 0.9 + 0.1));
+          if (curIntensity < 1) {
+            nextInt = (curIntensity + 1) as IntensityLevel;
+          } else if (trackInfo.rungIndex < maxRung) {
+            nextRung = trackInfo.rungIndex + 1;
+            nextInt = 0;
+          }
+        } else {
+          // 2 Skulls (Hard): consolidate calmly inside this track without dragging down other tracks!
+          nextVel = Math.max(0.55, prev.velocity * 0.72);
+          nextInt = Math.max(-1, curIntensity - 1) as IntensityLevel;
+        }
+
+        this.trackProgress.set(trackInfo.track.id, {
+          rungIndex: nextRung,
+          intensity: nextInt,
+          velocity: nextVel,
+          trials: prev.trials + 1,
+          bestRungIndex: bestRung,
+        });
+        trackNextSpellId = trackInfo.track.spellIds[nextRung];
+        recIntensity = nextInt;
+        this.spellIntensities.set(trackNextSpellId, nextInt);
+      }
+
+      // Also keep global targetPower updated for backward compatibility & 4-card overview
       if (ev.rating === 0) {
         if (fast) {
           this.stepVelocity = Math.min(3.0, this.stepVelocity * 1.45);
           this.branchVelocity.set(ev.branch, Math.min(3.0, curBranchVel * 1.5));
           this.targetPower = Math.min(78, Math.max(this.targetPower, Math.round(ev.basePower * 1.65)));
           delta = Math.max(2, Math.round(2 * this.stepVelocity * 0.85));
-          recIntensity = 1;
-          reason = {
-            de: `0 Schädel + blitzschnell (${ev.solveSeconds.toFixed(1)}s) → Ziel-Zauberkraft springt auf ⚡ ${this.targetPower}!`,
-            en: `0 Skulls + fast (${ev.solveSeconds.toFixed(1)}s) → target Spell Power leaps to ⚡ ${this.targetPower}!`,
-          };
+          if (!trackInfo) recIntensity = 1;
+          reason = trackInfo
+            ? {
+                de: `0 Schädel + blitzschnell (${ev.solveSeconds.toFixed(1)}s) → „${trackInfo.track.name.de}“ steigt auf Stufe ${this.getTrackProgress(trackInfo.track.id).rungIndex + 1}/${trackInfo.track.spellIds.length}!`,
+                en: `0 Skulls + fast (${ev.solveSeconds.toFixed(1)}s) → “${trackInfo.track.name.en}” leaps to Lv. ${this.getTrackProgress(trackInfo.track.id).rungIndex + 1}/${trackInfo.track.spellIds.length}!`,
+              }
+            : {
+                de: `0 Schädel + blitzschnell (${ev.solveSeconds.toFixed(1)}s) → Ziel-Zauberkraft springt auf ⚡ ${this.targetPower}!`,
+                en: `0 Skulls + fast (${ev.solveSeconds.toFixed(1)}s) → target Spell Power leaps to ⚡ ${this.targetPower}!`,
+              };
         } else {
           this.stepVelocity = Math.min(2.2, this.stepVelocity * 1.18);
           this.targetPower = Math.min(78, Math.max(this.targetPower, Math.round(ev.basePower * 1.35)));
           delta = 2;
-          recIntensity = 0;
-          reason = {
-            de: `0 Schädel (${ev.solveSeconds.toFixed(1)}s) → Ziel-Zauberkraft steigt auf ⚡ ${this.targetPower}!`,
-            en: `0 Skulls (${ev.solveSeconds.toFixed(1)}s) → target Spell Power rises to ⚡ ${this.targetPower}!`,
-          };
+          if (!trackInfo) recIntensity = 0;
+          reason = trackInfo
+            ? {
+                de: `0 Schädel (${ev.solveSeconds.toFixed(1)}s) → „${trackInfo.track.name.de}“ geht weiter auf Stufe ${this.getTrackProgress(trackInfo.track.id).rungIndex + 1}/${trackInfo.track.spellIds.length}!`,
+                en: `0 Skulls (${ev.solveSeconds.toFixed(1)}s) → “${trackInfo.track.name.en}” advances to Lv. ${this.getTrackProgress(trackInfo.track.id).rungIndex + 1}/${trackInfo.track.spellIds.length}!`,
+              }
+            : {
+                de: `0 Schädel (${ev.solveSeconds.toFixed(1)}s) → Ziel-Zauberkraft steigt auf ⚡ ${this.targetPower}!`,
+                en: `0 Skulls (${ev.solveSeconds.toFixed(1)}s) → target Spell Power rises to ⚡ ${this.targetPower}!`,
+              };
         }
       } else if (ev.rating === 1) {
         this.stepVelocity = Math.max(0.85, Math.min(1.4, this.stepVelocity * 0.9 + 0.1));
         this.targetPower = Math.min(78, Math.max(this.targetPower, Math.round(ev.basePower * 1.12)));
         delta = 1;
-        recIntensity = 0;
-        reason = {
-          de: `1 Schädel (${ev.solveSeconds.toFixed(1)}s) → perfektes Tempo (Ziel-Kraft ⚡ ${this.targetPower}).`,
-          en: `1 Skull (${ev.solveSeconds.toFixed(1)}s) → ideal pace (target Power ⚡ ${this.targetPower}).`,
-        };
+        if (!trackInfo) recIntensity = 0;
+        reason = trackInfo
+          ? {
+              de: `1 Schädel (${ev.solveSeconds.toFixed(1)}s) → perfektes Tempo in „${trackInfo.track.name.de}“ (Stufe ${this.getTrackProgress(trackInfo.track.id).rungIndex + 1}/${trackInfo.track.spellIds.length})!`,
+              en: `1 Skull (${ev.solveSeconds.toFixed(1)}s) → ideal pace in “${trackInfo.track.name.en}” (Lv. ${this.getTrackProgress(trackInfo.track.id).rungIndex + 1}/${trackInfo.track.spellIds.length})!`,
+            }
+          : {
+              de: `1 Schädel (${ev.solveSeconds.toFixed(1)}s) → perfektes Tempo (Ziel-Kraft ⚡ ${this.targetPower}).`,
+              en: `1 Skull (${ev.solveSeconds.toFixed(1)}s) → ideal pace (target Power ⚡ ${this.targetPower}).`,
+            };
       } else {
         this.stepVelocity = Math.max(0.55, this.stepVelocity * 0.72);
         this.branchVelocity.set(ev.branch, Math.max(0.55, curBranchVel * 0.7));
         this.targetPower = Math.max(3, Math.round((this.targetPower + ev.basePower) * 0.5));
         delta = fast ? 1 : 0;
-        recIntensity = -1;
-        reason = {
-          de: `2 Schädel (${ev.solveSeconds.toFixed(1)}s) → wir festigen ruhig um ⚡ ${this.targetPower}!`,
-          en: `2 Skulls (${ev.solveSeconds.toFixed(1)}s) → consolidating steadily around ⚡ ${this.targetPower}!`,
-        };
+        if (!trackInfo) recIntensity = -1;
+        reason = trackInfo
+          ? {
+              de: `2 Schädel (${ev.solveSeconds.toFixed(1)}s) → wir festigen ruhig in „${trackInfo.track.name.de}“!`,
+              en: `2 Skulls (${ev.solveSeconds.toFixed(1)}s) → consolidating steadily in “${trackInfo.track.name.en}”!`,
+            }
+          : {
+              de: `2 Schädel (${ev.solveSeconds.toFixed(1)}s) → wir festigen ruhig um ⚡ ${this.targetPower}!`,
+              en: `2 Skulls (${ev.solveSeconds.toFixed(1)}s) → consolidating steadily around ⚡ ${this.targetPower}!`,
+            };
       }
     }
 
-    const nextIndex = Math.max(0, Math.min(this.totalSpells - 1, currentIndex + delta));
+    let nextIndex = Math.max(0, Math.min(this.totalSpells - 1, currentIndex + delta));
+    if (allSpells && trackNextSpellId) {
+      const mapped = findGlobalSpellIndex(allSpells, trackNextSpellId);
+      if (mapped >= 0) nextIndex = mapped;
+    }
     this.cursorIndex = nextIndex;
     this.lastReason = reason;
     this.save();

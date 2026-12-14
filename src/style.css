@@ -2653,3 +2653,56 @@ body,
   background: rgba(255, 255, 255, 0.1);
   color: #cbd5e1;
 }
+
+/* 9-Track Skill-Ladder Dashboard & Compact Battle Spellbar */
+.track-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.track-dashboard-compact {
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+  margin-bottom: 8px;
+}
+
+.track-chip {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 3px solid var(--track-color, #a78bfa);
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s, background 0.12s, border-color 0.12s;
+}
+
+.track-chip:hover {
+  background: rgba(30, 41, 59, 0.92);
+  transform: translateY(-1px);
+}
+
+.track-chip.active {
+  background: rgba(49, 46, 129, 0.78);
+  border-color: var(--track-color, #a78bfa);
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.35);
+}
+
+.track-chip-top {
+  font-size: 0.8rem;
+  line-height: 1.2;
+  color: #f8fafc;
+}
+
+.track-chip-meta {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #94a3b8;
+}

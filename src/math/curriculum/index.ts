@@ -16,6 +16,15 @@ export {
   type MathTopicClassMeta,
 } from './categories';
 export {
+  findGlobalSpellIndex,
+  getSkillTrackById,
+  getTrackForSpellId,
+  SKILL_TRACKS,
+  stepInsideTrack,
+  type SkillTrackDef,
+  type SkillTrackId,
+} from './tracks';
+export {
   computeSkillGraphState,
   validateSkillGraphDAG,
   type GraphValidationResult,

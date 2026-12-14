@@ -1,15 +1,17 @@
 import { getLang, onLangChange, pick, toggleLang, UI_STRINGS } from '../i18n/strings';
 import {
   CURRICULUM_SPELLS,
+  findGlobalSpellIndex,
   generateWordProblem,
   getMathTopicClass,
+  getTrackForSpellId,
   hasWordProblem,
   MATH_TOPIC_CLASSES,
   MathTopicClass,
+  stepInsideTrack,
 } from '../math/curriculum';
 import { AdaptivePacingEngine } from '../math/pacing';
 import {
-  computeSpellPower,
   IntensityLevel,
   MathBranch,
   MathRiddle,
@@ -65,10 +67,10 @@ interface BossPreset {
 
 const MONSTER_PRESETS: readonly MonsterPreset[] = [
   { name: { de: 'Schattenschleim', en: 'Shadow Slime' }, life: 3, emoji: '👾' },
-  { name: { de: 'Laternenfledermaus', en: 'Lantern Bat' }, life: 8, emoji: '🦇' },
-  { name: { de: 'Hafen-Geisterratte', en: 'Dock Ghost-Rat' }, life: 16, emoji: '🐀' },
-  { name: { de: 'Knochenwicht', en: 'Bone Imp' }, life: 32, emoji: '💀' },
-  { name: { de: 'Kristall-Gargoyle', en: 'Crystal Gargoyle' }, life: 60, emoji: '🗿' },
+  { name: { de: 'Laternenfledermaus', en: 'Lantern Bat' }, life: 4, emoji: '🦇' },
+  { name: { de: 'Hafen-Geisterratte', en: 'Dock Ghost-Rat' }, life: 5, emoji: '🐀' },
+  { name: { de: 'Knochenwicht', en: 'Bone Imp' }, life: 6, emoji: '💀' },
+  { name: { de: 'Kristall-Gargoyle', en: 'Crystal Gargoyle' }, life: 7, emoji: '🗿' },
 ];
 
 const BOSS_PRESETS: readonly BossPreset[] = [
@@ -76,33 +78,25 @@ const BOSS_PRESETS: readonly BossPreset[] = [
     name: { de: 'Dornenschatten (Kap. 1)', en: 'Bramble Shade (Ch. 1)' },
     chapter: 1,
     maxHp: 15,
-    maxTurns: 5,
+    maxTurns: 4,
     maxMistakes: 2,
     emoji: '🌿',
   },
   {
-    name: { de: 'Kopfstein-Kobold (Kap. 2)', en: 'Cobblestone Gremlin (Ch. 2)' },
+    name: { de: 'Schattenmagier Umbra (Kap. 2)', en: 'Lord Umbra (Ch. 2)' },
     chapter: 2,
-    maxHp: 32,
-    maxTurns: 4,
+    maxHp: 21,
+    maxTurns: 5,
     maxMistakes: 2,
-    emoji: '👹',
+    emoji: '🧙',
   },
   {
-    name: { de: 'Baron Unter-Null (Kap. 5)', en: 'Baron Sub-Zero (Ch. 5)' },
+    name: { de: 'Baron Unter-Null (Meister)', en: 'Baron Sub-Zero (Master)' },
     chapter: 5,
-    maxHp: 140,
+    maxHp: 28,
     maxTurns: 4,
     maxMistakes: 2,
     emoji: '🥶',
-  },
-  {
-    name: { de: 'Erzmagier Umbra (Kap. 7)', en: 'Archmage Umbra (Ch. 7)' },
-    chapter: 7,
-    maxHp: 280,
-    maxTurns: 4,
-    maxMistakes: 2,
-    emoji: '🧙',
   },
 ];
 
@@ -339,31 +333,47 @@ export class CurriculumPreviewUI {
     }
   }
 
-  private renderIntensityDial(
-    basePower: number,
+  /**
+   * Seamless Track-Ladder Power Dial:
+   * − / + adjusts intensity (-1..+2) AND seamlessly walks into easier/harder rungs inside the SAME track!
+   * Shows Relative Sweet-Spot Battle Power (⚡ 3..9) calibrated to the child's personal skill in this track!
+   */
+  private renderTrackPowerDial(
+    spell: SpellDef,
     intensity: IntensityLevel,
-    onChange: (next: IntensityLevel) => void,
+    onStep: (nextSpellIdx: number, nextIntensity: IntensityLevel, changedRung: boolean) => void,
   ): HTMLElement {
     const lang = getLang();
     const wrap = document.createElement('div');
     wrap.className = 'intensity-dial';
 
+    const info = getTrackForSpellId(spell.id);
+    const downStep = stepInsideTrack(spell.id, intensity, -1);
+    const upStep = stepInsideTrack(spell.id, intensity, 1);
+    const canStepDown =
+      downStep.spellId !== spell.id || downStep.intensity !== intensity;
+    const canStepUp = upStep.spellId !== spell.id || upStep.intensity !== intensity;
+
     const label = document.createElement('span');
     label.className = 'intensity-label';
-    label.textContent = pick(UI_STRINGS.intensityLabel, lang);
+    label.textContent = info
+      ? `${info.track.icon} ${lang === 'de' ? 'Stufe' : 'Lv.'} ${info.rungIndex + 1}/${info.track.spellIds.length}`
+      : pick(UI_STRINGS.intensityLabel, lang);
 
     const minus = document.createElement('button');
     minus.type = 'button';
     minus.className = 'dial-btn';
     minus.textContent = '−';
-    minus.disabled = intensity <= -1;
+    minus.disabled = !canStepDown;
     minus.addEventListener('click', () => {
-      if (intensity > -1) onChange((intensity - 1) as IntensityLevel);
+      if (!canStepDown) return;
+      const idx = findGlobalSpellIndex(CURRICULUM_SPELLS, downStep.spellId);
+      if (idx >= 0) onStep(idx, downStep.intensity, downStep.changedRung);
     });
 
     const pill = document.createElement('span');
     pill.className = 'intensity-pill';
-    const power = computeSpellPower(basePower, intensity);
+    const power = this.pacing.getRelativeBattlePower(spell.id, intensity);
     const nameKey = String(intensity) as '-1' | '0' | '1' | '2';
     pill.textContent = `${pick(UI_STRINGS.intensityNames[nameKey], lang)} · ⚡ ${power}`;
 
@@ -371,9 +381,11 @@ export class CurriculumPreviewUI {
     plus.type = 'button';
     plus.className = 'dial-btn';
     plus.textContent = '+';
-    plus.disabled = intensity >= 2;
+    plus.disabled = !canStepUp;
     plus.addEventListener('click', () => {
-      if (intensity < 2) onChange((intensity + 1) as IntensityLevel);
+      if (!canStepUp) return;
+      const idx = findGlobalSpellIndex(CURRICULUM_SPELLS, upStep.spellId);
+      if (idx >= 0) onStep(idx, upStep.intensity, upStep.changedRung);
     });
 
     wrap.append(label, minus, pill, plus);
@@ -383,14 +395,22 @@ export class CurriculumPreviewUI {
   private renderAdaptiveTab(): void {
     const lang = getLang();
     const spell = CURRICULUM_SPELLS[this.activeSpellIndex];
+    const activeTrackInfo = getTrackForSpellId(spell.id);
+    const activeTrackProg = activeTrackInfo
+      ? this.pacing.getTrackProgress(activeTrackInfo.track.id)
+      : null;
 
     // Adaptive pacing status bar
     const paceBar = document.createElement('div');
     paceBar.className = 'pace-banner';
+    const trackPill =
+      activeTrackInfo && activeTrackProg
+        ? `${activeTrackInfo.track.icon} ${pick(activeTrackInfo.track.name, lang)} · ${lang === 'de' ? 'Stufe' : 'Lv.'} ${activeTrackProg.rungIndex + 1}/${activeTrackInfo.track.spellIds.length} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}`
+        : `${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade} · #${this.activeSpellIndex + 1}/${CURRICULUM_SPELLS.length}`;
     paceBar.innerHTML = `
       <div class="pace-banner-top">
         <strong>${pick(UI_STRINGS.pacingStatus, lang)}</strong>
-        <span class="pace-pill">${lang === 'de' ? 'Ziel-Kraft' : 'Target'} ⚡ ${this.pacing.targetPower} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade} · #${this.activeSpellIndex + 1}/${CURRICULUM_SPELLS.length}</span>
+        <span class="pace-pill">${trackPill}</span>
       </div>
       <div class="pace-reason">${pick(this.pacing.lastReason, lang)}</div>
     `;
@@ -427,28 +447,34 @@ export class CurriculumPreviewUI {
       this.bodyEl.appendChild(this.renderChapterJumpBar());
     }
 
-    // Quick 4-tier Spell Switcher so players/parents can jump across difficulty tiers anytime!
-    const offers = this.pacing.getSpellChoices(CURRICULUM_SPELLS);
-    if (offers.length > 0) {
-      const tierRow = document.createElement('div');
-      tierRow.className = 'preview-tier-row';
-      for (const offer of offers) {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = `mini-btn ${offer.spellIndex === this.activeSpellIndex ? 'mini-btn-primary' : ''}`;
-        chip.textContent = `${BRANCH_ICON[offer.spell.branch]} ${pick(offer.spell.name, lang)} (⚡ ${offer.spell.basePower})`;
-        chip.addEventListener('click', () => this.startLesson(offer.spellIndex, false));
-        tierRow.appendChild(chip);
-      }
-      this.bodyEl.appendChild(tierRow);
+    // 9-Track Skill Dashboard: independent adaptive level per math track!
+    const summaries = this.pacing.getTrackSummaries(CURRICULUM_SPELLS);
+    const trackGrid = document.createElement('div');
+    trackGrid.className = 'track-dashboard';
+    for (const s of summaries) {
+      const isCurrent = activeTrackInfo?.track.id === s.track.id;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `track-chip ${isCurrent ? 'active' : ''}`;
+      chip.style.setProperty('--track-color', s.track.color);
+      const bestLv = Math.max(s.progress.bestRungIndex, s.progress.rungIndex) + 1;
+      chip.innerHTML = `
+        <span class="track-chip-top">${s.track.icon} <strong>${pick(s.track.name, lang)}</strong></span>
+        <span class="track-chip-meta">${lang === 'de' ? 'Stufe' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ${pick(UI_STRINGS.gradeLabel, lang)} ${s.currentSpell.grade}${s.progress.trials > 0 ? ` · ★${bestLv}` : ''}</span>
+      `;
+      chip.addEventListener('click', () => {
+        this.startLesson(s.currentSpellIndex, false, s.progress.intensity);
+      });
+      trackGrid.appendChild(chip);
     }
+    this.bodyEl.appendChild(trackGrid);
 
     // Spell card header
     const spellCard = document.createElement('div');
     spellCard.className = 'spell-stage-card';
     spellCard.style.setProperty('--spell-accent', spell.accentColor);
 
-    const power = computeSpellPower(spell.basePower, this.currentIntensity);
+    const power = this.pacing.getRelativeBattlePower(spell.id, this.currentIntensity);
     const head = document.createElement('div');
     head.className = 'spell-stage-head';
     head.innerHTML = `
@@ -457,7 +483,7 @@ export class CurriculumPreviewUI {
         <h3 class="spell-name">${pick(spell.name, lang)}</h3>
         <div class="spell-teacher">${pick(UI_STRINGS.teacherLabel, lang)}: <strong>${pick(spell.teacherName, lang)}</strong> · ${pick(spell.teacherShop, lang)}</div>
       </div>
-      <div class="spell-power-chip">⚡ ${power}</div>
+      <div class="spell-power-chip" title="${lang === 'de' ? 'Kampfkraft relativ zu deiner Stufe in diesem Gebiet' : 'Battle Power relative to your personal level in this track'}">⚡ ${power}</div>
     `;
     spellCard.appendChild(head);
 
@@ -529,16 +555,20 @@ export class CurriculumPreviewUI {
     declineBtn.className = 'icon-btn decline-btn';
     declineBtn.textContent = pick(UI_STRINGS.declineSpell, lang);
     declineBtn.addEventListener('click', () => {
-      const decision = this.pacing.recordTrial(this.activeSpellIndex, {
-        spellId: spell.id,
-        branch: spell.branch,
-        basePower: spell.basePower,
-        rating: 'declined',
-        solveSeconds: 0,
-        expectedSeconds: 10,
-        retries: 0,
-      });
-      this.pacing.setIntensity(spell.id, decision.recommendedIntensity);
+      const decision = this.pacing.recordTrial(
+        this.activeSpellIndex,
+        {
+          spellId: spell.id,
+          branch: spell.branch,
+          basePower: spell.basePower,
+          intensity: this.currentIntensity,
+          rating: 'declined',
+          solveSeconds: 0,
+          expectedSeconds: 10,
+          retries: 0,
+        },
+        CURRICULUM_SPELLS,
+      );
       this.startLesson(decision.nextIndex, false, decision.recommendedIntensity);
     });
     actions.appendChild(declineBtn);
@@ -579,18 +609,59 @@ export class CurriculumPreviewUI {
     container.appendChild(dummyHead);
 
     container.appendChild(
-      this.renderIntensityDial(spell.basePower, this.currentIntensity, (next) => {
-        this.currentIntensity = next;
-        this.pacing.setIntensity(spell.id, next);
+      this.renderTrackPowerDial(spell, this.currentIntensity, (nextIdx, nextInt) => {
+        this.activeSpellIndex = nextIdx;
+        this.currentIntensity = nextInt;
+        this.pacing.setIntensity(CURRICULUM_SPELLS[nextIdx].id, nextInt);
         this.enterDummyStage();
       }),
     );
+
+    const dummyActionsRow = document.createElement('div');
+    dummyActionsRow.className = 'preview-tier-row';
+    dummyActionsRow.style.justifyContent = 'center';
+
+    const lessonShortcut = document.createElement('button');
+    lessonShortcut.type = 'button';
+    lessonShortcut.className = 'mini-btn';
+    lessonShortcut.style.flex = '0 0 auto';
+    lessonShortcut.textContent = lang === 'de' ? '📖 Erklärung zeigen' : '📖 Show Lesson';
+    lessonShortcut.addEventListener('click', () => {
+      this.stage = 'lesson';
+      this.cardIndex = 0;
+      this.render();
+    });
+    dummyActionsRow.appendChild(lessonShortcut);
+
+    const tooHardDummyBtn = document.createElement('button');
+    tooHardDummyBtn.type = 'button';
+    tooHardDummyBtn.className = 'mini-btn';
+    tooHardDummyBtn.style.flex = '0 0 auto';
+    tooHardDummyBtn.textContent = lang === 'de' ? '🐢 Zu schwer · kleinerer Schritt' : '🐢 Too hard · smaller step';
+    tooHardDummyBtn.addEventListener('click', () => {
+      const decision = this.pacing.recordTrial(
+        this.activeSpellIndex,
+        {
+          spellId: spell.id,
+          branch: spell.branch,
+          basePower: spell.basePower,
+          intensity: this.currentIntensity,
+          rating: 'declined',
+          solveSeconds: 0,
+          expectedSeconds: 10,
+          retries: 0,
+        },
+        CURRICULUM_SPELLS,
+      );
+      this.startLesson(decision.nextIndex, true, decision.recommendedIntensity);
+    });
+    dummyActionsRow.appendChild(tooHardDummyBtn);
 
     if (hasWordProblem(spell.id)) {
       const wpBtn = document.createElement('button');
       wpBtn.type = 'button';
       wpBtn.className = 'mini-btn mini-btn-primary';
-      wpBtn.style.alignSelf = 'center';
+      wpBtn.style.flex = '0 0 auto';
       wpBtn.textContent = pick(UI_STRINGS.tryWordProblemBtn, lang);
       wpBtn.addEventListener('click', () => {
         const wp = generateWordProblem(spell.id, this.currentIntensity);
@@ -602,8 +673,9 @@ export class CurriculumPreviewUI {
           this.render();
         }
       });
-      container.appendChild(wpBtn);
+      dummyActionsRow.appendChild(wpBtn);
     }
+    container.appendChild(dummyActionsRow);
 
     if (riddle.riddleStyle === 'word-problem') {
       const wpTag = document.createElement('div');
@@ -639,7 +711,7 @@ export class CurriculumPreviewUI {
       const res = validateAnswer(riddle.expected, ans);
       if (res.correct) {
         this.lastSolveSeconds = Math.max(0.5, (performance.now() - this.riddleStartMs) / 1000);
-        this.lastSpellPower = computeSpellPower(spell.basePower, this.currentIntensity);
+        this.lastSpellPower = this.pacing.getRelativeBattlePower(spell.id, this.currentIntensity);
         this.lastFeedback =
           res.note === 'unsimplified'
             ? { kind: 'info', text: pick(UI_STRINGS.simplifyHint, lang) }
@@ -710,15 +782,20 @@ export class CurriculumPreviewUI {
       btn.innerHTML = `<span class="skull-icons">${r.skulls}</span><span>${r.label}</span>`;
       btn.addEventListener('click', () => {
         this.callbacks.onSoundClick?.();
-        const decision = this.pacing.recordTrial(this.activeSpellIndex, {
-          spellId: spell.id,
-          branch: spell.branch,
-          basePower: spell.basePower,
-          rating: r.rating,
-          solveSeconds: this.lastSolveSeconds,
-          expectedSeconds: this.currentRiddle?.expectedSeconds ?? 12,
-          retries: this.riddleRetries,
-        });
+        const decision = this.pacing.recordTrial(
+          this.activeSpellIndex,
+          {
+            spellId: spell.id,
+            branch: spell.branch,
+            basePower: spell.basePower,
+            intensity: this.currentIntensity,
+            rating: r.rating,
+            solveSeconds: this.lastSolveSeconds,
+            expectedSeconds: this.currentRiddle?.expectedSeconds ?? 12,
+            retries: this.riddleRetries,
+          },
+          CURRICULUM_SPELLS,
+        );
         this.startLesson(decision.nextIndex, false, decision.recommendedIntensity);
       });
       skullRow.appendChild(btn);
@@ -1227,33 +1304,38 @@ export class CurriculumPreviewUI {
       return;
     }
 
-    // Spell Picker + Intensity Dial
+    // 9-Track Spellbar + Seamless −/+ Power Dial!
     const spell = CURRICULUM_SPELLS[this.battleSpellIdx];
-    const power = computeSpellPower(spell.basePower, this.battleIntensity);
+    const power = this.pacing.getRelativeBattlePower(spell.id, this.battleIntensity);
+    const activeTrack = getTrackForSpellId(spell.id);
 
-    const pickerRow = document.createElement('div');
-    pickerRow.className = 'battle-picker-row';
-    const select = document.createElement('select');
-    select.className = 'battle-spell-select';
-    CURRICULUM_SPELLS.forEach((s, idx) => {
-      const opt = document.createElement('option');
-      opt.value = String(idx);
-      opt.textContent = `${pick(UI_STRINGS.gradeLabel, lang)} ${s.grade} · ${pick(s.name, lang)} (⚡ ${s.basePower})`;
-      if (idx === this.battleSpellIdx) opt.selected = true;
-      select.appendChild(opt);
-    });
-    select.addEventListener('change', () => {
-      this.battleSpellIdx = Number(select.value);
-      this.battleRiddle = null;
-      this.battleFeedback = null;
-      this.render();
-    });
-    pickerRow.appendChild(select);
-    this.bodyEl.appendChild(pickerRow);
+    const trackBar = document.createElement('div');
+    trackBar.className = 'track-dashboard track-dashboard-compact';
+    for (const s of this.pacing.getTrackSummaries(CURRICULUM_SPELLS)) {
+      const isCur = activeTrack?.track.id === s.track.id;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `track-chip ${isCur ? 'active' : ''}`;
+      chip.style.setProperty('--track-color', s.track.color);
+      chip.innerHTML = `
+        <span class="track-chip-top">${s.track.icon} <strong>${pick(s.track.spellName, lang)}</strong></span>
+        <span class="track-chip-meta">${lang === 'de' ? 'St.' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ⚡ ${s.battlePower}</span>
+      `;
+      chip.addEventListener('click', () => {
+        this.battleSpellIdx = s.currentSpellIndex;
+        this.battleIntensity = s.progress.intensity;
+        this.battleRiddle = null;
+        this.battleFeedback = null;
+        this.render();
+      });
+      trackBar.appendChild(chip);
+    }
+    this.bodyEl.appendChild(trackBar);
 
     this.bodyEl.appendChild(
-      this.renderIntensityDial(spell.basePower, this.battleIntensity, (next) => {
-        this.battleIntensity = next;
+      this.renderTrackPowerDial(spell, this.battleIntensity, (nextIdx, nextInt) => {
+        this.battleSpellIdx = nextIdx;
+        this.battleIntensity = nextInt;
         this.battleRiddle = null;
         this.battleFeedback = null;
         this.render();

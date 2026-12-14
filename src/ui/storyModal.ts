@@ -1,17 +1,21 @@
 import { BiText, getLang, onLangChange, pick, toggleLang, UI_STRINGS } from '../i18n/strings';
 import type { CodeLockId, ShardId } from '../game/creatures';
 import type { KittyAppearance } from '../game/kitty';
-import { CURRICULUM_SPELLS } from '../math/curriculum';
+import {
+  CURRICULUM_SPELLS,
+  findGlobalSpellIndex,
+  getTrackForSpellId,
+  stepInsideTrack,
+} from '../math/curriculum';
 import { AdaptivePacingEngine } from '../math/pacing';
 import {
-  computeChapter2BossConfig,
-  computeEndbossConfig,
-  computeMiniBossConfig,
   getBestLearnedBasePower,
   getRecommendedMonsterPower,
+  RELATIVE_CH1_BOSS_CONFIG,
+  RELATIVE_CH2_BOSS_CONFIG,
+  RELATIVE_MINI_BOSS_CONFIG,
 } from '../math/scaling';
 import {
-  computeSpellPower,
   IntensityLevel,
   MathBranch,
   MathRiddle,
@@ -508,15 +512,15 @@ export class StoryModalUI {
   }
 
   getBossConfig(): { maxHp: number; maxTurns: number; maxMistakes: number } {
-    return computeEndbossConfig(this.getBestLearnedBasePower());
+    return RELATIVE_CH1_BOSS_CONFIG;
   }
 
   getChapter2BossConfig(): { maxHp: number; maxTurns: number; maxMistakes: number } {
-    return computeChapter2BossConfig(this.getBestLearnedBasePower());
+    return RELATIVE_CH2_BOSS_CONFIG;
   }
 
   getMiniBossConfig(): { maxHp: number; maxTurns: number; maxMistakes: number } {
-    return computeMiniBossConfig(this.getBestLearnedBasePower());
+    return RELATIVE_MINI_BOSS_CONFIG;
   }
 
   getRecommendedMonsterPower(): number {
@@ -840,7 +844,7 @@ export class StoryModalUI {
     let bestP = 0;
     for (const idx of learned) {
       const s = CURRICULUM_SPELLS[idx];
-      const p = computeSpellPower(s.basePower, this.pacing.getIntensity(s.id));
+      const p = this.pacing.getRelativeBattlePower(s.id, this.pacing.getIntensity(s.id));
       if (p >= bestP) {
         bestP = p;
         bestIdx = idx;
@@ -913,31 +917,41 @@ export class StoryModalUI {
     return header;
   }
 
-  private renderIntensityDial(
-    basePower: number,
+  private renderTrackPowerDial(
+    spell: SpellDef,
     intensity: IntensityLevel,
-    onChange: (next: IntensityLevel) => void,
+    onStep: (nextSpellIdx: number, nextIntensity: IntensityLevel) => void,
   ): HTMLElement {
     const lang = getLang();
     const wrap = document.createElement('div');
     wrap.className = 'intensity-dial';
 
+    const info = getTrackForSpellId(spell.id);
+    const downStep = stepInsideTrack(spell.id, intensity, -1);
+    const upStep = stepInsideTrack(spell.id, intensity, 1);
+    const canDown = downStep.spellId !== spell.id || downStep.intensity !== intensity;
+    const canUp = upStep.spellId !== spell.id || upStep.intensity !== intensity;
+
     const label = document.createElement('span');
     label.className = 'intensity-label';
-    label.textContent = pick(UI_STRINGS.intensityLabel, lang);
+    label.textContent = info
+      ? `${info.track.icon} ${lang === 'de' ? 'Stufe' : 'Lv.'} ${info.rungIndex + 1}/${info.track.spellIds.length}`
+      : pick(UI_STRINGS.intensityLabel, lang);
 
     const minus = document.createElement('button');
     minus.type = 'button';
     minus.className = 'dial-btn';
     minus.textContent = '−';
-    minus.disabled = intensity <= -1;
+    minus.disabled = !canDown;
     minus.addEventListener('click', () => {
-      if (intensity > -1) onChange((intensity - 1) as IntensityLevel);
+      if (!canDown) return;
+      const idx = findGlobalSpellIndex(CURRICULUM_SPELLS, downStep.spellId);
+      if (idx >= 0) onStep(idx, downStep.intensity);
     });
 
     const pill = document.createElement('span');
     pill.className = 'intensity-pill';
-    const power = computeSpellPower(basePower, intensity);
+    const power = this.pacing.getRelativeBattlePower(spell.id, intensity);
     const nameKey = String(intensity) as '-1' | '0' | '1' | '2';
     pill.textContent = `${pick(UI_STRINGS.intensityNames[nameKey], lang)} · ⚡ ${power}`;
 
@@ -945,9 +959,11 @@ export class StoryModalUI {
     plus.type = 'button';
     plus.className = 'dial-btn';
     plus.textContent = '+';
-    plus.disabled = intensity >= 2;
+    plus.disabled = !canUp;
     plus.addEventListener('click', () => {
-      if (intensity < 2) onChange((intensity + 1) as IntensityLevel);
+      if (!canUp) return;
+      const idx = findGlobalSpellIndex(CURRICULUM_SPELLS, upStep.spellId);
+      if (idx >= 0) onStep(idx, upStep.intensity);
     });
 
     wrap.append(label, minus, pill, plus);
@@ -1424,7 +1440,7 @@ export class StoryModalUI {
         list.className = 'practice-list';
         for (const idx of learned) {
           const s = CURRICULUM_SPELLS[idx];
-          const p = computeSpellPower(s.basePower, this.pacing.getIntensity(s.id));
+          const p = this.pacing.getRelativeBattlePower(s.id, this.pacing.getIntensity(s.id));
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'mini-btn';
@@ -1453,7 +1469,7 @@ export class StoryModalUI {
     spellCard.className = 'spell-stage-card';
     spellCard.style.setProperty('--spell-accent', spell.accentColor);
 
-    const power = computeSpellPower(spell.basePower, m.intensity);
+    const power = this.pacing.getRelativeBattlePower(spell.id, m.intensity);
     const head = document.createElement('div');
     head.className = 'spell-stage-head';
     head.innerHTML = `
@@ -1530,18 +1546,24 @@ export class StoryModalUI {
       decline.className = 'icon-btn decline-btn';
       decline.textContent = pick(UI_STRINGS.declineSpell, lang);
       decline.addEventListener('click', () => {
-        const dec = this.pacing.recordTrial(m.spellIndex, {
-          spellId: spell.id,
-          branch: spell.branch,
-          basePower: spell.basePower,
-          rating: 'declined',
-          solveSeconds: 0,
-          expectedSeconds: 10,
-          retries: 0,
-        });
-        this.pacing.setIntensity(spell.id, dec.recommendedIntensity);
+        const dec = this.pacing.recordTrial(
+          m.spellIndex,
+          {
+            spellId: spell.id,
+            branch: spell.branch,
+            basePower: spell.basePower,
+            intensity: m.intensity,
+            rating: 'declined',
+            solveSeconds: 0,
+            expectedSeconds: 10,
+            retries: 0,
+          },
+          CURRICULUM_SPELLS,
+        );
+        m.spellIndex = dec.nextIndex;
         m.intensity = dec.recommendedIntensity;
-        m.stage = 'choose';
+        m.cardIndex = 0;
+        m.stage = 'lesson';
         m.feedback = { kind: 'info', text: pick(dec.reason, lang) };
         this.callbacks.onStoryUpdated();
         this.render();
@@ -1594,10 +1616,12 @@ export class StoryModalUI {
       spellCard.appendChild(dHead);
 
       spellCard.appendChild(
-        this.renderIntensityDial(spell.basePower, m.intensity, (next) => {
-          m.intensity = next;
-          this.pacing.setIntensity(spell.id, next);
-          m.riddle = spell.generate(next);
+        this.renderTrackPowerDial(spell, m.intensity, (nextIdx, nextInt) => {
+          m.spellIndex = nextIdx;
+          m.intensity = nextInt;
+          const nextSpell = CURRICULUM_SPELLS[nextIdx];
+          this.pacing.setIntensity(nextSpell.id, nextInt);
+          m.riddle = nextSpell.generate(nextInt);
           m.startMs = performance.now();
           m.retries = 0;
           m.feedback = null;
@@ -1638,7 +1662,7 @@ export class StoryModalUI {
         const res = validateAnswer(riddle.expected, ans);
         if (res.correct) {
           m.lastSolveSec = Math.max(0.5, (performance.now() - m.startMs) / 1000);
-          m.lastPower = computeSpellPower(spell.basePower, m.intensity);
+          m.lastPower = this.pacing.getRelativeBattlePower(spell.id, m.intensity);
           m.feedback =
             res.note === 'unsimplified'
               ? { kind: 'info', text: pick(UI_STRINGS.simplifyHint, lang) }
@@ -1703,15 +1727,20 @@ export class StoryModalUI {
         btn.addEventListener('click', () => {
           const wasMeetOllie = this.phase === 'meet_ollie';
           this.callbacks.onSoundClick();
-          this.pacing.recordTrial(m.spellIndex, {
-            spellId: spell.id,
-            branch: spell.branch,
-            basePower: spell.basePower,
-            rating: r.rating,
-            solveSeconds: m.lastSolveSec,
-            expectedSeconds: m.riddle?.expectedSeconds ?? 12,
-            retries: m.retries,
-          });
+          this.pacing.recordTrial(
+            m.spellIndex,
+            {
+              spellId: spell.id,
+              branch: spell.branch,
+              basePower: spell.basePower,
+              intensity: m.intensity,
+              rating: r.rating,
+              solveSeconds: m.lastSolveSec,
+              expectedSeconds: m.riddle?.expectedSeconds ?? 12,
+              retries: m.retries,
+            },
+            CURRICULUM_SPELLS,
+          );
           this.refreshPhase();
           if (wasMeetOllie) {
             this.mode = { kind: 'ollie_shards_intro' };
@@ -1872,19 +1901,24 @@ export class StoryModalUI {
     onSelect: (idx: number) => void,
   ): HTMLElement {
     const lang = getLang();
-    const learned = this.getLearnedSpellIndices();
-    const select = document.createElement('select');
-    select.className = 'battle-spell-select';
-    for (const idx of learned) {
-      const s = CURRICULUM_SPELLS[idx];
-      const opt = document.createElement('option');
-      opt.value = String(idx);
-      opt.textContent = `${pick(UI_STRINGS.gradeLabel, lang)} ${s.grade} · ${pick(s.name, lang)} (⚡ ${s.basePower})`;
-      if (idx === selectedIdx) opt.selected = true;
-      select.appendChild(opt);
+    const summaries = this.pacing.getTrackSummaries(CURRICULUM_SPELLS);
+    const activeTrack = getTrackForSpellId(CURRICULUM_SPELLS[selectedIdx]?.id ?? '');
+    const bar = document.createElement('div');
+    bar.className = 'track-dashboard track-dashboard-compact';
+    for (const s of summaries) {
+      const isCur = activeTrack?.track.id === s.track.id;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `track-chip ${isCur ? 'active' : ''}`;
+      chip.style.setProperty('--track-color', s.track.color);
+      chip.innerHTML = `
+        <span class="track-chip-top">${s.track.icon} <strong>${pick(s.track.spellName, lang)}</strong></span>
+        <span class="track-chip-meta">${lang === 'de' ? 'St.' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ⚡ ${s.battlePower}</span>
+      `;
+      chip.addEventListener('click', () => onSelect(s.currentSpellIndex));
+      bar.appendChild(chip);
     }
-    select.addEventListener('change', () => onSelect(Number(select.value)));
-    return select;
+    return bar;
   }
 
   private renderMonster(m: Extract<ModalMode, { kind: 'monster' }>): void {
@@ -1925,7 +1959,7 @@ export class StoryModalUI {
     }
 
     const spell: SpellDef = CURRICULUM_SPELLS[m.spellIndex];
-    const power = computeSpellPower(spell.basePower, m.intensity);
+    const power = this.pacing.getRelativeBattlePower(spell.id, m.intensity);
 
     body.appendChild(
       this.renderSpellSelect(m.spellIndex, (idx) => {
@@ -1938,10 +1972,12 @@ export class StoryModalUI {
     );
 
     body.appendChild(
-      this.renderIntensityDial(spell.basePower, m.intensity, (next) => {
-        m.intensity = next;
-        this.pacing.setIntensity(spell.id, next);
-        m.riddle = spell.generate(next);
+      this.renderTrackPowerDial(spell, m.intensity, (nextIdx, nextInt) => {
+        m.spellIndex = nextIdx;
+        m.intensity = nextInt;
+        const nextSpell = CURRICULUM_SPELLS[nextIdx];
+        this.pacing.setIntensity(nextSpell.id, nextInt);
+        m.riddle = nextSpell.generate(nextInt);
         m.feedback = null;
         this.render();
       }),
@@ -2089,7 +2125,7 @@ export class StoryModalUI {
     }
 
     const spell = CURRICULUM_SPELLS[m.spellIndex];
-    const power = computeSpellPower(spell.basePower, m.intensity);
+    const power = this.pacing.getRelativeBattlePower(spell.id, m.intensity);
 
     body.appendChild(
       this.renderSpellSelect(m.spellIndex, (idx) => {
@@ -2102,10 +2138,12 @@ export class StoryModalUI {
     );
 
     body.appendChild(
-      this.renderIntensityDial(spell.basePower, m.intensity, (next) => {
-        m.intensity = next;
-        this.pacing.setIntensity(spell.id, next);
-        m.riddle = spell.generate(next);
+      this.renderTrackPowerDial(spell, m.intensity, (nextIdx, nextInt) => {
+        m.spellIndex = nextIdx;
+        m.intensity = nextInt;
+        const nextSpell = CURRICULUM_SPELLS[nextIdx];
+        this.pacing.setIntensity(nextSpell.id, nextInt);
+        m.riddle = nextSpell.generate(nextInt);
         m.feedback = null;
         this.render();
       }),
@@ -2367,7 +2405,7 @@ export class StoryModalUI {
     }
 
     const spell = CURRICULUM_SPELLS[m.spellIndex];
-    const power = computeSpellPower(spell.basePower, m.intensity);
+    const power = this.pacing.getRelativeBattlePower(spell.id, m.intensity);
 
     body.appendChild(
       this.renderSpellSelect(m.spellIndex, (idx) => {
@@ -2380,10 +2418,12 @@ export class StoryModalUI {
     );
 
     body.appendChild(
-      this.renderIntensityDial(spell.basePower, m.intensity, (next) => {
-        m.intensity = next;
-        this.pacing.setIntensity(spell.id, next);
-        m.riddle = spell.generate(next);
+      this.renderTrackPowerDial(spell, m.intensity, (nextIdx, nextInt) => {
+        m.spellIndex = nextIdx;
+        m.intensity = nextInt;
+        const nextSpell = CURRICULUM_SPELLS[nextIdx];
+        this.pacing.setIntensity(nextSpell.id, nextInt);
+        m.riddle = nextSpell.generate(nextInt);
         m.feedback = null;
         this.render();
       }),

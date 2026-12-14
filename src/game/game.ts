@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { BiText } from '../i18n/strings';
-import { scaleMonsterLife } from '../math/scaling';
+import { scaleRelativeMonsterLife } from '../math/scaling';
 import type { MathBranch } from '../math/types';
 import { AssetLibrary } from './assets';
 import { SoundFX } from './audio';
@@ -546,11 +546,11 @@ export class CittyGame {
     }
   }
 
-  scaleMonstersForPower(bestLearnedBasePower: number): void {
+  scaleMonstersForPower(_bestLearnedBasePower: number): void {
     if (!this.city) return;
     for (const m of this.city.monsters) {
       if (m.defeated) continue;
-      m.setLife(scaleMonsterLife(m.baseLife, m.powerScale, bestLearnedBasePower));
+      m.setLife(scaleRelativeMonsterLife(m.powerScale));
     }
   }
 
