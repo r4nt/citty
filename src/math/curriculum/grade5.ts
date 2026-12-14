@@ -108,14 +108,14 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Vorzeichen-Regel beim Malnehmen & Teilen: Gleiche Vorzeichen ergeben PLUS! (+ · + = +) und (− · − = +). Beispiel: (−3) · (−4) = +12!',
-          en: 'Sign rule for multiplying & dividing: SAME signs give PLUS! (+ × + = +) and (− × − = +). Example: (−3) × (−4) = +12!',
+          de: 'Vorzeichen-Regel beim Malnehmen & Teilen: Gleiche Vorzeichen ergeben PLUS! (+) · (+) = (+) und (−) · (−) = (+). Beispiel: (−3) · (−4) = +12!',
+          en: 'Sign rule for multiplying & dividing: SAME signs give PLUS! (+) · (+) = (+) and (−) · (−) = (+). Example: (−3) · (−4) = +12!',
         },
       },
       {
         text: {
-          de: 'Verschiedene Vorzeichen ergeben MINUS! (+ · − = −) und (− · + = −). Beispiel: (−24) : 6 = −4!',
-          en: 'DIFFERENT signs give MINUS! (+ × − = −) and (− × + = −). Example: (−24) ÷ 6 = −4!',
+          de: 'Verschiedene Vorzeichen ergeben MINUS! (+) · (−) = (−) und (−) · (+) = (−). Beispiel: (−24) : 6 = −4!',
+          en: 'DIFFERENT signs give MINUS! (+) · (−) = (−) and (−) · (+) = (−). Example: (−24) ÷ 6 = −4!',
         },
       },
     ],
@@ -126,13 +126,13 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     lumiaMistake: {
       wrongAttempt: {
         de: 'Lumia rechnet: „(−4) · (−5) = −20, weil ja zweimal Minus da steht!“ Korrigiere Lumia!',
-        en: 'Lumia calculates: “(−4) × (−5) = −20 because there are two minuses!” Help her!',
+        en: 'Lumia calculates: “(−4) · (−5) = −20 because there are two minuses!” Help her!',
       },
       expression: '(−4) · (−5) = ?',
       expected: { kind: 'integer', numberValue: 20, allowNegative: true },
       hint: {
         de: 'Minus mal Minus ergibt PLUS! 4 · 5 = +20.',
-        en: 'Negative times negative is POSITIVE! 4 × 5 = +20.',
+        en: 'Negative times negative is POSITIVE! 4 · 5 = +20.',
       },
     },
     generate(intensity: IntensityLevel) {
