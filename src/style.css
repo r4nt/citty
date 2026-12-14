@@ -2613,3 +2613,43 @@ body,
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.07); }
 }
+
+/* Spellbook Browser Topic Class Sections */
+.browser-class-row {
+  margin-bottom: 6px;
+}
+
+.browser-group-toggle {
+  margin-left: auto;
+  border-color: rgba(167, 139, 250, 0.45) !important;
+  color: #e9d5ff !important;
+}
+
+.browser-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.browser-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-left: 4px solid #a78bfa;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.72);
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.browser-section-count {
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}

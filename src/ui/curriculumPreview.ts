@@ -2,7 +2,10 @@ import { getLang, onLangChange, pick, toggleLang, UI_STRINGS } from '../i18n/str
 import {
   CURRICULUM_SPELLS,
   generateWordProblem,
+  getMathTopicClass,
   hasWordProblem,
+  MATH_TOPIC_CLASSES,
+  MathTopicClass,
 } from '../math/curriculum';
 import { AdaptivePacingEngine } from '../math/pacing';
 import {
@@ -125,6 +128,8 @@ export class CurriculumPreviewUI {
   private isOpen = false;
   private activeTab: PreviewTab = 'adaptive';
   private browserGradeFilter: number | 'all' = 'all';
+  private browserClassFilter: MathTopicClass | 'all' = 'all';
+  private browserGroupBy: 'class' | 'grade' = 'class';
 
   // Lesson & Dummy state
   private activeSpellIndex = 0;
@@ -935,7 +940,46 @@ export class CurriculumPreviewUI {
   private renderBrowserTab(): void {
     const lang = getLang();
 
-    // Grade filter row (All + Grades 1..7)
+    // 1. Math Class filter chips (All + 6 clear Math Classes: Algebra, Arithmetic, Fractions, Geometry, Measures, Data)
+    const classRow = document.createElement('div');
+    classRow.className = 'preview-tier-row browser-class-row';
+
+    const countByClass = new Map<MathTopicClass, number>();
+    for (const s of CURRICULUM_SPELLS) {
+      const c = getMathTopicClass(s);
+      countByClass.set(c, (countByClass.get(c) ?? 0) + 1);
+    }
+
+    const allClassBtn = document.createElement('button');
+    allClassBtn.type = 'button';
+    allClassBtn.className = `mini-btn ${this.browserClassFilter === 'all' ? 'mini-btn-primary' : ''}`;
+    allClassBtn.style.flex = '0 0 auto';
+    allClassBtn.textContent =
+      lang === 'de'
+        ? `Alle Gebiete (${CURRICULUM_SPELLS.length})`
+        : `All Topics (${CURRICULUM_SPELLS.length})`;
+    allClassBtn.addEventListener('click', () => {
+      this.browserClassFilter = 'all';
+      this.render();
+    });
+    classRow.appendChild(allClassBtn);
+
+    for (const meta of MATH_TOPIC_CLASSES) {
+      const cnt = countByClass.get(meta.id) ?? 0;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mini-btn ${this.browserClassFilter === meta.id ? 'mini-btn-primary' : ''}`;
+      btn.style.flex = '0 0 auto';
+      btn.textContent = `${meta.icon} ${pick(meta.label, lang)} (${cnt})`;
+      btn.addEventListener('click', () => {
+        this.browserClassFilter = meta.id;
+        this.render();
+      });
+      classRow.appendChild(btn);
+    }
+    this.bodyEl.appendChild(classRow);
+
+    // 2. Grade filter + Sort/Group-By toggle row
     const filterRow = document.createElement('div');
     filterRow.className = 'preview-tier-row';
     const filterOptions: (number | 'all')[] = ['all', 1, 2, 3, 4, 5, 6, 7];
@@ -947,8 +991,8 @@ export class CurriculumPreviewUI {
       btn.textContent =
         opt === 'all'
           ? lang === 'de'
-            ? `Alle (${CURRICULUM_SPELLS.length})`
-            : `All (${CURRICULUM_SPELLS.length})`
+            ? 'Alle Kl.'
+            : 'All Gr.'
           : `${lang === 'de' ? 'Kl.' : 'Gr.'} ${opt}`;
       btn.addEventListener('click', () => {
         this.browserGradeFilter = opt;
@@ -956,15 +1000,48 @@ export class CurriculumPreviewUI {
       });
       filterRow.appendChild(btn);
     }
+
+    const groupBtn = document.createElement('button');
+    groupBtn.type = 'button';
+    groupBtn.className = 'mini-btn browser-group-toggle';
+    groupBtn.style.flex = '0 0 auto';
+    groupBtn.textContent =
+      this.browserGroupBy === 'class'
+        ? lang === 'de'
+          ? '🗂️ Gruppiert: Gebiet ⇄ Klasse'
+          : '🗂️ Grouped: Topic ⇄ Grade'
+        : lang === 'de'
+          ? '🗂️ Gruppiert: Klasse ⇄ Gebiet'
+          : '🗂️ Grouped: Grade ⇄ Topic';
+    groupBtn.addEventListener('click', () => {
+      this.browserGroupBy = this.browserGroupBy === 'class' ? 'grade' : 'class';
+      this.render();
+    });
+    filterRow.appendChild(groupBtn);
     this.bodyEl.appendChild(filterRow);
 
-    const grid = document.createElement('div');
-    grid.className = 'curriculum-grid';
+    const indexed = CURRICULUM_SPELLS.map((spell, idx) => ({
+      spell,
+      idx,
+      topicClass: getMathTopicClass(spell),
+    })).filter(
+      (item) =>
+        (this.browserGradeFilter === 'all' || item.spell.grade === this.browserGradeFilter) &&
+        (this.browserClassFilter === 'all' || item.topicClass === this.browserClassFilter),
+    );
 
-    CURRICULUM_SPELLS.forEach((spell, idx) => {
-      if (this.browserGradeFilter !== 'all' && spell.grade !== this.browserGradeFilter) {
-        return;
-      }
+    if (indexed.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'math-feedback info';
+      empty.textContent =
+        lang === 'de'
+          ? 'Keine Zauber in dieser Kombination — probiere „Alle Kl.“!'
+          : 'No spells match this topic + grade combo — try “All Gr.”!';
+      this.bodyEl.appendChild(empty);
+      return;
+    }
+
+    const buildCard = (spell: SpellDef, idx: number): HTMLElement => {
       const card = document.createElement('div');
       card.className = 'curriculum-card';
       card.style.setProperty('--spell-accent', spell.accentColor);
@@ -1006,10 +1083,49 @@ export class CurriculumPreviewUI {
 
       btnRow.append(learnBtn, dummyBtn);
       card.appendChild(btnRow);
-      grid.appendChild(card);
-    });
+      return card;
+    };
 
-    this.bodyEl.appendChild(grid);
+    if (this.browserGroupBy === 'class') {
+      for (const meta of MATH_TOPIC_CLASSES) {
+        const items = indexed.filter((it) => it.topicClass === meta.id);
+        if (items.length === 0) continue;
+
+        const section = document.createElement('section');
+        section.className = 'browser-section';
+
+        const heading = document.createElement('div');
+        heading.className = 'browser-section-head';
+        heading.style.borderLeftColor = meta.color;
+        heading.innerHTML = `<span>${meta.icon} ${pick(meta.label, lang)}</span><span class="browser-section-count">${items.length}</span>`;
+        section.appendChild(heading);
+
+        const grid = document.createElement('div');
+        grid.className = 'curriculum-grid';
+        for (const it of items) grid.appendChild(buildCard(it.spell, it.idx));
+        section.appendChild(grid);
+        this.bodyEl.appendChild(section);
+      }
+    } else {
+      for (let g = 1; g <= 7; g++) {
+        const items = indexed.filter((it) => it.spell.grade === g);
+        if (items.length === 0) continue;
+
+        const section = document.createElement('section');
+        section.className = 'browser-section';
+
+        const heading = document.createElement('div');
+        heading.className = 'browser-section-head';
+        heading.innerHTML = `<span>${pick(UI_STRINGS.gradeLabel, lang)} ${g}</span><span class="browser-section-count">${items.length}</span>`;
+        section.appendChild(heading);
+
+        const grid = document.createElement('div');
+        grid.className = 'curriculum-grid';
+        for (const it of items) grid.appendChild(buildCard(it.spell, it.idx));
+        section.appendChild(grid);
+        this.bodyEl.appendChild(section);
+      }
+    }
   }
 
   private renderBattleTab(): void {

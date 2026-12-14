@@ -9,6 +9,13 @@ import { GRADE7_SPELLS } from './grade7';
 import { withWordProblemMix } from './wordProblems';
 
 export {
+  getMathTopicClass,
+  getMathTopicClassMeta,
+  MATH_TOPIC_CLASSES,
+  type MathTopicClass,
+  type MathTopicClassMeta,
+} from './categories';
+export {
   computeSkillGraphState,
   validateSkillGraphDAG,
   type GraphValidationResult,

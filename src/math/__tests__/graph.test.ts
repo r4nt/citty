@@ -3,7 +3,9 @@ import {
   computeSkillGraphState,
   CURRICULUM_SPELLS,
   generateWordProblem,
+  getMathTopicClass,
   getWordProblemSpellIds,
+  MATH_TOPIC_CLASSES,
   validateSkillGraphDAG,
 } from '../curriculum';
 import { AdaptivePacingEngine } from '../pacing';
@@ -101,6 +103,24 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
     // Should diversify across multiple distinct math branches!
     const distinctBranches = new Set(offers.map((o) => o.spell.branch));
     expect(distinctBranches.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it('classifies every spell into one of the 6 Math Classes with all Algebra & Equations spells grouped cleanly together', () => {
+    const classIds = new Set(MATH_TOPIC_CLASSES.map((c) => c.id));
+    const algebraIds: string[] = [];
+    for (const s of CURRICULUM_SPELLS) {
+      const cls = getMathTopicClass(s);
+      expect(classIds.has(cls)).toBe(true);
+      if (cls === 'algebra') algebraIds.push(s.id);
+    }
+    expect(algebraIds).toEqual([
+      'g3-balance-intro',
+      'g5-brackets',
+      'g7-terms',
+      'g7-expand-factor',
+      'g7-equations',
+      'g7-word-equations',
+    ]);
   });
 });
 
