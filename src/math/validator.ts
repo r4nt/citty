@@ -131,7 +131,11 @@ export function validateAnswer(
 ): ValidationResult {
   if (expected.kind === 'integer') {
     const val = parseLocaleNumber(user.text);
-    if (val === null || expected.numberValue === undefined) return { correct: false };
+    if (val === null) return { correct: false };
+    if (expected.acceptedNumbers && expected.acceptedNumbers.length > 0) {
+      return { correct: expected.acceptedNumbers.some((n) => Math.abs(val - n) < 1e-6) };
+    }
+    if (expected.numberValue === undefined) return { correct: false };
     return { correct: Math.abs(val - expected.numberValue) < 1e-6 };
   }
 

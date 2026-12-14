@@ -195,11 +195,13 @@ export function renderDiagramSVG(diagram: VisualDiagram, lang: Lang): string {
   }
 
   // angle-triangle
-  const { a, b, cLabel } = diagram;
+  const { a, b, cLabel, aLabel, bLabel } = diagram;
+  const aTxt = aLabel ?? `${a}°`;
+  const bTxt = bLabel ?? `${b}°`;
   return `<svg class="math-diagram-svg" viewBox="0 0 280 112" role="img" aria-label="Triangle angles">
     <polygon points="48,96 232,96 156,20" fill="rgba(114,255,208,0.12)" stroke="#72ffd0" stroke-width="2.5"/>
-    <text x="74" y="88" fill="#ffb347" font-size="12" font-weight="800">${a}°</text>
-    <text x="188" y="88" fill="#ffb347" font-size="12" font-weight="800">${b}°</text>
+    <text x="74" y="88" fill="#ffb347" font-size="12" font-weight="800">${aTxt}</text>
+    <text x="188" y="88" fill="#ffb347" font-size="12" font-weight="800">${bTxt}</text>
     <text x="154" y="46" text-anchor="middle" fill="#62ffd0" font-size="12.5" font-weight="800">${cLabel}</text>
   </svg>`;
 }

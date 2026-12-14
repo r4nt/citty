@@ -1,6 +1,9 @@
 import type { IntensityLevel, SpellDef } from '../types';
 import { pickOne, randInt, TEACHERS } from './helpers';
 
+const fmtDe = (n: number) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const fmtEn = (n: number) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
 export const GRADE4_SPELLS: readonly SpellDef[] = [
   {
     id: 'g4-million-place',
@@ -18,14 +21,32 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Bis zur Million gruppieren wir immer 3 Ziffern: Tausender-Päckchen + Hunderter/Zehner/Einer! 1000 · 1000 = 1.000.000.',
-          en: 'Up to one million, digits group in threes: thousands + hundreds/tens/ones! 1000 × 1000 = 1,000,000.',
+          de: 'Bis zur Million gruppieren wir immer 3 Ziffern: Tausender-Päckchen plus Hunderter, Zehner und Einer! Tausend mal Tausend ergibt genau eine Million.',
+          en: 'Up to one million, digits group in threes: thousands plus hundreds, tens, and ones! A thousand times a thousand equals one million.',
+        },
+        example: {
+          de: '1.000 · 1.000 = 1.000.000',
+          en: '1,000 × 1,000 = 1,000,000',
         },
       },
       {
         text: {
-          de: 'Mit großen runden Zahlen rechnest du wie mit kleinen: 40.000 + 35.000 = 75.000 (einfach 40 + 35 Tausender)!',
-          en: 'Round big numbers work just like small ones: 40,000 + 35,000 = 75,000 (just 40 + 35 thousands)!',
+          de: 'Mit großen runden Zahlen rechnest du genauso leicht wie mit kleinen — denke einfach in Tausendern!',
+          en: 'Round big numbers work just like small ones — just think in thousands!',
+        },
+        example: {
+          de: '40.000 + 35.000 = 75.000  (40 + 35 Tausender)',
+          en: '40,000 + 35,000 = 75,000  (40 + 35 thousands)',
+        },
+      },
+      {
+        text: {
+          de: 'Beim Ergänzen bis 100.000 oder 1.000.000 hilft derselbe Tausender-Trick! Ziehe die Tausender einfach von 100 oder 1.000 ab und hänge drei Nullen an.',
+          en: 'When complementing up to 100,000 or 1,000,000, use the exact same thousands trick! Subtract the thousands from 100 or 1,000, then attach three zeros.',
+        },
+        example: {
+          de: '35.000 + ? = 100.000 → 100 − 35 = 65 → 65.000 | 450.000 + ? = 1.000.000 → 1000 − 450 = 550 → 550.000',
+          en: '35,000 + ? = 100,000 → 100 − 35 = 65 → 65,000 | 450,000 + ? = 1,000,000 → 1,000 − 450 = 550 → 550,000',
         },
       },
     ],
@@ -39,7 +60,10 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
         const b = randInt(1, 5) * 1000;
         return {
           prompt: { de: 'Addiere die Tausender!', en: 'Add the thousands!' },
-          expression: `${a} + ${b} = ?`,
+          expression: {
+            de: `${fmtDe(a)} + ${fmtDe(b)} = ?`,
+            en: `${fmtEn(a)} + ${fmtEn(b)} = ?`,
+          },
           expected: { kind: 'integer', numberValue: a + b },
           hint: {
             de: `Rechne ${a / 1000} + ${b / 1000} und hänge drei Nullen an!`,
@@ -53,7 +77,10 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
         const b = randInt(15, 45) * 1000;
         return {
           prompt: { de: 'Rechne mit Zehntausendern!', en: 'Add ten-thousands!' },
-          expression: `${a} + ${b} = ?`,
+          expression: {
+            de: `${fmtDe(a)} + ${fmtDe(b)} = ?`,
+            en: `${fmtEn(a)} + ${fmtEn(b)} = ?`,
+          },
           expected: { kind: 'integer', numberValue: a + b },
           hint: {
             de: `${a / 1000} Tausender + ${b / 1000} Tausender!`,
@@ -67,14 +94,17 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
       const part = randInt(2, target / step - 2) * step;
       return {
         prompt: {
-          de: `Ergänze bis ${target === 100000 ? '100.000' : '1.000.000'}!`,
-          en: `Complement up to ${target.toLocaleString('en-US')}!`,
+          de: `Ergänze bis ${fmtDe(target)}!`,
+          en: `Complement up to ${fmtEn(target)}!`,
         },
-        expression: `${part} + ? = ${target}`,
+        expression: {
+          de: `${fmtDe(part)} + ? = ${fmtDe(target)}`,
+          en: `${fmtEn(part)} + ? = ${fmtEn(target)}`,
+        },
         expected: { kind: 'integer', numberValue: target - part },
         hint: {
-          de: `Wie viel fehlt von ${part / 1000} Tausend bis ${target / 1000} Tausend?`,
-          en: `How many thousands from ${part / 1000}k to ${target / 1000}k?`,
+          de: `Wie viel fehlt von ${part / 1000} Tausend bis ${fmtDe(target / 1000)} Tausend?`,
+          en: `How many thousands from ${part / 1000}k to ${fmtEn(target / 1000)}k?`,
         },
         expectedSeconds: 15,
       };
@@ -118,7 +148,10 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
         de: 'Lumia sagt: „Ein Rechteck ist 6 cm lang und 4 cm breit — dann ist der Umfang 6 + 4 = 10 cm!“ Was hat sie vergessen?',
         en: 'Lumia says: “A 6 cm by 4 cm rectangle has perimeter 6 + 4 = 10 cm!” What did she forget?',
       },
-      expression: 'U = ? cm (a = 6 cm, b = 4 cm)',
+      expression: {
+        de: 'U = ? cm (a = 6 cm, b = 4 cm)',
+        en: 'P = ? cm (a = 6 cm, b = 4 cm)',
+      },
       expected: { kind: 'integer', numberValue: 20, unit: 'cm' },
       hint: {
         de: 'Ein Rechteck hat 4 Seiten (zweimal 6 und zweimal 4): 2 · (6 + 4)!',
@@ -132,7 +165,10 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
       if (askPerim) {
         return {
           prompt: { de: 'Berechne den UMFANG (einmal rundherum)!', en: 'Calculate the PERIMETER (all around)!' },
-          expression: `a = ${w} cm, b = ${h} cm → U = ?`,
+          expression: {
+            de: `a = ${w} cm, b = ${h} cm → U = ?`,
+            en: `a = ${w} cm, b = ${h} cm → P = ?`,
+          },
           expected: { kind: 'integer', numberValue: 2 * (w + h), unit: 'cm' },
           hint: {
             de: `Umfang = ${w} + ${h} + ${w} + ${h} = 2 · (${w} + ${h}).`,
@@ -171,22 +207,32 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Eine riesige Zahl teilen klingt wild — aber mit dem Treppchen-Trick machen wir sie Stück für Stück winzig! Wir wiederholen immer nur 4 Mini-Schritte: Teilen → Malnehmen → Abziehen → nächste Ziffer runterholen.',
-          en: 'Dividing a giant number sounds scary — until you use the staircase trick! Just repeat 4 tiny steps over and over: Divide → Multiply back → Subtract → Bring down the next digit.',
+          de: 'Mit der Divisionstreppe teilst du jede Riesenzahl Stück für Stück! Wiederhole einfach 4 Mini-Schritte: Teilen → Malnehmen → Abziehen → nächste Ziffer runterholen.',
+          en: 'With the division staircase, you break any giant number into tiny pieces! Just repeat 4 mini-steps: Divide → Multiply back → Subtract → Bring down the next digit.',
         },
         example: {
-          de: '744 : 6  →  erst 7 : 6 = 1, Rest 1',
-          en: '744 ÷ 6  →  start with 7 ÷ 6 = 1, remainder 1',
+          de: '744 : 6 → 7 : 6 = 1, 1 · 6 = 6, 7 − 6 = 1 | 4 runter → 14 : 6 = 2, 2 · 6 = 12, Rest 2 | 4 runter → 24 : 6 = 4 → Ergebnis 124',
+          en: '744 ÷ 6 → 7 ÷ 6 = 1, 1 × 6 = 6, 7 − 6 = 1 | bring down 4 → 14 ÷ 6 = 2, 2 × 6 = 12, rem 2 | bring down 4 → 24 ÷ 6 = 4 → Answer 124',
         },
       },
       {
         text: {
-          de: 'Und was, wenn der Teiler mal gar nicht hineinpasst — wie bei 1 : 4? Keine Panik! Schreib einfach eine 0 ins Ergebnis und hol sofort die nächste Ziffer dazu!',
-          en: 'And what if the divisor doesn’t fit at all — like 1 ÷ 4? No panic! Just write a 0 in your answer and bring down the next digit right away!',
+          de: 'Zwei wichtige Sonderfälle: Ist die allererste Ziffer kleiner als der Teiler (wie bei 204 : 6), nimm sofort die ersten zwei Ziffern (20 : 6 = 3) — KEINE Null vorne! Passiert es mitten in der Zahl (wie bei 816 : 4), schreibst du eine 0 ins Ergebnis und holst die nächste Ziffer dazu.',
+          en: 'Two key special cases: if the very first digit is smaller than the divisor (like 204 ÷ 6), grab the first two digits (20 ÷ 6 = 3) — NO leading zero! If it happens in the middle (like 816 ÷ 4), write a 0 in your answer and bring down the next digit.',
         },
         example: {
-          de: '816 : 4  →  1 : 4 = 0  →  16 : 4 = 4  →  204',
-          en: '816 ÷ 4  →  1 ÷ 4 = 0  →  16 ÷ 4 = 4  →  204',
+          de: '204 : 6 → 20 : 6 = 3, Rest 2 → 24 : 6 = 4 → 34 | 816 : 4 → 8 : 4 = 2, 1 : 4 = 0, 16 : 4 = 4 → 204',
+          en: '204 ÷ 6 → 20 ÷ 6 = 3, rem 2 → 24 ÷ 6 = 4 → 34 | 816 ÷ 4 → 8 ÷ 4 = 2, 1 ÷ 4 = 0, 16 ÷ 4 = 4 → 204',
+        },
+      },
+      {
+        text: {
+          de: 'Bleibt nach der allerletzten Subtraktion noch etwas übrig, das kleiner als der Teiler ist? Keine Sorge — das ist einfach dein Rest (R)!',
+          en: 'Still have a number left after the very last subtraction that is smaller than the divisor? No worries — that is simply your remainder (R)!',
+        },
+        example: {
+          de: '25 : 4 = 6 R 1 (weil 6 · 4 = 24 und 25 − 24 = 1) | 749 : 6 = 124 R 5 (weil 29 − 24 = 5)',
+          en: '25 ÷ 4 = 6 R 1 (since 6 × 4 = 24 and 25 − 24 = 1) | 749 ÷ 6 = 124 R 5 (since 29 − 24 = 5)',
         },
       },
     ],
@@ -229,7 +275,10 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
             ? 'Solve step-by-step with written long division (watch for the remainder)!'
             : 'Solve step-by-step with written long division!',
         },
-        expression: `${dividend} : ${d} = ?`,
+        expression: {
+          de: `${dividend} : ${d} = ?`,
+          en: `${dividend} ÷ ${d} = ?`,
+        },
         expected: {
           kind: 'written-div',
           writtenDivSpec: { dividend, divisor: d, quotient: q, remainder: rem },
@@ -263,8 +312,22 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Der Quersummen-Zauber für 3 und 9: Addiere alle Ziffern! Bei 243 ist 2 + 4 + 3 = 9 → durch 3 UND durch 9 teilbar!',
-          en: 'Digit-sum magic for 3 and 9: add all digits! For 243, 2 + 4 + 3 = 9 → divisible by BOTH 3 and 9!',
+          de: 'Der Quersummen-Zauber für 3 und 9: Addiere alle Ziffern! Ist die Quersumme durch 3 oder 9 teilbar, dann ist es die ganze Zahl auch!',
+          en: 'Digit-sum magic for 3 and 9: add every digit! If the digit sum is divisible by 3 or 9, then the whole number is too!',
+        },
+        example: {
+          de: 'Quersumme(243) = 2 + 4 + 3 = 9 → durch 3 UND durch 9 teilbar',
+          en: 'Digit sum(243) = 2 + 4 + 3 = 9 → divisible by BOTH 3 and 9',
+        },
+      },
+      {
+        text: {
+          de: 'Fehlt eine Ziffer wie bei 24_ durch 9? Addiere erst die bekannten Ziffern, suche das nächste Vielfache von 9 und finde die Lücke! Bei durch 3 passen sogar mehrere Ziffern.',
+          en: 'Missing a digit like 24_ divisible by 9? First add the known digits, find the next multiple of 9, and subtract to fill the gap! For divisible by 3, more than one digit can work.',
+        },
+        example: {
+          de: '24_ durch 9 → 2 + 4 = 6, nächstes Vielfaches 9 → 9 − 6 = 3 → 243 | 24_ durch 3 → 3, 6 oder 9 passen',
+          en: '24_ by 9 → 2 + 4 = 6, next multiple 9 → 9 − 6 = 3 → 243 | 24_ by 3 → 3, 6, or 9 all work',
         },
       },
     ],
@@ -273,37 +336,66 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
       en: 'Lumia gasps: “The digit sum instantly tells if 3 or 9 divides it — pure magic!”',
     },
     generate(intensity: IntensityLevel) {
-      if (intensity <= 0) {
+      if (intensity === -1) {
         const d1 = randInt(1, 9);
         const d2 = randInt(0, 9);
         const d3 = randInt(1, 9);
         const num = d1 * 100 + d2 * 10 + d3;
         return {
-          prompt: { de: 'Berechne die Quersumme der Zahl!', en: 'Compute the digit sum of this number!' },
-          expression: `Quersumme(${num}) = ?`,
+          prompt: { de: 'Berechne die Quersumme der 3-stelligen Zahl!', en: 'Compute the digit sum of this 3-digit number!' },
+          expression: {
+            de: `Quersumme(${num}) = ?`,
+            en: `Digit sum(${num}) = ?`,
+          },
           expected: { kind: 'integer', numberValue: d1 + d2 + d3 },
           hint: {
-            de: `Addiere alle Ziffern: ${d1} + ${d2} + ${d3}.`,
-            en: `Add every digit: ${d1} + ${d2} + ${d3}.`,
+            de: `Addiere alle 3 Ziffern: ${d1} + ${d2} + ${d3}.`,
+            en: `Add all 3 digits: ${d1} + ${d2} + ${d3}.`,
           },
           expectedSeconds: 11,
+        };
+      }
+      if (intensity === 0) {
+        const d1 = randInt(1, 9);
+        const d2 = randInt(0, 9);
+        const d3 = randInt(0, 9);
+        const d4 = randInt(1, 9);
+        const num = d1 * 1000 + d2 * 100 + d3 * 10 + d4;
+        return {
+          prompt: { de: 'Berechne die Quersumme der 4-stelligen Zahl!', en: 'Compute the digit sum of this 4-digit number!' },
+          expression: {
+            de: `Quersumme(${fmtDe(num)}) = ?`,
+            en: `Digit sum(${fmtEn(num)}) = ?`,
+          },
+          expected: { kind: 'integer', numberValue: d1 + d2 + d3 + d4 },
+          hint: {
+            de: `Addiere alle 4 Ziffern: ${d1} + ${d2} + ${d3} + ${d4}.`,
+            en: `Add all 4 digits: ${d1} + ${d2} + ${d3} + ${d4}.`,
+          },
+          expectedSeconds: 13,
         };
       }
       const div = intensity === 1 ? 3 : 9;
       const d1 = randInt(1, 8);
       const d2 = randInt(1, 8);
-      const rem = (d1 + d2) % div;
-      const missing = rem === 0 ? div : div - rem;
+      const validDigits = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => (d1 + d2 + d) % div === 0);
       return {
         prompt: {
           de: `Welche Ziffer (1–9) fehlt, damit die Zahl durch ${div} teilbar ist?`,
           en: `Which single digit (1–9) makes this number divisible by ${div}?`,
         },
-        expression: `${d1}${d2}_  ist durch ${div} teilbar`,
-        expected: { kind: 'integer', numberValue: missing },
+        expression: {
+          de: `${d1}${d2}_ ist durch ${div} teilbar`,
+          en: `${d1}${d2}_ is divisible by ${div}`,
+        },
+        expected: {
+          kind: 'integer',
+          numberValue: validDigits[0],
+          acceptedNumbers: validDigits,
+        },
         hint: {
-          de: `Die Quersumme ${d1} + ${d2} + ? muss durch ${div} teilbar sein!`,
-          en: `The digit sum ${d1} + ${d2} + ? must be a multiple of ${div}!`,
+          de: `Bisher: ${d1} + ${d2} = ${d1 + d2}. Für die ${div}er-Reihe passt: ${validDigits.join(' oder ')}!`,
+          en: `So far: ${d1} + ${d2} = ${d1 + d2}. To reach a multiple of ${div}, try: ${validDigits.join(' or ')}!`,
         },
         expectedSeconds: 15,
       };
@@ -331,14 +423,28 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Beispiel: Bei Maßstab 1 : 200 sind 3 cm auf dem Plan genau 3 · 200 cm = 600 cm = 6 m in Wirklichkeit!',
-          en: 'Example: at scale 1 : 200, 3 cm on the map equals 3 × 200 cm = 600 cm = 6 m in real life!',
+          de: 'Der Meter-Trick macht es blitzschnell: Bei 1 : 200 entspricht 1 cm auf dem Plan genau 200 cm = 2 m in echt! Für 3 cm rechnest du einfach 3 · 2 m = 6 m.',
+          en: 'The meter shortcut makes it super fast: at scale 1 : 200, 1 cm on the map equals 200 cm = 2 m in real life! So 3 cm is simply 3 × 2 m = 6 m.',
+        },
+        example: {
+          de: '1 : 200 → 1 cm = 200 cm = 2 m | 3 cm auf der Karte → 3 · 2 m = 6 m in echt',
+          en: '1 : 200 → 1 cm = 200 cm = 2 m | 3 cm on the map → 3 × 2 m = 6 m in real life',
+        },
+      },
+      {
+        text: {
+          de: 'Andersherum (echte Meter → Karte in cm) teilst du! Bei 1 : 200 ist wieder 1 cm = 2 m — also teilst du die echten Meter einfach durch 2.',
+          en: 'Going the reverse way (real meters → map cm), you DIVIDE! At 1 : 200, 1 cm still equals 2 m — so just divide the real meters by 2.',
+        },
+        example: {
+          de: '1 : 200 (1 cm = 2 m) → 10 m in echt = 10 : 2 = 5 cm auf der Karte',
+          en: '1 : 200 (1 cm = 2 m) → 10 m real = 10 ÷ 2 = 5 cm on the map',
         },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia rollt die Stadtkarte aus: „1 : 100 heißt einfach: Karten-Zentimeter mal 100!“',
-      en: 'Lumia unrolls the town map: “1 : 100 simply means multiply map cm by 100!”',
+      de: 'Lumia rollt die Stadtkarte aus: „Karte zu echt = malnehmen, echt zu Karte = teilen!“',
+      en: 'Lumia unrolls the town map: “Map to real = multiply, real to map = divide!”',
     },
     generate(intensity: IntensityLevel) {
       if (intensity <= 0) {
@@ -395,14 +501,22 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Aus Tabellen liest du Gesamtwerte und Unterschiede ab: Wenn am Montag 18, Dienstag 24 und Mittwoch 15 Laternen leuchteten, sind das 18 + 24 + 15 = 57 zusammen!',
-          en: 'From tables you read totals and differences: if 18 lanterns glowed Monday, 24 Tuesday, and 15 Wednesday, that’s 18 + 24 + 15 = 57 total!',
+          de: 'Aus Tabellen liest du Gesamtwerte (alles zusammenzählen) und Unterschiede (größere minus kleinere Zahl) ab!',
+          en: 'From tables you read totals (add them all up) and differences (bigger minus smaller)!',
+        },
+        example: {
+          de: 'Mo 18, Di 24, Mi 15 → Gesamt: 18 + 24 + 15 = 57 | Unterschied Di zu Mi: 24 − 15 = 9',
+          en: 'Mon 18, Tue 24, Wed 15 → Total: 18 + 24 + 15 = 57 | Diff Tue vs Wed: 24 − 15 = 9',
         },
       },
       {
         text: {
-          de: 'Bei einem Glücksrad mit 8 gleich großen Feldern, davon 3 Goldfelder, ist die Gewinnchance 3 von 8 (also 3/8)!',
-          en: 'On a spinner with 8 equal slices where 3 are gold, the winning chance is 3 out of 8 (3/8)!',
+          de: 'Bei einem Glücksrad schreibst du die Gewinnchance als Bruch: günstige Felder oben, alle Felder unten! Gewinnen zwei Farben (z.B. 3 Gold + 2 Silber), zählst du sie oben einfach zusammen.',
+          en: 'On a spinner, write the winning chance as a fraction: winning slices on top, total slices on the bottom! If two colors win (like 3 gold + 2 silver), just add them on top.',
+        },
+        example: {
+          de: '3 Gold von 8 Feldern → Chance(Gold) = 3/8 | 3 Gold + 2 Silber von 8 → 5/8',
+          en: '3 gold out of 8 slices → Chance(Gold) = 3/8 | 3 gold + 2 silver out of 8 → 5/8',
         },
       },
     ],
@@ -424,9 +538,12 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
               de: 'Berechne den Unterschied zwischen beiden Werten!',
               en: 'Find the difference between the two table values!',
             },
-            expression: `Mo = ${a}, Di = ${b}  →  Differenz = ?`,
+            expression: {
+              de: `Mo = ${a}, Di = ${b}  →  Differenz = ?`,
+              en: `Mon = ${a}, Tue = ${b}  →  Diff = ?`,
+            },
             expected: { kind: 'integer', numberValue: big - small },
-            hint: { de: `Ziehe die kleinere Zahl von der größeren ab.`, en: `Subtract the smaller from the bigger.` },
+            hint: { de: `Ziehe die kleinere Zahl von der größeren ab: ${big} − ${small}.`, en: `Subtract the smaller from the bigger: ${big} − ${small}.` },
             expectedSeconds: 12,
           };
         }
@@ -435,26 +552,55 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
             de: 'Berechne die Gesamtsumme aus der Tabelle!',
             en: 'Find the total sum from the table!',
           },
-          expression: `Mo = ${a}, Di = ${b}, Mi = ${c}  →  Gesamt = ?`,
+          expression: {
+            de: `Mo = ${a}, Di = ${b}, Mi = ${c}  →  Gesamt = ?`,
+            en: `Mon = ${a}, Tue = ${b}, Wed = ${c}  →  Total = ?`,
+          },
           expected: { kind: 'integer', numberValue: a + b + c },
           hint: { de: `Addiere erst ${a} + ${b} = ${a + b}, dann + ${c}.`, en: `Add ${a} + ${b} = ${a + b}, then + ${c}.` },
           expectedSeconds: 15,
         };
       }
-      const total = pickOne(intensity === 1 ? [6, 8, 10] : [8, 10, 12]);
-      const good = randInt(1, total - 1);
+      if (intensity === 1) {
+        const total = pickOne([6, 8, 10]);
+        const good = randInt(1, total - 1);
+        return {
+          prompt: {
+            de: `Ein Glücksrad hat ${total} gleiche Felder, davon ${good} Goldfelder. Gewinnchance als Bruch?`,
+            en: `A spinner has ${total} equal slices, with ${good} gold slices. Winning chance as a fraction?`,
+          },
+          expression: {
+            de: 'Chance(Gold) = ? / ?',
+            en: 'Chance(Gold) = ? / ?',
+          },
+          expected: { kind: 'fraction', num: good, den: total },
+          hint: {
+            de: `Zähler = günstige Felder (${good}), Nenner = alle Felder (${total}).`,
+            en: `Numerator = winning slices (${good}), denominator = total slices (${total}).`,
+          },
+          expectedSeconds: 13,
+        };
+      }
+      // +2: Combined winning chance across two colors (Gold OR Silver)!
+      const total = pickOne([8, 10, 12]);
+      const gold = randInt(1, Math.floor(total / 2) - 1);
+      const silver = randInt(1, Math.floor(total / 2) - 1);
+      const good = gold + silver;
       return {
         prompt: {
-          de: `Ein Glücksrad hat ${total} gleiche Felder, davon ${good} Goldfelder. Gewinnchance als Bruch?`,
-          en: `A spinner has ${total} equal slices, with ${good} gold slices. Winning chance as a fraction?`,
+          de: `Ein Glücksrad hat ${total} gleiche Felder: ${gold} Gold- und ${silver} Silberfelder gewinnen! Gewinnchance als Bruch?`,
+          en: `A spinner has ${total} equal slices: ${gold} gold and ${silver} silver slices win! Winning chance as a fraction?`,
         },
-        expression: `P(Gold) = ? / ?`,
+        expression: {
+          de: 'Chance(Gold oder Silber) = ? / ?',
+          en: 'Chance(Gold or Silver) = ? / ?',
+        },
         expected: { kind: 'fraction', num: good, den: total },
         hint: {
-          de: `Zähler = günstige Felder (${good}), Nenner = alle Felder (${total}).`,
-          en: `Numerator = winning slices (${good}), denominator = total slices (${total}).`,
+          de: `Zähle beide Gewinnfarben zusammen: ${gold} + ${silver} = ${good} von ${total} Feldern!`,
+          en: `Add both winning colors: ${gold} + ${silver} = ${good} out of ${total} slices!`,
         },
-        expectedSeconds: 13,
+        expectedSeconds: 15,
       };
     },
   },
@@ -474,28 +620,38 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Zwei große Zahlen malnehmen? In der Schmiede zerlegen wir die zweite Zahl einfach in Zehner und Einer! Zuerst mal die Zehner (darum die 0 hinten!), dann mal die Einer.',
-          en: 'Multiplying two big numbers? At my forge, we just split the second number into tens and ones! Multiply by the tens first (that’s why we put a 0 at the end!), then by the ones.',
+          de: 'Bei 23 · 14 schmieden wir zuerst die Zehner-Zeile! Weil die 1 ein Zehner ist, steht ganz rechts eine 0 — dann rechnest du Ziffer für Ziffer: 1 · 3 = 3 und 1 · 2 = 2.',
+          en: 'For 23 × 14, we forge the tens row first! Because the 1 stands for ten, put a 0 on the right — then multiply digit by digit: 1 × 3 = 3 and 1 × 2 = 2.',
         },
         example: {
-          de: '23 · 14  →  23 · 10 = 230   und   23 · 4 = 92',
-          en: '23 × 14  →  23 × 10 = 230   and   23 × 4 = 92',
+          de: '23 · 14 → Zehner-Zeile: 1 · 3 = 3, 1 · 2 = 2, End-Null dazu → 230',
+          en: '23 × 14 → Tens row: 1 × 3 = 3, 1 × 2 = 2, trailing 0 → 230',
         },
       },
       {
         text: {
-          de: 'Jetzt liegen beide Teil-Ergebnisse schön ordentlich untereinander! Einfach Spalte für Spalte von rechts nach links zusammenzählen — fertig geschmiedet!',
-          en: 'Now both partial answers sit neatly stacked in columns! Just add them column by column from right to left — forged and finished!',
+          de: 'Jetzt die Einer-Zeile (mal 4) mit Übertrag: 4 · 3 = 12 (schreibe 2, merke 1), dann 4 · 2 + 1 = 9 → 92! Zuletzt addierst du beide Zeilen Spalte für Spalte von rechts nach links.',
+          en: 'Next is the ones row (times 4) with a carry: 4 × 3 = 12 (write 2, carry 1), then 4 × 2 + 1 = 9 → 92! Finally add both rows column by column from right to left.',
         },
         example: {
-          de: '230 + 92 = 322',
-          en: '230 + 92 = 322',
+          de: 'Einer: 4 · 3 = 12 (2, merke 1), 4 · 2 + 1 = 9 → 92 | 230 + 92 → 0+2=2, 3+9=12 (2, merke 1), 2+1=3 → 322',
+          en: 'Ones: 4 × 3 = 12 (2, carry 1), 4 × 2 + 1 = 9 → 92 | 230 + 92 → 0+2=2, 3+9=12 (2, carry 1), 2+1=3 → 322',
+        },
+      },
+      {
+        text: {
+          de: 'Und bei 3-stellig mal 2-stellig (wie 124 · 13)? Genau dieselben zwei Zeilen plus Spalten-Addition — nur eine Ziffer mehr vorne!',
+          en: 'What about 3-digit × 2-digit (like 124 × 13)? Exact same two rows plus column addition — just one extra digit in front!',
+        },
+        example: {
+          de: '124 · 13 → 124 · 10 = 1240 | 124 · 3 = 372 | 1240 + 372 = 1612',
+          en: '124 × 13 → 124 × 10 = 1,240 | 124 × 3 = 372 | 1,240 + 372 = 1,612',
         },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia rechnet mit: „Erst mal die Zehner mit End-Null, dann mal die Einer, dann sauber Spalte für Spalte addieren!“',
-      en: 'Lumia works along: “Tens row with trailing 0 first, then ones row, then add column by column!”',
+      de: 'Lumia rechnet mit: „Erst mal die Zehner mit End-Null, dann mal die Einer mit Übertrag, dann sauber Spalte für Spalte addieren!“',
+      en: 'Lumia works along: “Tens row with trailing 0 first, then ones row with carries, then add column by column!”',
     },
     generate(intensity: IntensityLevel) {
       // Clean monotonic 4-tier written multiplication ladder:
@@ -521,7 +677,10 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
               : randInt(13, 46);
       return {
         prompt: { de: 'Multipliziere schriftlich Schritt für Schritt!', en: 'Multiply step-by-step in written columns!' },
-        expression: `${a} · ${b} = ?`,
+        expression: {
+          de: `${a} · ${b} = ?`,
+          en: `${a} × ${b} = ?`,
+        },
         expected: {
           kind: 'written-mult',
           writtenMultSpec: { a, b, product: a * b },

@@ -19,15 +19,33 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Stell dir ein Thermometer oder einen Aufzug mit Keller-Stockwerken vor! −5 °C liegt 5 Schritte unter 0. Wenn es 8 Grad wärmer wird (+8), kletterst du erst 5 Schritte bis 0 und dann 3 weiter → +3 °C!',
-          en: 'Picture a thermometer or elevator with basement floors! −5 °C is 5 steps below 0. Warming up by +8 climbs 5 steps to 0, then 3 more → +3 °C!',
+          de: 'Stell dir ein Thermometer oder einen Aufzug mit Keller-Stockwerken vor! Plus geht nach RECHTS (wärmer), Minus geht nach LINKS (kälter — auch unter 0 oder noch tiefer ins Minus)!',
+          en: 'Picture a thermometer or elevator with basement floors! Plus moves RIGHT (warmer), and minus moves LEFT (colder — even past zero or deeper below zero)!',
+        },
+        example: {
+          de: '−5 + 8 = +3 | 3 − 10 = −7 | −6 − 9 = −15',
+          en: '−5 + 8 = +3 | 3 − 10 = −7 | −6 − 9 = −15',
         },
         diagram: { kind: 'number-line', min: -8, max: 6, start: -5, jump: 8 },
       },
       {
         text: {
-          de: 'Doppel-Minus-Geheimnis: Minus einer negativen Zahl ist PLUS! Eine Kälte (−4) wegnehmen macht es wärmer: 3 − (−4) = 3 + 4 = 7!',
-          en: 'Double-minus secret: subtracting a negative is PLUS! Removing −4 cold makes it warmer: 3 − (−4) = 3 + 4 = 7!',
+          de: 'Eine negative Zahl addieren heißt: Du packst Kälte oder Schulden dazu — es geht nach LINKS! Darum wird a + (−b) einfach zu a − b.',
+          en: 'Adding a negative number means adding cold or debt — you move LEFT! That is why a + (−b) simply turns into a − b.',
+        },
+        example: {
+          de: '−5 + (−8) = −5 − 8 = −13 | 4 + (−9) = 4 − 9 = −5',
+          en: '−5 + (−8) = −5 − 8 = −13 | 4 + (−9) = 4 − 9 = −5',
+        },
+      },
+      {
+        text: {
+          de: 'Doppel-Minus-Geheimnis: Eine negative Zahl abziehen heißt, Kälte oder Schulden wegnehmen — es wird wärmer und geht nach RECHTS! Darum wird a − (−b) zu a + b.',
+          en: 'Double-minus secret: subtracting a negative means taking away cold or debt — it gets warmer and moves RIGHT! That is why a − (−b) becomes a + b.',
+        },
+        example: {
+          de: '3 − (−4) = 3 + 4 = 7 | −12 − (−7) = −12 + 7 = −5',
+          en: '3 − (−4) = 3 + 4 = 7 | −12 − (−7) = −12 + 7 = −5',
         },
       },
     ],
@@ -108,14 +126,32 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Vorzeichen-Regel beim Malnehmen & Teilen: Gleiche Vorzeichen ergeben PLUS! (+) · (+) = (+) und (−) · (−) = (+). Beispiel: (−3) · (−4) = +12!',
-          en: 'Sign rule for multiplying & dividing: SAME signs give PLUS! (+) · (+) = (+) and (−) · (−) = (+). Example: (−3) · (−4) = +12!',
+          de: 'Der 2-Schritte-Trick beim Malnehmen und Teilen: Erst rechnest du einfach mit den Zahlen ohne Vorzeichen, danach wendest du die Vorzeichen-Regel an! Gleiche Vorzeichen ergeben PLUS: (+) · (+) = (+) und (−) · (−) = (+).',
+          en: 'The 2-step workflow for multiplying and dividing: first compute the plain numbers without signs, then apply the sign rule! SAME signs give PLUS: (+) · (+) = (+) and (−) · (−) = (+).',
+        },
+        example: {
+          de: '(−3) · (−4) = +12 (erst 3 · 4 = 12, Minus mal Minus = Plus)',
+          en: '(−3) · (−4) = +12 (first 3 · 4 = 12, same signs = Plus)',
         },
       },
       {
         text: {
-          de: 'Verschiedene Vorzeichen ergeben MINUS! (+) · (−) = (−) und (−) · (+) = (−). Beispiel: (−24) : 6 = −4!',
-          en: 'DIFFERENT signs give MINUS! (+) · (−) = (−) and (−) · (+) = (−). Example: (−24) ÷ 6 = −4!',
+          de: 'Verschiedene Vorzeichen ergeben MINUS! (+) · (−) = (−) und (−) · (+) = (−). Genau dasselbe gilt beim Teilen — auch dort entscheiden die Vorzeichen!',
+          en: 'DIFFERENT signs give MINUS! (+) · (−) = (−) and (−) · (+) = (−). The exact same sign rule works for division too!',
+        },
+        example: {
+          de: '(−4) · 5 = −20 | 24 : (−6) = −4 | (−24) : 6 = −4',
+          en: '(−4) · 5 = −20 | 24 ÷ (−6) = −4 | (−24) ÷ 6 = −4',
+        },
+      },
+      {
+        text: {
+          de: 'Beim Dividieren mit zwei Minus-Zeichen gilt natürlich wieder: Gleiche Vorzeichen ergeben PLUS! (−) : (−) = (+), und (+) : (−) = (−).',
+          en: 'When dividing two negative numbers, same signs give PLUS again! (−) ÷ (−) = (+), while (+) ÷ (−) = (−).',
+        },
+        example: {
+          de: '(−24) : (−6) = +4 | 30 : (−5) = −6',
+          en: '(−24) ÷ (−6) = +4 | 30 ÷ (−5) = −6',
         },
       },
     ],
@@ -158,16 +194,42 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           expectedSeconds: 13,
         };
       }
-      const d = pickOne([-6, -5, -4, -3, 4, 5, 6]);
-      const q = pickOne([-9, -8, -7, -6, -4, 4, 6, 7, 8]);
+      if (intensity === 1) {
+        // One negative & one positive -> ALWAYS negative result!
+        const divisorNeg = Math.random() < 0.5;
+        const absD = pickOne([3, 4, 5, 6, 7]);
+        const absQ = pickOne([4, 5, 6, 7, 8, 9]);
+        const d = divisorNeg ? -absD : absD;
+        const q = -absQ;
+        const dividend = d * q;
+        return {
+          prompt: { de: 'Dividiere mit verschiedenen Vorzeichen!', en: 'Divide with different signs!' },
+          expression: divisorNeg
+            ? { de: `${dividend} : (${d}) = ?`, en: `${dividend} ÷ (${d}) = ?` }
+            : { de: `(${dividend}) : ${d} = ?`, en: `(${dividend}) ÷ ${d} = ?` },
+          expected: { kind: 'integer', numberValue: q, allowNegative: true },
+          hint: {
+            de: `1. Zahlen teilen (${Math.abs(dividend)} : ${absD} = ${absQ}). 2. Verschiedene Vorzeichen → MINUS!`,
+            en: `1. Divide plain numbers (${Math.abs(dividend)} ÷ ${absD} = ${absQ}). 2. Different signs → MINUS!`,
+          },
+          expectedSeconds: 15,
+        };
+      }
+      // +2: Both negative -> ALWAYS positive result!
+      const absD = pickOne([3, 4, 5, 6, 7, 8]);
+      const q = pickOne([4, 5, 6, 7, 8, 9]);
+      const d = -absD;
       const dividend = d * q;
       return {
-        prompt: { de: 'Dividiere die ganzen Zahlen!', en: 'Divide the signed integers!' },
-        expression: `(${dividend}) : (${d}) = ?`,
+        prompt: { de: 'Gleiche Vorzeichen: Minus geteilt durch Minus!', en: 'Same signs: negative divided by negative!' },
+        expression: {
+          de: `(${dividend}) : (${d}) = ?`,
+          en: `(${dividend}) ÷ (${d}) = ?`,
+        },
         expected: { kind: 'integer', numberValue: q, allowNegative: true },
         hint: {
-          de: `Erst Zahlen teilen (${Math.abs(dividend)} : ${Math.abs(d)} = ${Math.abs(q)}), dann Vorzeichen prüfen!`,
-          en: `First divide magnitudes (${Math.abs(dividend)} ÷ ${Math.abs(d)} = ${Math.abs(q)}), then check signs!`,
+          de: `1. Zahlen teilen (${Math.abs(dividend)} : ${absD} = ${q}). 2. Minus geteilt durch Minus → PLUS!`,
+          en: `1. Divide plain numbers (${Math.abs(dividend)} ÷ ${absD} = ${q}). 2. Negative divided by negative → PLUS!`,
         },
         expectedSeconds: 15,
       };
@@ -189,14 +251,28 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Die magische Reihenfolge-Regel (KlaPoPuStri): 1) KLAMMERN immer zuerst! 2) PUNKTRECHNUNG (· und :) vor 3) STRICHRECHNUNG (+ und −)!',
-          en: 'The golden priority rule: 1) PARENTHESES first! 2) MULTIPLY & DIVIDE before 3) ADD & SUBTRACT!',
+          de: 'Die magische Reihenfolge-Regel heißt KlaPoPuStri: Erst KLAMMERN, dann POTENZEN (falls dabei), dann PUNKTRECHNUNG (· und :), und erst zuletzt STRICHRECHNUNG (+ und −)!',
+          en: 'The golden order of operations: first BRACKETS (parentheses), then POWERS (if any), then MULTIPLY & DIVIDE, and ADD & SUBTRACT last!',
         },
       },
       {
         text: {
-          de: 'Vergleiche: 3 + 4 · 5 = 3 + 20 = 23. Aber mit Klammern: (3 + 4) · 5 = 7 · 5 = 35! Klammern sind der Chef!',
-          en: 'Compare: 3 + 4 × 5 = 3 + 20 = 23. With parentheses: (3 + 4) × 5 = 7 × 5 = 35! Brackets are the boss!',
+          de: 'Vergleiche beide Terme — Klammern sind immer der Chef und ändern das Ergebnis komplett!',
+          en: 'Compare these two expressions — brackets are always the boss and change the answer completely!',
+        },
+        example: {
+          de: '3 + 4 · 5 = 3 + 20 = 23 | (3 + 4) · 5 = 7 · 5 = 35',
+          en: '3 + 4 × 5 = 3 + 20 = 23 | (3 + 4) × 5 = 7 × 5 = 35',
+        },
+      },
+      {
+        text: {
+          de: 'Bei längeren 3-Schritt-Termen bleibst du ganz ruhig und löst eine Stufe nach der anderen: erst die Klammer, dann malnehmen, erst ganz zum Schluss plus oder minus!',
+          en: 'For longer 3-step expressions, stay calm and solve one layer at a time: brackets first, then multiply, and add or subtract last!',
+        },
+        example: {
+          de: '5 + 3 · (2 + 4) = 5 + 3 · 6 = 5 + 18 = 23',
+          en: '5 + 3 × (2 + 4) = 5 + 3 × 6 = 5 + 18 = 23',
         },
       },
     ],
@@ -209,7 +285,10 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
         de: 'Lumia tippt: „3 + 4 · 5 = 7 · 5 = 35!“ Hast du den Fehler entdeckt?',
         en: 'Lumia tries: “3 + 4 × 5 = 7 × 5 = 35!” Can you catch her mistake?',
       },
-      expression: '3 + 4 · 5 = ?',
+      expression: {
+        de: '3 + 4 · 5 = ?',
+        en: '3 + 4 × 5 = ?',
+      },
       expected: { kind: 'integer', numberValue: 23 },
       hint: {
         de: 'Punkt vor Strich! Erst 4 · 5 = 20, dann 3 + 20!',
@@ -223,7 +302,10 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
         const c = randInt(2, 6);
         return {
           prompt: { de: 'Denk an Punkt vor Strich!', en: 'Remember: multiply before adding!' },
-          expression: `${a} + ${b} · ${c} = ?`,
+          expression: {
+            de: `${a} + ${b} · ${c} = ?`,
+            en: `${a} + ${b} × ${c} = ?`,
+          },
           expected: { kind: 'integer', numberValue: a + b * c },
           hint: {
             de: `Rechne zuerst ${b} · ${c} = ${b * c}, und addiere dann ${a}.`,
@@ -238,7 +320,10 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
         const c = randInt(2, 6);
         return {
           prompt: { de: 'Klammern immer zuerst ausrechnen!', en: 'Always compute inside the brackets first!' },
-          expression: `(${a} + ${b}) · ${c} = ?`,
+          expression: {
+            de: `(${a} + ${b}) · ${c} = ?`,
+            en: `(${a} + ${b}) × ${c} = ?`,
+          },
           expected: { kind: 'integer', numberValue: (a + b) * c },
           hint: {
             de: `Erst die Klammer: ${a} + ${b} = ${a + b}, dann mal ${c}.`,
@@ -254,7 +339,10 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
         const d = randInt(2, 9);
         return {
           prompt: { de: 'Klammer zuerst, dann Punkt, dann Strich!', en: 'Brackets, then multiply, then subtract!' },
-          expression: `${c} · (${a} + ${b}) − ${d} = ?`,
+          expression: {
+            de: `${c} · (${a} + ${b}) − ${d} = ?`,
+            en: `${c} × (${a} + ${b}) − ${d} = ?`,
+          },
           expected: { kind: 'integer', numberValue: c * (a + b) - d },
           hint: {
             de: `Klammer = ${a + b}. Mal ${c} = ${c * (a + b)}. Dann − ${d}.`,
@@ -270,7 +358,10 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
       const ans = a + b * (c + d);
       return {
         prompt: { de: 'Meister-Term: Klammer → Punkt → Strich!', en: 'Master expression: Brackets → Multiply → Add!' },
-        expression: `${a} + ${b} · (${c} + ${d}) = ?`,
+        expression: {
+          de: `${a} + ${b} · (${c} + ${d}) = ?`,
+          en: `${a} + ${b} × (${c} + ${d}) = ?`,
+        },
         expected: { kind: 'integer', numberValue: ans },
         hint: {
           de: `Erst (${c} + ${d}) = ${c + d}, dann · ${b} = ${b * (c + d)}, dann + ${a}.`,
@@ -304,6 +395,16 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
         text: {
           de: 'Quadratzahlen lohnen sich auswendig: 5² = 25, 7² = 49, 9² = 81, 10² = 100, 12² = 144!',
           en: 'Square numbers are super handy: 5² = 25, 7² = 49, 9² = 81, 10² = 100, 12² = 144!',
+        },
+      },
+      {
+        text: {
+          de: 'Bei höheren Potenzen wie 2⁴ bündelst du schlau zu Paaren (2 · 2 = 4, also 4 · 4 = 16)! Und denk dran: Potenzen kommen IMMER vor Plus und Minus!',
+          en: 'For higher powers like 2⁴, group them into handy pairs (2 × 2 = 4, so 4 × 4 = 16)! And remember: powers ALWAYS come before addition and subtraction!',
+        },
+        example: {
+          de: '2⁴ = 2 · 2 · 2 · 2 = 4 · 4 = 16 | 3² + 5 = 9 + 5 = 14',
+          en: '2⁴ = 2 × 2 × 2 × 2 = 4 × 4 = 16 | 3² + 5 = 9 + 5 = 14',
         },
       },
     ],
@@ -402,14 +503,32 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Primzahlen sind die Bausteine aller Zahlen — sie sind nur durch 1 und sich selbst teilbar: 2, 3, 5, 7, 11, 13, 17, 19, 23! Jede Zahl lässt sich eindeutig zerlegen, z.B. 12 = 2 · 2 · 3.',
-          en: 'Prime numbers are the atoms of math — divisible only by 1 and themselves: 2, 3, 5, 7, 11, 13, 17, 19, 23! Every number breaks into primes, e.g. 12 = 2 × 2 × 3.',
+          de: 'Primzahlen haben genau zwei Teiler (1 und sich selbst): 2, 3, 5, 7, 11, 13, 17, 19, 23 — Achtung: 1 ist KEINE Primzahl! Jede größere Zahl zerlegst du Schritt für Schritt in Primfaktoren, und ein fehlender Faktor ergibt sich durch Teilen.',
+          en: 'Prime numbers have exactly two divisors (1 and themselves): 2, 3, 5, 7, 11, 13, 17, 19, 23 — note that 1 is NOT prime! Split any bigger number step by step into prime factors, and find a missing factor by dividing.',
+        },
+        example: {
+          de: '12 = 2 · 6 = 2 · 2 · 3 | 70 = 2 · 5 · ? → 2 · 5 = 10 → 70 : 10 = 7',
+          en: '12 = 2 × 6 = 2 × 2 × 3 | 70 = 2 × 5 × ? → 2 × 5 = 10 → 70 ÷ 10 = 7',
         },
       },
       {
         text: {
-          de: 'Das Zählprinzip: Hast du 3 Hüte und 4 Schals, gibt es 3 · 4 = 12 verschiedene Outfits! Bei mehreren Stufen einfach multiplizieren.',
-          en: 'The Counting Principle: if you have 3 hats and 4 scarves, there are 3 × 4 = 12 different outfits! Multiply the choices at each stage.',
+          de: 'Das Zählprinzip bei 2 Stufen: Hast du 3 Hüte und 4 Schals, passt zu jedem der 3 Hüte jeder der 4 Schals — das sind 4 + 4 + 4 = 3 · 4 = 12 Outfits!',
+          en: 'The 2-stage Counting Principle: with 3 hats and 4 scarves, each of the 3 hats pairs with all 4 scarves — that makes 4 + 4 + 4 = 3 × 4 = 12 outfits!',
+        },
+        example: {
+          de: '3 Hüte und 4 Schals → 3 · 4 = 12 Kombinationen',
+          en: '3 hats and 4 scarves → 3 × 4 = 12 outfits',
+        },
+      },
+      {
+        text: {
+          de: 'Bei 3 Stufen (wie einem Zahlenschloss mit 3 Rädern) multiplizierst du einfach alle drei Anzahlen nacheinander!',
+          en: 'With 3 stages (like a 3-dial combination lock), simply multiply all three choice counts one after another!',
+        },
+        example: {
+          de: '2 · 3 · 4 = 6 · 4 = 24 Codes',
+          en: '2 × 3 × 4 = 6 × 4 = 24 codes',
         },
       },
     ],
@@ -426,7 +545,10 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
             de: `Zählprinzip: Pip hat ${a} Zauberhüte und ${b} Halsbänder. Wie viele verschiedene Kombinationen gibt es?`,
             en: `Counting Principle: Pip has ${a} magic hats and ${b} collars. How many different outfits are possible?`,
           },
-          expression: `${a} · ${b} = ?`,
+          expression: {
+            de: `${a} · ${b} = ?`,
+            en: `${a} × ${b} = ?`,
+          },
           expected: { kind: 'integer', numberValue: a * b },
           hint: {
             de: `Zu jedem der ${a} Hüte passen alle ${b} Halsbänder → ${a} · ${b}!`,
@@ -444,7 +566,10 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
             de: `Ein Zauberschloss hat 3 Räder mit ${a}, ${b} und ${c} Symbolen. Wie viele Codes gibt es insgesamt?`,
             en: `A magic lock has 3 dials with ${a}, ${b}, and ${c} symbols. How many total codes exist?`,
           },
-          expression: `${a} · ${b} · ${c} = ?`,
+          expression: {
+            de: `${a} · ${b} · ${c} = ?`,
+            en: `${a} × ${b} × ${c} = ?`,
+          },
           expected: { kind: 'integer', numberValue: a * b * c },
           hint: {
             de: `Multipliziere alle Stufen: (${a} · ${b}) · ${c}!`,
@@ -453,21 +578,28 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           expectedSeconds: 15,
         };
       }
-      // Missing prime factor in prime factorization!
-      const p1 = pickOne([2, 3]);
-      const p2 = pickOne([2, 3, 5]);
-      const p3 = pickOne([3, 5, 7, 11]);
+      // Missing prime factor in prime factorization (clean mental division!)
+      const [p1, p2] = pickOne<[number, number]>([
+        [2, 2],
+        [2, 3],
+        [2, 5],
+        [3, 3],
+      ]);
+      const p3 = p1 * p2 === 10 ? pickOne([3, 5, 7, 11]) : pickOne([3, 5, 7]);
       const total = p1 * p2 * p3;
       return {
         prompt: {
           de: 'Finde den fehlenden Primfaktor!',
           en: 'Find the missing prime factor!',
         },
-        expression: `${total} = ${p1} · ${p2} · ?`,
+        expression: {
+          de: `${total} = ${p1} · ${p2} · ?`,
+          en: `${total} = ${p1} × ${p2} × ?`,
+        },
         expected: { kind: 'integer', numberValue: p3 },
         hint: {
-          de: `${p1} · ${p2} = ${p1 * p2}. Teile ${total} : ${p1 * p2}!`,
-          en: `${p1} × ${p2} = ${p1 * p2}. Divide ${total} ÷ ${p1 * p2}!`,
+          de: `Erst ${p1} · ${p2} = ${p1 * p2}, dann teile ${total} : ${p1 * p2}!`,
+          en: `First ${p1} × ${p2} = ${p1 * p2}, then divide ${total} ÷ ${p1 * p2}!`,
         },
         expectedSeconds: 16,
       };
@@ -541,14 +673,32 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Im Koordinatensystem heißt ein Punkt P(x | y): Erst x nach rechts/links, dann y nach oben/unten! Der Abstand auf einer waagrechten Linie von (−3 | 2) bis (5 | 2) ist 5 − (−3) = 8.',
-          en: 'In a coordinate grid, P(x | y) moves x left/right first, then y up/down! The horizontal distance from (−3 | 2) to (5 | 2) is 5 − (−3) = 8.',
+          de: 'Im Koordinatensystem heißt ein Punkt P(x | y): erst x nach links oder rechts, dann y nach oben oder unten! Das Zeichen |AB| bedeutet den Abstand zwischen A und B — auf einer waagrechten Linie rechnest du einfach größeres x minus kleineres x.',
+          en: 'In a coordinate grid, P(x | y) moves x left or right first, then y up or down! The notation |AB| means the distance between A and B — on a horizontal line, subtract the smaller x from the larger x.',
+        },
+        example: {
+          de: 'A(−3 | 2) bis B(5 | 2) → |AB| = 5 − (−3) = 8',
+          en: 'A(−3 | 2) to B(5 | 2) → |AB| = 5 − (−3) = 8',
         },
       },
       {
         text: {
-          de: 'Oberflächeninhalt eines Würfels: Ein Würfel hat 6 gleich große Quadrat-Flächen! Bei Kante a ist O = 6 · a². Bei a = 3 cm → O = 6 · 9 = 54 cm².',
-          en: 'Surface area of a cube: a cube has 6 identical square faces! For edge a, S = 6 × a². If a = 3 cm → S = 6 × 9 = 54 cm².',
+          de: 'Oberflächeninhalt eines Würfels: Ein Würfel hat 6 genau gleich große Quadrat-Flächen! Berechne erst eine Seite (a · a) und nimm sie dann mal 6.',
+          en: 'Surface area of a cube: a cube has 6 identical square faces! First find one face (a × a), then multiply by 6.',
+        },
+        example: {
+          de: 'Würfel a = 3 cm → 1 Seite = 3 · 3 = 9 cm² → O = 6 · 9 = 54 cm²',
+          en: 'Cube a = 3 cm → 1 face = 3 × 3 = 9 cm² → S = 6 × 9 = 54 cm²',
+        },
+      },
+      {
+        text: {
+          de: 'Oberflächeninhalt eines Quaders: Er hat 3 Paare aus gegenüberliegenden Rechtecken (vorne/hinten a · b, links/rechts a · c, oben/unten b · c)! Zähle alle 3 Flächen zusammen und nimm das Ergebnis mal 2.',
+          en: 'Surface area of a cuboid: it has 3 pairs of opposite rectangles (front/back a × b, left/right a × c, top/bottom b × c)! Add those 3 face areas and multiply by 2.',
+        },
+        example: {
+          de: 'Quader 2 × 3 × 4 cm → O = 2 · (6 + 8 + 12) = 2 · 26 = 52 cm²',
+          en: 'Cuboid 2 × 3 × 4 cm → S = 2 × (6 + 8 + 12) = 2 × 26 = 52 cm²',
         },
       },
     ],
@@ -558,8 +708,8 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     },
     generate(intensity: IntensityLevel) {
       if (intensity <= 0) {
-        const x1 = intensity === -1 ? randInt(1, 5) : -randInt(2, 6);
-        const x2 = randInt(2, 8);
+        const x1 = intensity === -1 ? randInt(1, 4) : -randInt(2, 6);
+        const x2 = intensity === -1 ? x1 + randInt(2, 6) : randInt(2, 8);
         const y = randInt(-3, 5);
         return {
           prompt: {
@@ -567,11 +717,16 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
             en: `What is the horizontal distance from A(${x1} | ${y}) to B(${x2} | ${y})?`,
           },
           expression: `|AB| = ?`,
-          expected: { kind: 'integer', numberValue: Math.abs(x2 - x1) },
-          hint: {
-            de: `Rechne x₂ − x₁ = ${x2} − (${x1})!`,
-            en: `Calculate x₂ − x₁ = ${x2} − (${x1})!`,
-          },
+          expected: { kind: 'integer', numberValue: x2 - x1 },
+          hint: x1 < 0
+            ? {
+                de: `Rechne x₂ − x₁ = ${x2} − (${x1}) = ${x2} + ${Math.abs(x1)}!`,
+                en: `Calculate x₂ − x₁ = ${x2} − (${x1}) = ${x2} + ${Math.abs(x1)}!`,
+              }
+            : {
+                de: `Rechne x₂ − x₁ = ${x2} − ${x1}!`,
+                en: `Calculate x₂ − x₁ = ${x2} − ${x1}!`,
+              },
           expectedSeconds: 14,
         };
       }
@@ -582,7 +737,10 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
             de: `Berechne den Oberflächeninhalt eines Würfels mit Kante a = ${a} cm!`,
             en: `Find the total surface area of a cube with edge a = ${a} cm!`,
           },
-          expression: `a = ${a} cm  →  O = ? cm²`,
+          expression: {
+            de: `a = ${a} cm  →  O = ? cm²`,
+            en: `a = ${a} cm  →  S = ? cm²`,
+          },
           expected: { kind: 'integer', numberValue: 6 * a * a, unit: 'cm²' },
           hint: {
             de: `Eine Seite ist ${a} · ${a} = ${a * a} cm². Mal 6 Seiten!`,
@@ -601,10 +759,13 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           de: `Oberflächeninhalt eines Quaders (${a} cm × ${b} cm × ${c} cm)!`,
           en: `Total surface area of a cuboid (${a} cm × ${b} cm × ${c} cm)!`,
         },
-        expression: `${a} cm × ${b} cm × ${c} cm  →  O = ? cm²`,
+        expression: {
+          de: `${a} cm × ${b} cm × ${c} cm  →  O = ? cm²`,
+          en: `${a} cm × ${b} cm × ${c} cm  →  S = ? cm²`,
+        },
         expected: { kind: 'integer', numberValue: surf, unit: 'cm²' },
         hint: {
-          de: `Add the 3 face pairs: ${a * b} + ${a * c} + ${b * c} = ${a * b + a * c + b * c}, und dann mal 2!`,
+          de: `Addiere die 3 Flächenpaare: ${a * b} + ${a * c} + ${b * c} = ${a * b + a * c + b * c}, und dann mal 2!`,
           en: `Add the 3 face pairs: ${a * b} + ${a * c} + ${b * c} = ${a * b + a * c + b * c}, then times 2!`,
         },
         expectedSeconds: 20,
@@ -630,14 +791,32 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'In der 5. Klasse (Gymnasium, M5 LB 3) teilst du auch durch 2- und 3-stellige Teiler (z.B. 756 : 21 oder 1345 : 251)! Der Trick ist Überschlagen: Wie oft passt ~250 in ~1300? Ungefähr 5-mal!',
-          en: 'In Grade 5 (LehrplanPLUS M5 LB 3), you divide by 2- and 3-digit divisors too (like 756 ÷ 21 or 1345 ÷ 251)! Estimate first: how many ~250s fit in ~1300? About 5!',
+          de: 'Auch zweistellige Teiler schaffst du auf der Divisionstreppe! Runde den Teiler im Kopf zum Schätzen, rechne exakt zurück, ziehe ab und hole die nächste Ziffer herunter.',
+          en: 'You can conquer 2-digit divisors on the exact same staircase! Round the divisor mentally to estimate, multiply back exactly, subtract, and bring down the next digit.',
+        },
+        example: {
+          de: '756 : 21 → 75 : 21 ≈ 75 : 20 → 3, 3 · 21 = 63, 75 − 63 = 12 | 6 runter → 126 : 21 = 6, 6 · 21 = 126, Rest 0 → 36',
+          en: '756 ÷ 21 → 75 ÷ 21 ≈ 75 ÷ 20 → 3, 3 × 21 = 63, 75 − 63 = 12 | bring down 6 → 126 ÷ 21 = 6, 6 × 21 = 126, rem 0 → 36',
         },
       },
       {
         text: {
-          de: 'Danach genau wie bei einstelligen Teilern: Rückrechnen (5 · 251 = 1255), abziehen (1345 − 1255 = 90) — bleibt am Ende eine Zahl kleiner als der Teiler übrig, ist das dein Rest (5 Rest 90)!',
-          en: 'Then use the exact same staircase: multiply back (5 × 251 = 1255), subtract (1345 − 1255 = 90) — whatever is left smaller than the divisor is your remainder (5 R 90)!',
+          de: 'Schätzung knapp daneben? Kein Problem! Ist das Produkt beim Rückrechnen größer als dein Teilstück, war die Ziffer 1 zu groß (nimm 1 kleiner). Ist der Rest noch größer oder gleich dem Teiler, war sie 1 zu klein (nimm 1 größer)!',
+          en: 'Estimate slightly off? No problem! If your multiply-back product is bigger than the chunk, the digit was 1 too big (try 1 smaller). If the remainder is still greater than or equal to the divisor, it was 1 too small (try 1 bigger)!',
+        },
+        example: {
+          de: 'Produkt > Teilstück → 1 kleiner probieren | Rest ≥ Teiler → 1 größer probieren',
+          en: 'Product > chunk → try 1 smaller | Remainder ≥ divisor → try 1 bigger',
+        },
+      },
+      {
+        text: {
+          de: 'Selbst dreistellige Teiler und Reste funktionieren genau gleich! Überschlage mit glatten Hunderten, rechne exakt zurück und lies am Ende den Rest ab.',
+          en: 'Even 3-digit divisors and remainders work the exact same way! Estimate with round hundreds, multiply back exactly, and read off whatever remainder is left.',
+        },
+        example: {
+          de: '1345 : 251 → ~1300 : ~250 ≈ 5 | 5 · 251 = 1255, 1345 − 1255 = 90 → 5 R 90',
+          en: '1345 ÷ 251 → ~1300 ÷ ~250 ≈ 5 | 5 × 251 = 1255, 1345 − 1255 = 90 → 5 R 90',
         },
       },
     ],
@@ -657,7 +836,10 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
         const dividend = d * q;
         return {
           prompt: { de: 'Dividiere schriftlich durch einen zweistelligen Teiler!', en: 'Solve step-by-step with a 2-digit divisor!' },
-          expression: `${dividend} : ${d} = ?`,
+          expression: {
+            de: `${dividend} : ${d} = ?`,
+            en: `${dividend} ÷ ${d} = ?`,
+          },
           expected: {
             kind: 'written-div',
             writtenDivSpec: { dividend, divisor: d, quotient: q, remainder: 0 },
@@ -675,7 +857,10 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
         const dividend = d * q;
         return {
           prompt: { de: 'Schriftliche Division mit zweistelligem Teiler!', en: 'Written long division with a 2-digit divisor!' },
-          expression: `${dividend} : ${d} = ?`,
+          expression: {
+            de: `${dividend} : ${d} = ?`,
+            en: `${dividend} ÷ ${d} = ?`,
+          },
           expected: {
             kind: 'written-div',
             writtenDivSpec: { dividend, divisor: d, quotient: q, remainder: 0 },
@@ -694,7 +879,10 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
         const dividend = d * q + rem;
         return {
           prompt: { de: 'Schriftliche Division mit zweistelligem Teiler & Rest!', en: 'Written long division with 2-digit divisor & remainder!' },
-          expression: `${dividend} : ${d} = ?`,
+          expression: {
+            de: `${dividend} : ${d} = ?`,
+            en: `${dividend} ÷ ${d} = ?`,
+          },
           expected: {
             kind: 'written-div',
             writtenDivSpec: { dividend, divisor: d, quotient: q, remainder: rem },
@@ -713,7 +901,10 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
       const dividend = d * q + rem;
       return {
         prompt: { de: 'Meister-Division: Dreistelliger Teiler mit Rest!', en: 'Master Division: 3-digit divisor with remainder!' },
-        expression: `${dividend} : ${d} = ?`,
+        expression: {
+          de: `${dividend} : ${d} = ?`,
+          en: `${dividend} ÷ ${d} = ?`,
+        },
         expected: {
           kind: 'written-div',
           writtenDivSpec: { dividend, divisor: d, quotient: q, remainder: rem },
@@ -747,8 +938,22 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Beim Kreis geht der Durchmesser d einmal komplett durch den Mittelpunkt: d = 2 · r! Ist der Radius r = 7 cm, dann ist d = 14 cm.',
-          en: 'In a circle, diameter d goes all the way across the center: d = 2 × r! If radius r = 7 cm, then d = 14 cm.',
+          de: 'Beim Kreis geht der Durchmesser d einmal komplett durch den Mittelpunkt: d = 2 · r! Umgekehrt ist der Radius immer die Hälfte vom Durchmesser: r = d : 2.',
+          en: 'In a circle, diameter d goes all the way across the center: d = 2 × r! Going in reverse, the radius is always half the diameter: r = d ÷ 2.',
+        },
+        example: {
+          de: 'r = 7 cm → d = 2 · 7 = 14 cm | d = 18 cm → r = 18 : 2 = 9 cm',
+          en: 'r = 7 cm → d = 2 × 7 = 14 cm | d = 18 cm → r = 18 ÷ 2 = 9 cm',
+        },
+      },
+      {
+        text: {
+          de: 'Winkel ergänzen geht durch Abziehen: Zwei Winkel, die zusammen einen gestreckten Winkel (180°) bilden, rechnest du mit 180° − a° aus! Für den Vollwinkel (ganzer Kreis) rechnest du 360° − a°.',
+          en: 'Find missing angles by subtracting: two angles that add up to 180° are called supplementary angles — compute 180° − a°! For the rest of a full 360° circle, compute 360° − a°.',
+        },
+        example: {
+          de: 'Gestreckter Winkel: 180° − 65° = 115° | Vollwinkel: 360° − 140° = 220°',
+          en: 'Supplementary (180°): 180° − 65° = 115° | Full circle (360°): 360° − 140° = 220°',
         },
       },
     ],
@@ -825,14 +1030,32 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Achtung, berühmte Gymnasium-Falle! Bei Längen ist die Umrechnungszahl 10 (1 dm = 10 cm) — aber bei FLÄCHEN ist sie 10 · 10 = 100! 1 dm² = 100 cm², und 1 m² = 100 dm² = 10.000 cm²!',
-          en: 'Watch out for the famous trap! For lengths the factor is 10 (1 dm = 10 cm), but for AREAS it is 10 × 10 = 100! 1 dm² = 100 cm², and 1 m² = 100 dm²!',
+          de: 'Achtung, berühmte Flächen-Falle! Bei Längen ist die Umrechnungszahl 10, aber bei FLÄCHEN ist sie 10 · 10 = 100 — weil ein 1 dm × 1 dm Quadrat genau 10 cm breit UND 10 cm hoch ist! Pro Stufe hängst du also 2 Nullen an.',
+          en: 'Watch out for the famous area trap! For lengths the step factor is 10, but for AREAS it is 10 × 10 = 100 — because a 1 dm × 1 dm square is 10 cm wide AND 10 cm tall! Always shift by 2 zeros per step.',
+        },
+        example: {
+          de: '1 m² = 100 dm², 1 dm² = 100 cm², 1 cm² = 100 mm² | 3 m² 40 dm² = 300 + 40 = 340 dm²',
+          en: '1 m² = 100 dm², 1 dm² = 100 cm², 1 cm² = 100 mm² | 3 m² 40 dm² = 300 + 40 = 340 dm²',
         },
       },
       {
         text: {
-          de: 'Warum 100? Weil ein 1 dm × 1 dm Quadrat genau 10 cm lang UND 10 cm breit ist → 10 · 10 = 100 kleine Quadratzentimeter! Also immer 2 Nullen pro Schritt!',
-          en: 'Why 100? Because a 1 dm × 1 dm square is 10 cm wide AND 10 cm tall → 10 × 10 = 100 cm²! Always shift by 2 zeros per step!',
+          de: 'Geht es andersherum von der kleineren in die größere Flächeneinheit? Dann teilst du durch 100 — also einfach 2 Nullen wegstreichen!',
+          en: 'Converting in reverse from a smaller area unit to a larger one? Divide by 100 — simply drop 2 zeros!',
+        },
+        example: {
+          de: '600 cm² = 600 : 100 = 6 dm² | 1200 dm² = 12 m²',
+          en: '600 cm² = 600 ÷ 100 = 6 dm² | 1,200 dm² = 12 m²',
+        },
+      },
+      {
+        text: {
+          de: 'Für Gärten und Felder gibt es eine noch größere Einheit: 1 Ar (a) ist ein Quadrat mit 10 m Seitenlänge — also genau 10 m · 10 m = 100 m²! Auch hier gilt Faktor 100.',
+          en: 'For gardens and fields, there is an even larger unit called 1 Ar (a): a 10 m × 10 m square, which is exactly 100 m²! Once again, the jump factor is 100.',
+        },
+        example: {
+          de: '1 a = 10 m · 10 m = 100 m² | 5 a = 5 · 100 = 500 m²',
+          en: '1 a = 10 m × 10 m = 100 m² | 5 a = 5 × 100 = 500 m²',
         },
       },
     ],
@@ -842,8 +1065,8 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     },
     lumiaMistake: {
       wrongAttempt: {
-        de: 'Lumia rechnet: „1 m = 100 cm, also sind 3 m² = 300 cm²!“ Oh oh — hilf ihr mit der Flächen-Regel!',
-        en: 'Lumia writes: “1 m = 10 dm, so 4 m² = 40 dm²!” Oops — help her with the area rule!',
+        de: 'Lumia rechnet: „4 m² = 40 dm², weil ein Meter doch 10 Dezimeter sind!“ Oh oh — hilf ihr mit der Flächen-Regel!',
+        en: 'Lumia writes: “4 m² = 40 dm², because 1 meter is 10 decimeters!” Oops — help her with the area rule!',
       },
       expression: '4 m² = ? dm²',
       expected: { kind: 'integer', numberValue: 400, unit: 'dm²' },

@@ -1,6 +1,16 @@
 import type { IntensityLevel, SpellDef } from '../types';
 import { gcd, pickOne, randInt, TEACHERS } from './helpers';
 
+const deDec = (n: number, fixed?: number): string => {
+  const s = fixed !== undefined ? n.toFixed(fixed) : String(n);
+  return s.replace('-', '−').replace('.', ',');
+};
+
+const enDec = (n: number, fixed?: number): string => {
+  const s = fixed !== undefined ? n.toFixed(fixed) : String(n);
+  return s.replace('-', '−');
+};
+
 export const GRADE6_SPELLS: readonly SpellDef[] = [
   {
     id: 'g6-equiv-frac',
@@ -17,15 +27,33 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Erweitern & Kürzen ändern den WERT eines Bruchs gar nicht — nur wie fein die Pizza geschnitten ist! 1/2 = 2/4 = 3/6.',
-          en: 'Expanding & simplifying NEVER change a fraction’s value — just how finely the pizza is sliced! 1/2 = 2/4 = 3/6.',
+          de: 'Bei einem Bruch steht der ZÄHLER oben (wie viele Stücke) und der NENNER unten (in wie viele gleich große Stücke das Ganze geteilt ist). Erweitern & Kürzen ändern den WERT des Bruchs gar nicht!',
+          en: 'In a fraction, the NUMERATOR sits on top (how many slices) and the DENOMINATOR sits on the bottom (how many equal slices make 1 whole). Expanding & simplifying NEVER change the fraction’s value!',
+        },
+        example: {
+          de: '1/2 = 2/4 = 3/6',
+          en: '1/2 = 2/4 = 3/6',
         },
         diagram: { kind: 'fraction-bars', aNum: 1, aDen: 2, bNum: 3, bDen: 6, commonDen: 6 },
       },
       {
         text: {
-          de: 'Regel: Multipliziere (Erweitern) oder teile (Kürzen) Zähler UND Nenner immer mit derselben Zahl!',
-          en: 'Rule: always multiply (expand) or divide (simplify) BOTH numerator and denominator by the exact same number!',
+          de: 'ERWEITERN: Multipliziere Zähler (oben) UND Nenner (unten) mit derselben Zahl! Willst du 2/3 auf Zwölftel bringen, prüfe erst 12 : 3 = 4, und rechne dann auch oben 2 · 4 = 8.',
+          en: 'EXPANDING: multiply BOTH numerator (top) and denominator (bottom) by the same number! To rewrite 2/3 over 12, check 12 ÷ 3 = 4, then multiply top by 4 too: 2 × 4 = 8.',
+        },
+        example: {
+          de: '2/3 = ?/12   →   12 : 3 = 4   →   2 · 4 = 8   →   8/12',
+          en: '2/3 = ?/12   →   12 ÷ 3 = 4   →   2 × 4 = 8   →   8/12',
+        },
+      },
+      {
+        text: {
+          de: 'KÜRZEN ist genau umgekehrt: Teile Zähler UND Nenner durch dieselbe Zahl, bis nichts mehr gemeinsam passt!',
+          en: 'SIMPLIFYING is the exact reverse: divide BOTH top and bottom by the same shared factor until nothing else divides both!',
+        },
+        example: {
+          de: '12/18   →   (12 : 6) / (18 : 6) = 2/3',
+          en: '12/18   →   (12 ÷ 6) / (18 ÷ 6) = 2/3',
         },
       },
     ],
@@ -80,17 +108,31 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Man darf nur gleich große Stücke addieren! Um 1/2 + 1/3 zu rechnen, schneiden wir beide Balken in gleich große Sechstel.',
-          en: 'You can only add equal-sized pieces! To add 1/2 + 1/3, slice both bars into equal sixths.',
+          de: 'Man darf nur gleich große Stücke addieren oder subtrahieren! Um 1/2 + 1/3 zu rechnen, schneiden wir beide Balken in gleich große Sechstel.',
+          en: 'You can only add or subtract equal-sized slices! To compute 1/2 + 1/3, slice both bars into equal sixths.',
         },
         diagram: { kind: 'fraction-bars', aNum: 1, aDen: 2, bNum: 1, bDen: 3, commonDen: 6 },
       },
       {
         text: {
-          de: 'Erweitern: 1/2 = 3/6 und 1/3 = 2/6. Jetzt sind die Nenner gleich — einfach Zähler addieren: 3/6 + 2/6 = 5/6!',
-          en: 'Equivalent fractions: 1/2 = 3/6 and 1/3 = 2/6. Now the bottoms match — add the tops: 3/6 + 2/6 = 5/6!',
+          de: 'So findest du den HAUPTNENNER: Geh die Vielfachen des größeren Nenners durch, bis der kleinere hineinpasst! Bei 2 und 3: 3 (passt 2 nicht), 6 (passt 2!) — also 6. Dann erweitern und Zähler addieren!',
+          en: 'How to find the COMMON DENOMINATOR: list multiples of the bigger bottom until the smaller one fits! For 2 and 3: 3 (no), 6 (yes!) — so 6. Then expand both and add the tops!',
+        },
+        example: {
+          de: '1/2 + 1/3 = 3/6 + 2/6 = 5/6',
+          en: '1/2 + 1/3 = 3/6 + 2/6 = 5/6',
         },
         diagram: { kind: 'fraction-bars', aNum: 1, aDen: 2, bNum: 1, bDen: 3, commonDen: 6 },
+      },
+      {
+        text: {
+          de: 'Beim SUBTRAHIEREN geht es ganz genauso! Für 5/6 − 1/4: Vielfache von 6 sind 6, 12 (hier passt die 4!). Beide auf Zwölftel bringen und Zähler abziehen!',
+          en: 'SUBTRACTING works the exact same way! For 5/6 − 1/4: multiples of 6 are 6, 12 (4 fits into 12!). Rewrite both over 12 and subtract the tops!',
+        },
+        example: {
+          de: '5/6 − 1/4 = 10/12 − 3/12 = 7/12',
+          en: '5/6 − 1/4 = 10/12 − 3/12 = 7/12',
+        },
       },
     ],
     fairyCheckNote: {
@@ -144,8 +186,8 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           expression: `${a}/${ad} + ${b}/${bd} = ?`,
           expected: { kind: 'fraction', num: num / g, den: lcm / g },
           hint: {
-            de: `Erweitere ${a}/${ad} auf ${lcm}tel: ${(a * lcm) / ad}/${lcm}.`,
-            en: `Convert ${a}/${ad} to ${lcm}ths: ${(a * lcm) / ad}/${lcm}.`,
+            de: `Erweitere ${a}/${ad} auf den Nenner ${lcm}: ${(a * lcm) / ad}/${lcm}.`,
+            en: `Convert ${a}/${ad} to denominator ${lcm}: ${(a * lcm) / ad}/${lcm}.`,
           },
           diagram: { kind: 'fraction-bars', aNum: a, aDen: ad, bNum: b, bDen: bd, commonDen: lcm },
           expectedSeconds: 16,
@@ -202,14 +244,22 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Brüche MALNEHMEN ist sogar einfacher als Plus! Einfach Zähler mal Zähler und Nenner mal Nenner: (2/3) · (4/5) = (2·4)/(3·5) = 8/15!',
-          en: 'MULTIPLYING fractions is even easier than adding! Just top × top and bottom × bottom: (2/3) × (4/5) = 8/15!',
+          de: 'Brüche MALNEHMEN bedeutet „ein Teil von einem Teil“ (z.B. die Hälfte von 2/3 ist 1/3)! Und die Regel ist super leicht: einfach Zähler mal Zähler und Nenner mal Nenner!',
+          en: 'MULTIPLYING fractions means “a part of a part” (for example, 1/2 of 2/3 is 1/3)! And the rule is super simple: just top × top and bottom × bottom!',
+        },
+        example: {
+          de: '(2/3) · (4/5) = (2 · 4) / (3 · 5) = 8/15',
+          en: '(2/3) × (4/5) = (2 × 4) / (3 × 5) = 8/15',
         },
       },
       {
         text: {
-          de: 'Brüche TEILEN = mal den KEHRWERT (Kopfstand-Bruch)! (2/3) : (4/5) = (2/3) · (5/4) = 10/12 = 5/6!',
-          en: 'DIVIDING by a fraction = multiply by its RECIPROCAL (flip it upside down)! (2/3) ÷ (4/5) = (2/3) × (5/4) = 10/12 = 5/6!',
+          de: 'Brüche TEILEN = mal den KEHRWERT (den zweiten Bruch auf den Kopf stellen)! Danach wie gewohnt multiplizieren und am Ende noch kürzen (10/12 durch 2 teilen → 5/6)!',
+          en: 'DIVIDING by a fraction = multiply by its RECIPROCAL (flip the second fraction upside down)! Then multiply as usual and simplify at the end (divide 10/12 by 2 → 5/6)!',
+        },
+        example: {
+          de: '(2/3) : (4/5) = (2/3) · (5/4) = 10/12 = 5/6',
+          en: '(2/3) ÷ (4/5) = (2/3) × (5/4) = 10/12 = 5/6',
         },
       },
     ],
@@ -222,7 +272,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
         de: 'Lumia rechnet: „(1/2) : (1/4) = 1/8!“ Wie viele Viertel passen wirklich in ein Halbes?',
         en: 'Lumia tries: “(1/2) ÷ (1/4) = 1/8!” How many quarters actually fit in a half?',
       },
-      expression: '(1/2) : (1/4) = ?',
+      expression: { de: '(1/2) : (1/4) = ?', en: '(1/2) ÷ (1/4) = ?' },
       expected: { kind: 'fraction', num: 2, den: 1 },
       hint: {
         de: 'Kehrwert von 1/4 ist 4/1! Also (1/2) · (4/1) = 4/2 = 2/1!',
@@ -231,22 +281,26 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     },
     generate(intensity: IntensityLevel) {
       if (intensity <= 0) {
-        const a = randInt(1, 3);
-        const ad = pickOne([2, 3, 4, 5].filter((d) => d > a));
-        const b = randInt(1, 3);
-        const bd = pickOne([3, 4, 5, 6].filter((d) => d > b));
+        const a = intensity === -1 ? randInt(1, 2) : randInt(2, 4);
+        const ad = pickOne((intensity === -1 ? [2, 3, 4, 5] : [3, 4, 5, 6, 7]).filter((d) => d > a));
+        const b = intensity === -1 ? 1 : randInt(2, 4);
+        const bd = pickOne((intensity === -1 ? [3, 4, 5] : [3, 4, 5, 6, 7]).filter((d) => d > b));
         const num = a * b;
         const den = ad * bd;
         const g = gcd(num, den);
         return {
           prompt: { de: 'Multipliziere die Brüche (Zähler·Zähler, Nenner·Nenner)!', en: 'Multiply the fractions (top×top, bottom×bottom)!' },
-          expression: `${a}/${ad} · ${b}/${bd} = ?`,
+          expression: { de: `${a}/${ad} · ${b}/${bd} = ?`, en: `${a}/${ad} × ${b}/${bd} = ?` },
           expected: { kind: 'fraction', num: num / g, den: den / g },
           hint: {
-            de: `Oben: ${a} · ${b} = ${num}. Unten: ${ad} · ${bd} = ${den}.`,
-            en: `Top: ${a} × ${b} = ${num}. Bottom: ${ad} × ${bd} = ${den}.`,
+            de: g > 1
+              ? `Oben: ${a} · ${b} = ${num}. Unten: ${ad} · ${bd} = ${den}. Dann noch durch ${g} kürzen!`
+              : `Oben: ${a} · ${b} = ${num}. Unten: ${ad} · ${bd} = ${den}.`,
+            en: g > 1
+              ? `Top: ${a} × ${b} = ${num}. Bottom: ${ad} × ${bd} = ${den}. Then simplify by ${g}!`
+              : `Top: ${a} × ${b} = ${num}. Bottom: ${ad} × ${bd} = ${den}.`,
           },
-          expectedSeconds: 14,
+          expectedSeconds: intensity === -1 ? 12 : 15,
         };
       }
       // Fraction division (flip second fraction!)
@@ -270,7 +324,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
       const g = gcd(num, den);
       return {
         prompt: { de: 'Teile die Brüche (mal den Kehrwert)!', en: 'Divide the fractions (multiply by the reciprocal)!' },
-        expression: `${a}/${ad} : ${b}/${bd} = ?`,
+        expression: { de: `${a}/${ad} : ${b}/${bd} = ?`, en: `${a}/${ad} ÷ ${b}/${bd} = ?` },
         expected: { kind: 'fraction', num: num / g, den: den / g },
         hint: {
           de: `Drehe ${b}/${bd} um zu ${bd}/${b} und rechne ${a}/${ad} · ${bd}/${b}!`,
@@ -296,20 +350,38 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Dezimalzahlen sind Zehntel- und Hundertstel-Brüche! 0,5 = 5/10 = 1/2, und 0,25 = 25/100 = 1/4.',
-          en: 'Decimals are tenth and hundredth fractions! 0.5 = 5/10 = 1/2, and 0.25 = 25/100 = 1/4.',
+          de: 'Dezimalzahlen sind Zehntel- und Hundertstel-Brüche! Die erste Stelle nach dem Komma sind Zehntel, die zweite Hundertstel.',
+          en: 'Decimals are tenth and hundredth fractions! The first digit after the dot is tenths, the second is hundredths.',
+        },
+        example: {
+          de: '0,5 = 5/10 = 1/2   |   0,25 = 25/100 = 1/4',
+          en: '0.5 = 5/10 = 1/2   |   0.25 = 25/100 = 1/4',
         },
       },
       {
         text: {
-          de: 'Bei Plus & Minus gilt: Komma unter Komma! 2,4 + 1,75 = 2,40 + 1,75 = 4,15. Bei · 10 rutscht das Komma einfach 1 Stelle nach rechts!',
-          en: 'For + and −, align the decimal points! 2.4 + 1.75 = 2.40 + 1.75 = 4.15. Multiplying by 10 shifts the decimal 1 step right!',
+          de: 'Bei PLUS & MINUS gilt immer: Komma unter Komma! Fehlen Stellen, hängst du einfach eine Null an — beim Addieren genauso wie beim Subtrahieren.',
+          en: 'For PLUS & MINUS, always line up the decimal points! Pad any shorter decimal with a trailing zero — for both adding and subtracting.',
+        },
+        example: {
+          de: '2,4 + 1,75 = 2,40 + 1,75 = 4,15   |   4,5 − 1,25 = 4,50 − 1,25 = 3,25',
+          en: '2.4 + 1.75 = 2.40 + 1.75 = 4.15   |   4.5 − 1.25 = 4.50 − 1.25 = 3.25',
+        },
+      },
+      {
+        text: {
+          de: 'Bei MALNEHMEN: Rechne erst ganz ohne Komma! Zähle dann ALLE Nachkommastellen beider Zahlen zusammen und setze das Komma von rechts ab. (Bei · 10 rutscht das Komma einfach 1 Stelle nach rechts!)',
+          en: 'For MULTIPLYING: ignore the decimal points and multiply as whole numbers first! Then count the TOTAL decimal places across both numbers and place the dot from the right. (For × 10, just shift 1 step right!)',
+        },
+        example: {
+          de: '2,4 · 3 → 24 · 3 = 72 → 7,2   |   1,2 · 1,5 → 12 · 15 = 180 → 2 Stellen → 1,8',
+          en: '2.4 × 3 → 24 × 3 = 72 → 7.2   |   1.2 × 1.5 → 12 × 15 = 180 → 2 places → 1.8',
         },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia richtet die Kommas aus: „Erst eine Null anhängen (2,4 → 2,40), dann wie ganze Zahlen rechnen!“',
-      en: 'Lumia aligns the dots: “Pad with a zero (2.4 → 2.40), then add just like whole numbers!”',
+      de: 'Lumia richtet die Kommas aus: „Bei Plus & Minus Komma unter Komma — bei Mal erst ohne Komma rechnen und Nachkommastellen zählen!“',
+      en: 'Lumia aligns the dots: “Line up dots for + and − — for ×, multiply without dots first, then count total decimal places!”',
     },
     generate(intensity: IntensityLevel) {
       if (intensity === -1) {
@@ -318,7 +390,10 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
         const sum = Math.round((a + b) * 10) / 10;
         return {
           prompt: { de: 'Addiere die Dezimalzahlen!', en: 'Add the decimals!' },
-          expression: `${a.toFixed(1)} + ${b.toFixed(1)} = ?`,
+          expression: {
+            de: `${deDec(a, 1)} + ${deDec(b, 1)} = ?`,
+            en: `${enDec(a, 1)} + ${enDec(b, 1)} = ?`,
+          },
           expected: { kind: 'decimal', numberValue: sum },
           hint: {
             de: 'Addiere erst die Ganzen, dann die Zehntel!',
@@ -333,18 +408,24 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
         const diff = Math.round((a - b) * 10) / 10;
         return {
           prompt: { de: 'Subtrahiere die Dezimalzahlen!', en: 'Subtract the decimals!' },
-          expression: `${a.toFixed(1)} − ${b.toFixed(1)} = ?`,
+          expression: {
+            de: `${deDec(a, 1)} − ${deDec(b, 1)} = ?`,
+            en: `${enDec(a, 1)} − ${enDec(b, 1)} = ?`,
+          },
           expected: { kind: 'decimal', numberValue: diff },
           hint: { de: 'Komma unter Komma ausrichten!', en: 'Align the decimal points!' },
           expectedSeconds: 14,
         };
       }
       const a = randInt(12, 65) / 10;
-      const mult = intensity === 1 ? pickOne([2, 3, 4, 10]) : pickOne([0.5, 1.5, 2.5, 4]);
+      const mult = intensity === 1 ? pickOne([2, 3, 4, 10]) : pickOne([0.5, 1.5, 2.5, 3.5]);
       const prod = Math.round(a * mult * 100) / 100;
       return {
         prompt: { de: 'Multipliziere die Dezimalzahl!', en: 'Multiply the decimal!' },
-        expression: `${a} · ${mult} = ?`,
+        expression: {
+          de: `${deDec(a)} · ${deDec(mult)} = ?`,
+          en: `${enDec(a)} × ${enDec(mult)} = ?`,
+        },
         expected: { kind: 'decimal', numberValue: prod },
         hint: {
           de: 'Rechne erst ohne Komma, zähle dann alle Nachkommastellen zusammen!',
@@ -369,14 +450,22 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Ein Parallelogramm lässt sich an einer Ecke abschneiden und drüben ankleben → ein Rechteck! Darum ist die Fläche einfach Grundlinie mal Höhe: A = g · h!',
-          en: 'Slice a corner off a parallelogram and slide it to the other side → a rectangle! So area is simply base × height: A = b × h!',
+          de: 'Ein Parallelogramm lässt sich an einer Ecke abschneiden und drüben ankleben → ein Rechteck! Darum ist die Fläche Grundlinie g mal SENKRECHTE Höhe h (nicht die schräge Seite): A = g · h!',
+          en: 'Slice a corner off a parallelogram and slide it to the other side → a rectangle! So area is base b times PERPENDICULAR height h (straight up at 90°, not the slanted edge): A = b × h!',
+        },
+        example: {
+          de: 'g = 6 cm, h = 4 cm   →   A = 6 · 4 = 24 cm²',
+          en: 'b = 6 cm, h = 4 cm   →   A = 6 × 4 = 24 cm²',
         },
       },
       {
         text: {
-          de: 'Ein Dreieck ist genau ein HALBES Parallelogramm! Darum gilt: A = ½ · g · h! Beispiel: g = 8 cm, h = 5 cm → A = ½ · 40 = 20 cm².',
-          en: 'A triangle is exactly HALF a parallelogram! So A = ½ × b × h! Example: b = 8 cm, h = 5 cm → A = ½ × 40 = 20 cm².',
+          de: 'Ein Dreieck ist genau ein HALBES Parallelogramm! Darum gilt mit Grundlinie g und senkrechter Höhe h: A = ½ · g · h — erst malnehmen, dann durch 2 teilen!',
+          en: 'A triangle is exactly HALF a parallelogram! So with base b and perpendicular height h: A = ½ × b × h — multiply first, then divide by 2!',
+        },
+        example: {
+          de: 'g = 8 cm, h = 5 cm   →   8 · 5 = 40   →   40 : 2 = 20 cm²',
+          en: 'b = 8 cm, h = 5 cm   →   8 × 5 = 40   →   40 ÷ 2 = 20 cm²',
         },
       },
     ],
@@ -390,7 +479,10 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
         const h = randInt(3, 8);
         return {
           prompt: { de: 'Berechne die Fläche des Parallelogramms (A = g · h)!', en: 'Find the area of the parallelogram (A = b × h)!' },
-          expression: `g = ${g} cm, h = ${h} cm → A = ?`,
+          expression: {
+            de: `g = ${g} cm, h = ${h} cm → A = ?`,
+            en: `b = ${g} cm, h = ${h} cm → A = ?`,
+          },
           expected: { kind: 'integer', numberValue: g * h, unit: 'cm²' },
           hint: { de: `Parallelogramm: einfach g · h = ${g} · ${h}!`, en: `Parallelogram: simply b × h = ${g} × ${h}!` },
           expectedSeconds: 12,
@@ -401,7 +493,10 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
       const area = (g * h) / 2;
       return {
         prompt: { de: 'Berechne die Fläche des Dreiecks (A = ½ · g · h)!', en: 'Find the area of the triangle (A = ½ × b × h)!' },
-        expression: `Dreieck: g = ${g} cm, h = ${h} cm → A = ?`,
+        expression: {
+          de: `Dreieck: g = ${g} cm, h = ${h} cm → A = ?`,
+          en: `Triangle: b = ${g} cm, h = ${h} cm → A = ?`,
+        },
         expected: { kind: 'integer', numberValue: area, unit: 'cm²' },
         hint: {
           de: `Erst ${g} · ${h} = ${g * h}, dann halbieren (durch 2 teilen)!`,
@@ -426,14 +521,22 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Das Volumen V misst, wie viele 1×1×1-Würfel in eine Kiste passen: Länge · Breite · Höhe → V = a · b · c!',
-          en: 'Volume V counts how many 1×1×1 unit cubes fit inside a box: length × width × height → V = l × w × h!',
+          de: 'Das Volumen V misst, wie viele 1×1×1-Würfel in eine Kiste (Quader) passen: Länge · Breite · Höhe → V = a · b · c!',
+          en: 'Volume V counts how many 1×1×1 unit cubes fit inside a box (cuboid): length × width × height → V = l × w × h!',
+        },
+        example: {
+          de: '4 cm · 3 cm · 2 cm = 12 · 2 = 24 cm³',
+          en: '4 cm × 3 cm × 2 cm = 12 × 2 = 24 cm³',
         },
       },
       {
         text: {
-          de: 'Bei einem Würfel sind alle Kanten gleich lang (a): V = a · a · a = a³! Beispiel: a = 3 cm → V = 27 cm³.',
-          en: 'For a cube, all edges have equal length (a): V = a × a × a = a³! Example: a = 3 cm → V = 27 cm³.',
+          de: 'Bei einem Würfel sind alle drei Kanten gleich lang (a): V = a · a · a = a³!',
+          en: 'For a cube, all three edges have the same length (a): V = a × a × a = a³!',
+        },
+        example: {
+          de: 'a = 3 cm   →   V = 3 · 3 · 3 = 27 cm³',
+          en: 'a = 3 cm   →   V = 3 × 3 × 3 = 27 cm³',
         },
       },
     ],
@@ -446,7 +549,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
         const a = randInt(2, 5);
         return {
           prompt: { de: 'Berechne das Volumen des Würfels (V = a³)!', en: 'Find the volume of the cube (V = a³)!' },
-          expression: `Würfel: a = ${a} cm → V = ?`,
+          expression: { de: `Würfel: a = ${a} cm → V = ?`, en: `Cube: a = ${a} cm → V = ?` },
           expected: { kind: 'integer', numberValue: a * a * a, unit: 'cm³' },
           hint: { de: `${a} · ${a} · ${a}.`, en: `${a} × ${a} × ${a}.` },
           expectedSeconds: 13,
@@ -482,20 +585,38 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Prozent (%) bedeutet einfach „von Hundert“! 25 % = 25/100 = 1/4, 50 % = 1/2, und 10 % = 1/10 (einfach durch 10 teilen)!',
-          en: 'Percent (%) literally means “out of 100”! 25% = 25/100 = 1/4, 50% = 1/2, and 10% = 1/10 (just divide by 10)!',
+          de: 'Prozent (%) bedeutet einfach „von Hundert“! Die wichtigsten Merksätze sparst du dir im Kopf: 50 % ist die Hälfte, 25 % ist ein Viertel und 10 % heißt einfach durch 10 teilen!',
+          en: 'Percent (%) literally means “out of 100”! Keep these mental shortcuts handy: 50% is half, 25% is a quarter, and 10% just means divide by 10!',
+        },
+        example: {
+          de: '50 % = 1/2   |   25 % = 1/4   |   10 % = 1/10',
+          en: '50% = 1/2   |   25% = 1/4   |   10% = 1/10',
         },
       },
       {
         text: {
-          de: 'Mit dem 10%-Trick knackst du fast jede Aufgabe: 10 % von 80 sind 8. Also sind 30 % von 80 genau 3 · 8 = 24!',
-          en: 'The 10% trick unlocks almost everything: 10% of 80 is 8. So 30% of 80 is simply 3 × 8 = 24!',
+          de: 'Mit dem 10%-Trick knackst du fast jede Aufgabe! Finde erst 10 % (durch 10 teilen) und vervielfache das Ergebnis.',
+          en: 'The 10% trick unlocks almost any percentage! Find 10% first (divide by 10) and multiply up.',
+        },
+        example: {
+          de: '10 % von 80 = 8   →   30 % von 80 = 3 · 8 = 24',
+          en: '10% of 80 = 8   →   30% of 80 = 3 × 8 = 24',
+        },
+      },
+      {
+        text: {
+          de: 'Für 15 % oder 75 % zerlegst du geschickt: 5 % ist genau die Hälfte von 10 %, und 75 % sind 3/4! Und willst du den PROZENTSATZ p % finden, erweitere den Bruch einfach auf Hundertstel!',
+          en: 'For 15% or 75%, split smartly: 5% is half of 10%, and 75% is 3/4! And to find the PERCENTAGE RATE p%, simply scale the fraction up to out of 100!',
+        },
+        example: {
+          de: '15 % von 60 = 6 + 3 = 9   |   12 von 20 = 12/20 = 60/100 = 60 %',
+          en: '15% of 60 = 6 + 3 = 9   |   12 of 20 = 12/20 = 60/100 = 60%',
         },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia strahlt: „10 % finden (durch 10) und vervielfachen — Prozentrechnen ist ja kinderleicht!“',
-      en: 'Lumia grins: “Find 10% (divide by 10) and multiply — percentages are super clean!”',
+      de: 'Lumia strahlt: „10 % finden (durch 10), 5 % halbieren, oder auf Hundertstel erweitern — Prozentrechnen ist kinderleicht!“',
+      en: 'Lumia grins: “Find 10% (divide by 10), halve for 5%, or scale to 100 — percentages are super clean!”',
     },
     generate(intensity: IntensityLevel) {
       if (intensity === -1) {
@@ -503,7 +624,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
         const base = pct === 25 ? pickOne([20, 40, 80, 100]) : pickOne([20, 40, 60, 80, 100]);
         return {
           prompt: { de: 'Berechne den Prozentwert!', en: 'Find the percentage value!' },
-          expression: `${pct} % von ${base} = ?`,
+          expression: { de: `${pct} % von ${base} = ?`, en: `${pct}% of ${base} = ?` },
           expected: { kind: 'integer', numberValue: (base * pct) / 100 },
           hint: {
             de: pct === 50 ? '50 % ist die Hälfte!' : pct === 25 ? '25 % ist ein Viertel (: 4)!' : '10 % heißt durch 10 teilen!',
@@ -517,7 +638,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
         const base = pickOne([50, 60, 80, 120, 150, 200]);
         return {
           prompt: { de: 'Nutze den 10%-Trick!', en: 'Use the 10% trick!' },
-          expression: `${pct} % von ${base} = ?`,
+          expression: { de: `${pct} % von ${base} = ?`, en: `${pct}% of ${base} = ?` },
           expected: { kind: 'integer', numberValue: (base * pct) / 100 },
           hint: {
             de: `10 % von ${base} sind ${base / 10}. Mal ${pct / 10}!`,
@@ -531,12 +652,20 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
         const base = pickOne([40, 80, 120, 200]);
         return {
           prompt: { de: 'Zerlege geschickt in 10 % + 5 % oder Viertel!', en: 'Split neatly into 10% + 5% or quarters!' },
-          expression: `${pct} % von ${base} = ?`,
+          expression: { de: `${pct} % von ${base} = ?`, en: `${pct}% of ${base} = ?` },
           expected: { kind: 'integer', numberValue: (base * pct) / 100 },
-          hint: {
-            de: `5 % ist die Hälfte von 10 % (${base / 20}).`,
-            en: `5% is half of 10% (${base / 20}).`,
-          },
+          hint:
+            pct === 75
+              ? {
+                  de: `75 % = 3/4: Erst durch 4 (= ${base / 4}), dann mal 3!`,
+                  en: `75% = 3/4: divide by 4 (= ${base / 4}), then multiply by 3!`,
+                }
+              : pct === 25
+                ? { de: `25 % = 1/4: Teile ${base} durch 4!`, en: `25% = 1/4: divide ${base} by 4!` }
+                : {
+                    de: `10 % sind ${base / 10} und 5 % sind die Hälfte (${base / 20}).`,
+                    en: `10% is ${base / 10} and 5% is half of that (${base / 20}).`,
+                  },
           expectedSeconds: 18,
         };
       }
@@ -545,7 +674,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
       const pct = Math.round((part / base) * 100);
       return {
         prompt: { de: 'Wie viel Prozent sind das?', en: 'What percentage is this?' },
-        expression: `${part} von ${base} = ? %`,
+        expression: { de: `${part} von ${base} = ? %`, en: `${part} of ${base} = ?%` },
         expected: { kind: 'integer', numberValue: pct, unit: '%' },
         hint: {
           de: `Erweitere ${part}/${base} auf Hundertstel (mal ${100 / base})!`,
@@ -571,14 +700,22 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Die RELATIVE HÄUFIGKEIT vergleicht Treffer mit allen Versuchen: (Treffer) / (alle Versuche)! 6 Treffer bei 20 Würfen sind 6/20 = 3/10 = 30 %!',
-          en: 'RELATIVE FREQUENCY compares hits to total trials: (hits) / (total trials)! 6 hits out of 20 throws is 6/20 = 3/10 = 30%!',
+          de: 'Die RELATIVE HÄUFIGKEIT (kurz h) vergleicht Treffer mit allen Versuchen: h = Treffer / alle Versuche! Du kannst sie als gekürzten Bruch oder in Prozent schreiben.',
+          en: 'RELATIVE FREQUENCY (written h) compares hits to total trials: h = hits / total trials! You can write it as a simplified fraction or as a percentage.',
+        },
+        example: {
+          de: '6 Treffer bei 20 Würfen   →   h = 6/20 = 3/10 = 30 %',
+          en: '6 hits out of 20 throws   →   h = 6/20 = 3/10 = 30%',
         },
       },
       {
         text: {
-          de: 'Um in Prozent umzuwandeln, erweitere den Bruch einfach auf den Nenner 100: 3/25 = 12/100 = 12 %!',
-          en: 'To convert to percent, scale the fraction to denominator 100: 3/25 = 12/100 = 12%!',
+          de: 'Um in Prozent umzuwandeln, erweitere Zähler und Nenner so, dass unten 100 steht!',
+          en: 'To convert to percent, multiply top and bottom by the same factor so the denominator becomes 100!',
+        },
+        example: {
+          de: '3/25 = (3 · 4) / (25 · 4) = 12/100 = 12 %',
+          en: '3/25 = (3 × 4) / (25 × 4) = 12/100 = 12%',
         },
       },
     ],
@@ -596,7 +733,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
             de: `Bei ${total} Zauberwürfen gab es ${hits} Treffer. Relative Häufigkeit in %?`,
             en: `Out of ${total} magic casts, ${hits} were critical hits. Relative frequency in %?`,
           },
-          expression: `${hits} / ${total} = ? %`,
+          expression: { de: `${hits} / ${total} = ? %`, en: `${hits} / ${total} = ?%` },
           expected: { kind: 'integer', numberValue: pct, unit: '%' },
           hint: {
             de: `Erweitere auf 100: mal ${100 / total} → ${hits} · ${100 / total} %!`,
@@ -612,9 +749,9 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
       return {
         prompt: {
           de: `${hits} von ${total} Dorfbewohnern mögen Kürbissuppe. Gib die relative Häufigkeit als gekürzten Bruch an!`,
-          en: `${hits} out of ${total} villagers love pumpkin soup. Give the relative frequency as a fraction!`,
+          en: `${hits} out of ${total} villagers love pumpkin soup. Give the relative frequency as a simplified fraction!`,
         },
-        expression: `h = ${hits} / ${total} = ? / ?`,
+        expression: { de: `h = ${hits} / ${total} = ? / ?`, en: `Rel. freq. h = ${hits} / ${total} = ? / ?` },
         expected: { kind: 'fraction', num: hits / g, den: total / g },
         hint: {
           de: g > 1 ? `Kürze Zähler und Nenner durch ${g}!` : `Schon vollständig gekürzt: ${hits}/${total}.`,
@@ -641,20 +778,38 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Brüche und Dezimalzahlen sind zwei Sprachen für dieselbe Zahl! Erweitere auf 10, 100 oder 1000: 1/2 = 0,5 · 1/4 = 0,25 · 3/4 = 0,75 · 1/5 = 0,2 · 1/8 = 0,125!',
-          en: 'Fractions and decimals are two languages for the same number! Scale to 10, 100, or 1000: 1/2 = 0.5 · 1/4 = 0.25 · 3/4 = 0.75 · 1/5 = 0.2 · 1/8 = 0.125!',
+          de: 'Brüche und Dezimalzahlen sind zwei Sprachen für dieselbe Zahl! Erweitere einfach auf 10, 100 oder 1000 — dann liest du die Dezimalzahl direkt ab.',
+          en: 'Fractions and decimals are two languages for the same number! Scale the denominator to 10, 100, or 1000 — then read the decimal straight off.',
+        },
+        example: {
+          de: '3/20 = 15/100 = 0,15   |   3/8 = 375/1000 = 0,375',
+          en: '3/20 = 15/100 = 0.15   |   3/8 = 375/1000 = 0.375',
         },
       },
       {
         text: {
-          de: 'Und genau wie bei ganzen Zahlen gibt es auch negative Dezimalzahlen und Brüche: −0,5 + 1,25 = +0,75!',
-          en: 'Just like integers, decimals and fractions can be negative too: −0.5 + 1.25 = +0.75!',
+          de: 'Auch Dezimalzahlen liegen auf der Zahlengeraden — links von 0 negativ! Springst du mit Plus über die 0 hinweg, machst du erst den Schritt bis zur 0 und gehst dann den Rest ins Plus weiter.',
+          en: 'Decimals sit on the number line too — negative to the left of 0! When adding crosses zero, hop up to 0 first, then keep going the remaining distance into positive territory.',
+        },
+        example: {
+          de: '−0,5 + 1,25   →   erst +0,5 bis 0, dann +0,75   →   +0,75',
+          en: '−0.5 + 1.25   →   +0.5 to 0, then +0.75 more   →   +0.75',
+        },
+      },
+      {
+        text: {
+          de: 'Reicht dein Plus-Sprung nicht bis zur 0, bleibst du negativ — zieh die kleinere Zahl von der größeren ab und behalte das Minus! Und bei Minus gehst du noch weiter nach links.',
+          en: 'If your plus hop doesn’t reach 0, you stay negative — subtract the smaller distance from the larger and keep the minus! And subtracting moves even farther left.',
+        },
+        example: {
+          de: '−2,25 + 0,75 = −1,5   |   −1,5 − 0,75 = −2,25',
+          en: '−2.25 + 0.75 = −1.5   |   −1.5 − 0.75 = −2.25',
         },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia lernt die Brücken auswendig: „1/4 = 0,25, 3/4 = 0,75, 1/8 = 0,125 — super praktisch!“',
-      en: 'Lumia memorizes the bridges: “1/4 = 0.25, 3/4 = 0.75, 1/8 = 0.125 — super handy!”',
+      de: 'Lumia lernt die Brücken: „Auf 10, 100 oder 1000 erweitern — und bei negativen Dezimalzahlen Schritt für Schritt auf der Zahlengeraden springen!“',
+      en: 'Lumia memorizes the bridges: “Scale to 10, 100, or 1000 — and hop step by step on the number line for negative decimals!”',
     },
     generate(intensity: IntensityLevel) {
       if (intensity <= 0) {
@@ -686,19 +841,60 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           expectedSeconds: 14,
         };
       }
-      // Negative rational decimal arithmetic!
-      const a = -pickOne([0.5, 1.5, 2.5, 1.25, 2.25]);
-      const b = pickOne([0.75, 1.25, 2.0, 3.5, 4.25]);
+      if (intensity === 1) {
+        // Crossing zero to positive!
+        const a = -pickOne([0.5, 0.75, 1.25, 1.5]);
+        const b = pickOne([1.75, 2.0, 2.25, 2.5, 3.25]);
+        const ans = Math.round((a + b) * 100) / 100;
+        return {
+          prompt: { de: 'Rechne mit negativen Dezimalzahlen (über die 0)!', en: 'Add across zero with negative decimals!' },
+          expression: {
+            de: `${deDec(a)} + ${deDec(b)} = ?`,
+            en: `${enDec(a)} + ${enDec(b)} = ?`,
+          },
+          expected: { kind: 'decimal', numberValue: ans, allowNegative: true },
+          hint: {
+            de: `Starte bei ${deDec(a)}: Erst ${deDec(-a)} bis zur 0, dann den Rest nach rechts!`,
+            en: `Start at ${enDec(a)}: hop ${enDec(-a)} to 0, then continue right!`,
+          },
+          expectedSeconds: 16,
+        };
+      }
+      // +2: Stays negative (addition or subtraction)
+      const isSub = Math.random() < 0.5;
+      if (isSub) {
+        const a = pickOne([-0.5, -1.25, -1.5, 0.5, 0.75]);
+        const b = pickOne([1.25, 1.5, 2.25]);
+        const ans = Math.round((a - b) * 100) / 100;
+        return {
+          prompt: { de: 'Subtrahiere die rationalen Dezimalzahlen!', en: 'Subtract the signed decimals!' },
+          expression: {
+            de: `${deDec(a)} − ${deDec(b)} = ?`,
+            en: `${enDec(a)} − ${enDec(b)} = ?`,
+          },
+          expected: { kind: 'decimal', numberValue: ans, allowNegative: true },
+          hint: {
+            de: `Starte bei ${deDec(a)} auf der Zahlengeraden und geh ${deDec(b)} nach links!`,
+            en: `Start at ${enDec(a)} on the number line and move ${enDec(b)} to the left!`,
+          },
+          expectedSeconds: 18,
+        };
+      }
+      const a = -pickOne([2.25, 2.5, 3.25, 3.5]);
+      const b = pickOne([0.5, 0.75, 1.25, 1.5]);
       const ans = Math.round((a + b) * 100) / 100;
       return {
-        prompt: { de: 'Rechne mit negativen Dezimalzahlen!', en: 'Calculate with negative decimals!' },
-        expression: `${a} + ${b} = ?`,
+        prompt: { de: 'Addiere — das Ergebnis bleibt im Minus!', en: 'Add — the result stays negative!' },
+        expression: {
+          de: `${deDec(a)} + ${deDec(b)} = ?`,
+          en: `${enDec(a)} + ${enDec(b)} = ?`,
+        },
         expected: { kind: 'decimal', numberValue: ans, allowNegative: true },
         hint: {
-          de: `Starte bei ${a} auf der Zahlengeraden und geh ${b} nach rechts!`,
-          en: `Start at ${a} on the number line and move ${b} to the right!`,
+          de: `Starte bei ${deDec(a)} und geh ${deDec(b)} nach rechts — du bleibst links von 0!`,
+          en: `Start at ${enDec(a)} and move ${enDec(b)} right — you still stay left of 0!`,
         },
-        expectedSeconds: 16,
+        expectedSeconds: 18,
       };
     },
   },
@@ -718,14 +914,22 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Ein TRAPEZ hat zwei parallele Seiten a und c im Abstand h. Nimm den Durchschnitt der beiden Seiten und mal die Höhe: A = ½ · (a + c) · h!',
-          en: 'A TRAPEZOID has two parallel sides a and c separated by height h. Average the two parallel sides and multiply by height: A = ½ × (a + c) × h!',
+          de: 'Ein TRAPEZ hat zwei parallele Seiten a und c im senkrechten Abstand h. Nimm die mittlere Breite ½ · (a + c) — also genau den Durchschnitt von a und c — und multipliziere mit der Höhe h!',
+          en: 'A TRAPEZOID has two parallel sides a and c separated by perpendicular height h. Take the average width ½ × (a + c) and multiply by height h!',
+        },
+        example: {
+          de: 'a = 6, c = 4, h = 5   →   ½ · (6 + 4) · 5 = 5 · 5 = 25 cm²',
+          en: 'a = 6, c = 4, h = 5   →   ½ × (6 + 4) × 5 = 5 × 5 = 25 cm²',
         },
       },
       {
         text: {
-          de: 'Zusammengesetzte Flächen (z.B. ein L-förmiger Raum) zerlegst du einfach in 2 Rechtecke — oder nimmst das große Rechteck minus die fehlende Ecke (Zerlegen & Ergänzen)!',
+          de: 'Zusammengesetzte Flächen (z.B. ein L-förmiger Raum) zerlegst du einfach in 2 Rechtecke — oder nimmst das große Rechteck minus die ausgeschnittene Ecke!',
           en: 'For composite L-shaped rooms, split into 2 rectangles — or take the big rectangle minus the cutout corner!',
+        },
+        example: {
+          de: '(8 m · 6 m) − (3 m · 2 m) = 48 − 6 = 42 m²',
+          en: '(8 m × 6 m) − (3 m × 2 m) = 48 − 6 = 42 m²',
         },
       },
     ],
@@ -789,14 +993,32 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Bei VOLUMEN ist die Hochzahl 3 — darum ist die Umrechnungszahl 10 · 10 · 10 = 1000 (3 Nullen pro Schritt)! 1 m³ = 1000 dm³, und 1 dm³ = 1000 cm³.',
-          en: 'For VOLUME the exponent is 3 — so the conversion factor is 10 × 10 × 10 = 1000 (3 zeros per step)! 1 m³ = 1000 dm³, and 1 dm³ = 1000 cm³.',
+          de: 'Bei VOLUMEN ist die Hochzahl 3 — darum ist die Umrechnungszahl 10 · 10 · 10 = 1000 (3 Nullen pro Schritt)!',
+          en: 'For VOLUME the exponent is 3 — so the conversion factor is 10 × 10 × 10 = 1000 (3 zeros per step)!',
+        },
+        example: {
+          de: '1 m³ = 1000 dm³   |   1 dm³ = 1000 cm³',
+          en: '1 m³ = 1000 dm³   |   1 dm³ = 1000 cm³',
         },
       },
       {
         text: {
-          de: 'Der wichtigste Alltags-Zauber: 1 dm³ = genau 1 Liter (1 L)! Und 1 cm³ = 1 Milliliter (1 ml). Ein Aquarium von 5 dm × 3 dm × 4 dm fasst also 60 dm³ = 60 Liter!',
-          en: 'The best everyday rule: 1 dm³ = exactly 1 Liter (1 L)! And 1 cm³ = 1 milliliter (1 ml). A 5 dm × 3 dm × 4 dm aquarium holds 60 dm³ = 60 Liters!',
+          de: 'Der wichtigste Alltags-Zauber: 1 dm³ ist genau 1 Liter (1 L) und 1 cm³ ist 1 Milliliter (1 ml) — also hat 1 L genau 1000 ml! Ein Aquarium von 5 dm × 3 dm × 4 dm fasst 60 dm³ = 60 L.',
+          en: 'The best everyday bridge: 1 dm³ is exactly 1 Liter (1 L) and 1 cm³ is 1 milliliter (1 ml) — so 1 L = 1000 ml! A 5 dm × 3 dm × 4 dm aquarium holds 60 dm³ = 60 L.',
+        },
+        example: {
+          de: '1 dm³ = 1 L = 1000 ml   |   1 cm³ = 1 ml',
+          en: '1 dm³ = 1 L = 1000 ml   |   1 cm³ = 1 ml',
+        },
+      },
+      {
+        text: {
+          de: 'Zurück von cm³ zu Litern streichst du einfach 3 Nullen (geteilt durch 1000). Und bei gemischten Einheiten verwandelst du zuerst m³ in Liter und addierst dann die dm³ dazu!',
+          en: 'Going backwards from cm³ to Liters, just drop 3 zeros (divide by 1000). And for mixed units, convert m³ to Liters first, then add the dm³!',
+        },
+        example: {
+          de: '4000 cm³ = 4 L   |   2 m³ 350 dm³ = 2000 L + 350 L = 2350 L',
+          en: '4000 cm³ = 4 L   |   2 m³ 350 dm³ = 2000 L + 350 L = 2350 L',
         },
       },
     ],

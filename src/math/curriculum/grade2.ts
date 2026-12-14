@@ -18,14 +18,22 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Bei 37 + 25 rechnest du in zwei sauberen Sprüngen: Erst die Zehner (+20 → 57), dann die Einer (+5 → 62)!',
-          en: 'For 37 + 25, make two clean jumps: first the tens (+20 → 57), then the ones (+5 → 62)!',
+          de: 'Bei 37 + 25 rechnest du in sauberen Sprüngen: Erst die Zehner (37 + 20 = 57), dann die Einer über den Zehner (57 + 3 = 60, und noch + 2 = 62)!',
+          en: 'For 37 + 25, make clean jumps: first the tens (37 + 20 = 57), then bridge the ones across 60 (57 + 3 = 60, plus 2 = 62)!',
+        },
+        example: {
+          de: '37 + 25:  37 + 20 = 57   |   57 + 3 = 60,  60 + 2 = 62',
+          en: '37 + 25:  37 + 20 = 57   |   57 + 3 = 60,  60 + 2 = 62',
         },
       },
       {
         text: {
-          de: 'Bei Minus genauso: 63 − 28 → erst −20 (= 43), dann −8 (= 35)!',
-          en: 'Same for subtraction: 63 − 28 → first −20 (= 43), then −8 (= 35)!',
+          de: 'Bei Minus genauso: Für 63 − 28 erst die Zehner (63 − 20 = 43), dann die Einer über den Zehner zurück (43 − 3 = 40, und noch − 5 = 35)!',
+          en: 'Same for subtraction: for 63 − 28, first the tens (63 − 20 = 43), then bridge the ones back across 40 (43 − 3 = 40, minus 5 = 35)!',
+        },
+        example: {
+          de: '63 − 28:  63 − 20 = 43   |   43 − 3 = 40,  40 − 5 = 35',
+          en: '63 − 28:  63 − 20 = 43   |   43 − 3 = 40,  40 − 5 = 35',
         },
       },
     ],
@@ -34,31 +42,77 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
       en: 'Lumia nods: “Tens first, ones second — two-digit numbers become super easy!”',
     },
     generate(intensity: IntensityLevel) {
-      const sub = intensity >= 1 && Math.random() < 0.45;
+      const sub = intensity >= 1 && Math.random() < (intensity === 2 ? 0.55 : 0.45);
       if (sub) {
-        const a = randInt(42, 95);
-        const b = randInt(12, a - 10);
+        let a: number;
+        let b: number;
+        if (intensity === 2) {
+          // Harder +2: always bridges across a ten!
+          const aTens = randInt(5, 9);
+          const aOnes = randInt(1, 5);
+          a = aTens * 10 + aOnes;
+          const bTens = randInt(2, aTens - 2);
+          const bOnes = randInt(aOnes + 1, 9);
+          b = bTens * 10 + bOnes;
+        } else {
+          a = randInt(42, 85);
+          b = randInt(12, Math.min(39, a - 12));
+        }
+        const tens = Math.floor(b / 10) * 10;
+        const ones = b % 10;
         return {
           prompt: { de: 'Erst Zehner abziehen, dann Einer!', en: 'Subtract tens first, then ones!' },
           expression: `${a} − ${b} = ?`,
           expected: { kind: 'integer', numberValue: a - b },
-          hint: {
-            de: `${a} − ${Math.floor(b / 10) * 10} = ${a - Math.floor(b / 10) * 10}, dann noch − ${b % 10}.`,
-            en: `${a} − ${Math.floor(b / 10) * 10} = ${a - Math.floor(b / 10) * 10}, then subtract ${b % 10}.`,
-          },
+          hint:
+            ones === 0
+              ? {
+                  de: `${b} ist ein glatter Zehner: Ziehe einfach ${tens} ab!`,
+                  en: `${b} is a round ten: just subtract ${tens}!`,
+                }
+              : {
+                  de: `${a} − ${tens} = ${a - tens}, dann noch − ${ones}.`,
+                  en: `${a} − ${tens} = ${a - tens}, then subtract ${ones}.`,
+                },
           expectedSeconds: 13,
         };
       }
-      const a = intensity === -1 ? randInt(12, 45) : randInt(23, 64);
-      const b = intensity === -1 ? randInt(10, 30) : randInt(14, 99 - a);
+      let a: number;
+      let b: number;
+      if (intensity === -1) {
+        a = randInt(12, 45);
+        b = randInt(10, 30);
+      } else if (intensity === 0) {
+        a = randInt(23, 64);
+        b = randInt(14, 99 - a);
+      } else if (intensity === 1) {
+        a = randInt(25, 62);
+        b = randInt(15, 95 - a);
+      } else {
+        // Harder +2: always bridges across a ten while staying <= 99!
+        const aTens = randInt(2, 5);
+        const aOnes = randInt(5, 9);
+        a = aTens * 10 + aOnes;
+        const bTens = randInt(2, 8 - aTens);
+        const bOnes = randInt(10 - aOnes, 9);
+        b = bTens * 10 + bOnes;
+      }
+      const tens = Math.floor(b / 10) * 10;
+      const ones = b % 10;
       return {
         prompt: { de: 'Rechne im Zahlenraum bis 100!', en: 'Add within 100!' },
         expression: `${a} + ${b} = ?`,
         expected: { kind: 'integer', numberValue: a + b },
-        hint: {
-          de: `${a} + ${Math.floor(b / 10) * 10} = ${a + Math.floor(b / 10) * 10}, dann noch + ${b % 10}.`,
-          en: `${a} + ${Math.floor(b / 10) * 10} = ${a + Math.floor(b / 10) * 10}, then add ${b % 10}.`,
-        },
+        hint:
+          ones === 0
+            ? {
+                de: `${b} ist ein glatter Zehner: Zähle einfach ${tens} dazu!`,
+                en: `${b} is a round ten: just add ${tens}!`,
+              }
+            : {
+                de: `${a} + ${tens} = ${a + tens}, dann noch + ${ones}.`,
+                en: `${a} + ${tens} = ${a + tens}, then add ${ones}.`,
+              },
         expectedSeconds: 12,
       };
     },
@@ -79,15 +133,23 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Malnehmen ist schnelles Plusrechnen gleicher Gruppen! 3 · 4 heißt: 3 Reihen mit je 4 Kürbissen → 4 + 4 + 4 = 12.',
-          en: 'Multiplication is fast adding of equal groups! 3 × 4 means 3 rows of 4 pumpkins → 4 + 4 + 4 = 12.',
+          de: 'Malnehmen ist schnelles Plusrechnen gleicher Gruppen! 3 · 4 heißt: 3 Reihen mit je 4 Kürbissen → 4 + 4 + 4 = 12. Das Ergebnis heißt Produkt!',
+          en: 'Multiplication is fast adding of equal groups! 3 × 4 means 3 rows of 4 pumpkins → 4 + 4 + 4 = 12. The answer is called the product!',
+        },
+        example: {
+          de: '3 · 4 = 4 + 4 + 4 = 12',
+          en: '3 × 4 = 4 + 4 + 4 = 12',
         },
         diagram: { kind: 'array', rows: 3, cols: 4 },
       },
       {
         text: {
-          de: 'Tausch-Zauber: 3 · 4 ist immer gleich wie 4 · 3! Und mit den Kernaufgaben (·2, ·5, ·10) knackst du jede Reihe.',
-          en: 'Swap magic: 3 × 4 is always the same as 4 × 3! Core facts (×2, ×5, ×10) help unlock every table.',
+          de: 'Tausch-Zauber: 3 · 4 ist immer gleich wie 4 · 3! Und mit den Kernaufgaben (·2, ·5, ·10) knackst du jede Reihe: Für 7 · 4 rechnest du 5 · 4 + 2 · 4 = 20 + 8 = 28!',
+          en: 'Swap magic: 3 × 4 is always the same as 4 × 3! Core facts (×2, ×5, ×10) unlock every table: for 7 × 4, compute 5 × 4 + 2 × 4 = 20 + 8 = 28!',
+        },
+        example: {
+          de: '7 · 4 = 5 · 4 + 2 · 4 = 20 + 8 = 28',
+          en: '7 × 4 = 5 × 4 + 2 × 4 = 20 + 8 = 28',
         },
         diagram: { kind: 'array', rows: 4, cols: 3 },
       },
@@ -101,7 +163,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
         de: 'Lumia flüstert: „6 · 7 ... ich weiß 5 · 7 = 35, also ist 6 · 7 gleich 35 + 6 = 41?“ Hilf ihr!',
         en: 'Lumia whispers: “6 × 7 ... I know 5 × 7 = 35, so 6 × 7 is 35 + 6 = 41?” Fix her step!',
       },
-      expression: '6 · 7 = ?',
+      expression: { de: '6 · 7 = ?', en: '6 × 7 = ?' },
       expected: { kind: 'integer', numberValue: 42 },
       hint: {
         de: 'Du nimmst eine 7er-Reihe dazu, nicht 6! Also 35 + 7.',
@@ -126,7 +188,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
       }
       return {
         prompt: { de: 'Berechne das Produkt!', en: 'Calculate the product!' },
-        expression: `${r} · ${c} = ?`,
+        expression: { de: `${r} · ${c} = ?`, en: `${r} × ${c} = ?` },
         expected: { kind: 'integer', numberValue: r * c },
         hint: {
           de: `Denke an ${r} Gruppen mit je ${c} — oder nutze Nachbaraufgaben (z.B. 5 · ${c}).`,
@@ -153,15 +215,33 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Dividieren heißt gerecht aufteilen! 14 Goldmünzen auf 4 Piraten: Jeder bekommt 3 Münzen (3 · 4 = 12).',
-          en: 'Division means sharing fairly! 14 gold coins among 4 pirates: each gets 3 coins (3 × 4 = 12).',
+          de: 'Dividieren heißt gerecht aufteilen! Geht es genau auf, bleibt kein Rest: 12 : 4 = 3 (weil 3 · 4 = 12). Die 4 heißt Teiler (Divisor), das Ergebnis 3 nennt man Quotient!',
+          en: 'Division means sharing fairly! When it splits evenly, there is no remainder: 12 ÷ 4 = 3 (because 3 × 4 = 12). Here 4 is the divisor, and the answer 3 is the quotient!',
+        },
+        example: {
+          de: '12 : 4 = 3   (genau aufgehend, kein Rest)',
+          en: '12 ÷ 4 = 3   (exact division, no remainder)',
         },
         diagram: { kind: 'array', rows: 3, cols: 4 },
       },
       {
         text: {
-          de: 'Von 14 bleiben 14 − 12 = 2 Münzen übrig — das ist der Rest! Also: 14 : 4 = 3 Rest 2. Der Rest ist immer kleiner als der Teiler!',
-          en: 'Out of 14, 14 − 12 = 2 coins are left over — that’s the remainder! So 14 ÷ 4 = 3 R 2. The remainder is always smaller than the divisor!',
+          de: 'Bleibt etwas übrig? Zähle in der Reihe des Teilers bis zum größten passenden Vielfachen! Bei 14 : 4 passt 4, 8, 12 (16 ist zu groß!) → 3-mal, und 14 − 12 = 2 bleiben als Rest!',
+          en: 'Not an exact fit? Find the largest multiple of the divisor that fits! For 14 ÷ 4, count 4, 8, 12 (16 is too big!) → 3 times, with 14 − 12 = 2 left as the remainder!',
+        },
+        example: {
+          de: '14 : 4  →  4, 8, 12 (16 zu groß)  →  3 Rest 2',
+          en: '14 ÷ 4  →  4, 8, 12 (16 too big)  →  3 R 2',
+        },
+      },
+      {
+        text: {
+          de: 'Merke dir zwei Regeln: Der Rest ist immer kleiner als der Teiler (2 < 4)! Und mit der Mal-Probe prüfst du dein Ergebnis: 3 · 4 + 2 = 14.',
+          en: 'Remember two rules: the remainder is always smaller than the divisor (2 < 4)! And check your quotient with multiplication: 3 × 4 + 2 = 14.',
+        },
+        example: {
+          de: 'Rest 2 < Teiler 4   |   Probe: 3 · 4 + 2 = 14',
+          en: 'Remainder 2 < Divisor 4   |   Check: 3 × 4 + 2 = 14',
         },
       },
     ],
@@ -175,7 +255,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
         const q = randInt(2, 6);
         return {
           prompt: { de: 'Teile gerecht auf (ohne Rest)!', en: 'Share equally (no remainder)!' },
-          expression: `${d * q} : ${d} = ?`,
+          expression: { de: `${d * q} : ${d} = ?`, en: `${d * q} ÷ ${d} = ?` },
           expected: { kind: 'integer', numberValue: q },
           hint: {
             de: `Welche Zahl mal ${d} ergibt ${d * q}?`,
@@ -190,7 +270,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
       const dividend = d * q + rem;
       return {
         prompt: { de: 'Bestimme Ergebnis und Rest!', en: 'Find the quotient and remainder!' },
-        expression: `${dividend} : ${d} = ?`,
+        expression: { de: `${dividend} : ${d} = ?`, en: `${dividend} ÷ ${d} = ?` },
         expected: { kind: 'remainder', quotient: q, remainder: rem },
         hint: {
           de: `Wie oft passt ${d} ganz in ${dividend}? ${q} · ${d} = ${q * d}, wie viel fehlt bis ${dividend}?`,
@@ -214,14 +294,32 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Eine Stunde hat genau 60 Minuten! Eine halbe Stunde sind 30 Minuten, eine Viertelstunde 15 Minuten.',
-          en: 'One hour has exactly 60 minutes! Half an hour is 30 minutes, a quarter hour is 15 minutes.',
+          de: 'Eine Stunde (kurz: h) hat genau 60 Minuten (min)! Also sind 1 h = 60 min, 2 h = 120 min und 3 h = 180 min. Eine halbe Stunde hat 30 min, eine Viertelstunde 15 min.',
+          en: 'One hour (short: h) has exactly 60 minutes (min)! So 1 h = 60 min, 2 h = 120 min, and 3 h = 180 min. Half an hour is 30 min, and a quarter hour is 15 min.',
+        },
+        example: {
+          de: '1 h = 60 min   |   2 h = 120 min   |   3 h = 180 min',
+          en: '1 h = 60 min   |   2 h = 120 min   |   3 h = 180 min',
         },
       },
       {
         text: {
-          de: 'Für Zeitspannen hüpfst du erst zur vollen Stunde: Von 14:40 bis 15:15 → erst +20 min (15:00), dann +15 min = 35 Minuten!',
-          en: 'For time spans, hop to the full hour first: from 14:40 to 15:15 → +20 min (15:00), then +15 min = 35 minutes!',
+          de: 'Bleibt die Stunde gleich (z.B. 10:15 bis 10:35), ziehst du einfach ab: 35 − 15 = 20 min! Über die volle Stunde (14:40 bis 15:15) hüpfst du erst zu 15:00 (+20 min) und dann +15 min = 35 min!',
+          en: 'In the same hour (like 10:15 to 10:35), just subtract: 35 − 15 = 20 min! Across a full hour (14:40 to 15:15), hop to 15:00 (+20 min), then +15 min = 35 min!',
+        },
+        example: {
+          de: '10:15 → 10:35: 35 − 15 = 20 min   |   14:40 → 15:15: 20 + 15 = 35 min',
+          en: '10:15 → 10:35: 35 − 15 = 20 min   |   14:40 → 15:15: 20 + 15 = 35 min',
+        },
+      },
+      {
+        text: {
+          de: 'Bei längeren Zeitspannen über mehrere Stunden machst du 3 saubere Sprünge! Von 14:40 bis 16:30: Erst +20 min bis 15:00, dann +60 min bis 16:00, dann +30 min bis 16:30 → 20 + 60 + 30 = 110 min!',
+          en: 'For multi-hour spans, make 3 clean hops! From 14:40 to 16:30: +20 min to 15:00, +60 min to 16:00, then +30 min to 16:30 → 20 + 60 + 30 = 110 min!',
+        },
+        example: {
+          de: '14:40 → 15:00 (+20) → 16:00 (+60) → 16:30 (+30) = 110 min',
+          en: '14:40 → 15:00 (+20) → 16:00 (+60) → 16:30 (+30) = 110 min',
         },
       },
     ],
@@ -252,6 +350,36 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
       const endH = Math.floor(endTotal / 60);
       const endM = endTotal % 60;
       const fmt = (h: number, m: number) => `${h}:${String(m).padStart(2, '0')}`;
+      const toNextHour = 60 - startM;
+      const fullHoursBetween = Math.max(0, endH - startH - 1);
+      let hint: { de: string; en: string };
+      if (startH === endH) {
+        hint = {
+          de: `Beide Zeiten liegen in derselben Stunde: Rechne einfach ${endM} − ${startM} min!`,
+          en: `Both times are in the same hour: just subtract ${endM} − ${startM} min!`,
+        };
+      } else if (fullHoursBetween > 0) {
+        hint =
+          endM === 0
+            ? {
+                de: `Erst +${toNextHour} min bis ${startH + 1}:00, dann +${fullHoursBetween * 60} min bis ${endH}:00!`,
+                en: `First +${toNextHour} min to ${startH + 1}:00, then +${fullHoursBetween * 60} min to ${endH}:00!`,
+              }
+            : {
+                de: `3 Sprünge: +${toNextHour} min bis ${startH + 1}:00, +${fullHoursBetween * 60} min bis ${endH}:00, dann +${endM} min!`,
+                en: `3 hops: +${toNextHour} min to ${startH + 1}:00, +${fullHoursBetween * 60} min to ${endH}:00, then +${endM} min!`,
+              };
+      } else if (endM === 0) {
+        hint = {
+          de: `Von ${fmt(startH, startM)} bis ${endH}:00 fehlen genau 60 − ${startM} min!`,
+          en: `From ${fmt(startH, startM)} to ${endH}:00 is simply 60 − ${startM} min!`,
+        };
+      } else {
+        hint = {
+          de: `Erst von ${fmt(startH, startM)} bis ${startH + 1}:00 sind es ${toNextHour} min, dann noch +${endM} min!`,
+          en: `First from ${fmt(startH, startM)} to ${startH + 1}:00 is ${toNextHour} min, then +${endM} min!`,
+        };
+      }
       return {
         prompt: {
           de: 'Wie viele Minuten dauert der Zauber?',
@@ -259,10 +387,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
         },
         expression: `${fmt(startH, startM)} → ${fmt(endH, endM)}`,
         expected: { kind: 'integer', numberValue: span, unit: 'min' },
-        hint: {
-          de: `Erst von ${fmt(startH, startM)} bis ${startH + 1}:00 sind es ${60 - startM} min!`,
-          en: `First from ${fmt(startH, startM)} to ${startH + 1}:00 is ${60 - startM} min!`,
-        },
+        hint,
         expectedSeconds: 14,
       };
     },
@@ -287,11 +412,29 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
           de: '1 Euro (€) ist genau gleich viel wert wie 100 Cent (ct)! Zwei 50-Cent-Münzen ergeben also 1 €.',
           en: '1 Euro (€) equals exactly 100 Cents (ct)! So two 50-cent coins make 1 €.',
         },
+        example: {
+          de: '1 € = 100 ct   |   2 € = 200 ct   |   5 € = 500 ct',
+          en: '1 € = 100 ct   |   2 € = 200 ct   |   5 € = 500 ct',
+        },
       },
       {
         text: {
-          de: 'Rückgeld-Trick: Wenn ein Zaubertrank 13 € kostet und du mit 20 € bezahlst, ergänze bis 20: 13 + 7 = 20 → 7 € Rückgeld!',
-          en: 'Change trick: if a potion costs 13 € and you pay with 20 €, count up to 20: 13 + 7 = 20 → 7 € change!',
+          de: 'Gemischte Beträge wandelst du in zwei Teilen um: 3 € 75 ct = 300 ct + 75 ct = 375 ct! Und beim Rückgeld zählst du einfach hoch: Kostet ein Trank 13 € und du gibst 20 €, ergänze 13 + 7 = 20 → 7 € Rückgeld!',
+          en: 'Convert mixed amounts in two parts: 3 € 75 ct = 300 ct + 75 ct = 375 ct! For simple change, count up: if a potion costs 13 € and you pay 20 €, count 13 + 7 = 20 → 7 € change!',
+        },
+        example: {
+          de: '3 € 75 ct = 300 ct + 75 ct = 375 ct   |   20 € − 13 € = 7 €',
+          en: '3 € 75 ct = 300 ct + 75 ct = 375 ct   |   20 € − 13 € = 7 €',
+        },
+      },
+      {
+        text: {
+          de: 'Rückgeld mit dreistelligen Cent-Beträgen klappt in 2 Sprüngen! Bei 500 ct − 175 ct hüpfst du erst +25 ct bis 200 ct, dann +300 ct bis 500 ct → zusammen 25 + 300 = 325 ct!',
+          en: '3-digit cent change works in 2 clean jumps! For 500 ct − 175 ct, jump +25 ct to 200 ct, then +300 ct to 500 ct → 25 + 300 = 325 ct!',
+        },
+        example: {
+          de: '500 ct − 175 ct:  +25 ct (→ 200 ct) + 300 ct (→ 500 ct) = 325 ct',
+          en: '500 ct − 175 ct:  +25 ct (→ 200 ct) + 300 ct (→ 500 ct) = 325 ct',
         },
       },
     ],
@@ -378,14 +521,32 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'In einer Strichliste bündeln wir immer 5 Striche zu einem Päckchen (|||| mit Querstrich = 5). 3 Päckchen + 2 einzelne Striche sind 3 · 5 + 2 = 17!',
-          en: 'In a tally list, we bundle every 5 marks into a neat group of 5. 3 bundles + 2 single marks = 3 × 5 + 2 = 17!',
+          de: 'In einer Strichliste bündeln wir immer 5 Striche zu einem Päckchen: 卌 = 5! Zähle in 5er-Sprüngen: 卌 卌 卌 || sind 5, 10, 15 und 2 einzelne Striche → 15 + 2 = 17!',
+          en: 'In a tally list, every 5 marks form one bundle: 卌 = 5! Skip-count by 5s: 卌 卌 卌 || is 5, 10, 15 plus 2 single marks → 15 + 2 = 17!',
+        },
+        example: {
+          de: '卌 = 5   |   卌 卌 卌 || = 5, 10, 15 + 2 = 17',
+          en: '卌 = 5   |   卌 卌 卌 || = 5, 10, 15 + 2 = 17',
         },
       },
       {
         text: {
-          de: 'Beim Zufall (z.B. Murmeln im Beutel) gilt: Von welcher Farbe MEHR Murmeln drin sind, die zieht man WAHRSCHEINLICHER!',
-          en: 'For chance (like marbles in a bag): whichever color has MORE marbles is MORE LIKELY to be picked!',
+          de: 'Beim Zufall (z.B. Murmeln im Beutel) gilt: Von welcher Farbe MEHR Murmeln drin sind, die zieht man WAHRSCHEINLICHER! Vergleiche einfach die Anzahlen mit <, = oder >.',
+          en: 'For chance (like marbles in a bag): whichever color has MORE marbles is MORE LIKELY to be picked! Just compare the counts using <, =, or >.',
+        },
+        example: {
+          de: 'Rot 7 > Blau 4   |   Rot 3 < Blau 6   |   Rot 5 = Blau 5',
+          en: 'Red 7 > Blue 4   |   Red 3 < Blue 6   |   Red 5 = Blue 5',
+        },
+      },
+      {
+        text: {
+          de: 'Beispiel: Bei 6 roten und 9 blauen Kugeln ist 6 < 9 — also ist die Chance für Rot kleiner (<) als für Blau! Bei gleich vielen (8 und 8) sind beide Chancen genau gleich (=).',
+          en: 'Example: with 6 red and 9 blue marbles, 6 < 9 — so the chance of Red is smaller (<) than Blue! With equal counts (8 and 8), both chances are equal (=).',
+        },
+        example: {
+          de: 'Chance(Rot 6) < Chance(Blau 9)   |   Chance(Rot 8) = Chance(Blau 8)',
+          en: 'Chance(Red 6) < Chance(Blue 9)   |   Chance(Red 8) = Chance(Blue 8)',
         },
       },
     ],
@@ -408,21 +569,31 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
           expression: `${tallyStr}  →  ?`,
           expected: { kind: 'integer', numberValue: total },
           hint: {
-            de: `Rechne ${bundles} · 5 + ${singles}.`,
-            en: `Calculate ${bundles} × 5 + ${singles}.`,
+            de: `Jedes 卌 zählt 5: Rechne ${bundles} · 5 + ${singles}.`,
+            en: `Each 卌 equals 5: calculate ${bundles} × 5 + ${singles}.`,
           },
           expectedSeconds: 10,
         };
       }
-      const red = randInt(2, 9);
-      const blue = randInt(2, 9);
+      const red = intensity === 2 ? randInt(10, 24) : randInt(2, 9);
+      const blue =
+        intensity === 2
+          ? Math.random() < 0.25
+            ? red
+            : Math.max(6, red + pickOne([-4, -3, -2, -1, 1, 2, 3, 4]))
+          : Math.random() < 0.25
+            ? red
+            : randInt(2, 9);
       const op = red < blue ? '<' : red > blue ? '>' : '=';
       return {
         prompt: {
           de: `Im Beutel sind ${red} rote und ${blue} blaue Kugeln. Vergleiche die Chance (Rot □ Blau)!`,
           en: `A bag has ${red} red and ${blue} blue marbles. Compare the chance (Red □ Blue)!`,
         },
-        expression: `Chance(Rot ${red})  □  Chance(Blau ${blue})`,
+        expression: {
+          de: `Chance(Rot ${red})  □  Chance(Blau ${blue})`,
+          en: `Chance(Red ${red})  □  Chance(Blue ${blue})`,
+        },
         expected: { kind: 'compare', compareOp: op },
         hint: {
           de: 'Mehr Kugeln einer Farbe bedeutet größere Gewinnchance!',
@@ -450,12 +621,26 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
           de: 'Wie groß ist ein Boden oder Teppich? Lege ihn mit gleich großen Einheits-Quadraten (Fliesen) aus und zähle sie! 3 Reihen mit je 5 Fliesen = 15 Quadrate.',
           en: 'How big is a floor or rug? Tile it with equal unit squares and count them! 3 rows of 5 tiles = 15 squares.',
         },
+        example: {
+          de: '5 · 3 Fliesen = 15 Quadrate',
+          en: '5 × 3 tiles = 15 squares',
+        },
         diagram: { kind: 'rectangle-area', width: 5, height: 3, unit: '□', ask: 'area' },
       },
       {
         text: {
-          de: 'Wenn ein Raum eine Ecke weniger hat, zählst du einfach das volle Rechteck und ziehst die fehlenden Fliesen ab!',
-          en: 'If a room is missing a corner, count the full rectangle and subtract the missing tiles!',
+          de: 'Wenn ein Raum eine ausgeschnittene Ecke hat, berechnest du erst das volle Rechteck und ziehst danach die fehlenden Fliesen ab!',
+          en: 'If a room has a cutout corner, first count the full rectangle and then subtract the missing tiles!',
+        },
+      },
+      {
+        text: {
+          de: 'Klammern bedeuten: „Rechne das zuerst!“ Bei (5 · 4) − 2 rechnest du erst das volle Rechteck (5 · 4 = 20) und ziehst dann 2 fehlende Fliesen ab → 20 − 2 = 18!',
+          en: 'Parentheses mean “do this first!” For (5 × 4) − 2, first find the full rectangle (5 × 4 = 20), then subtract 2 missing tiles → 20 − 2 = 18!',
+        },
+        example: {
+          de: '(5 · 4) − 2 = 20 − 2 = 18',
+          en: '(5 × 4) − 2 = 20 − 2 = 18',
         },
       },
     ],
@@ -464,8 +649,6 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
       en: 'Lumia counts floor tiles: “Rows times columns — way faster than counting one by one!”',
     },
     generate(intensity: IntensityLevel) {
-      const w = intensity === -1 ? randInt(2, 4) : randInt(3, intensity === 2 ? 7 : 6);
-      const h = intensity === -1 ? randInt(2, 3) : randInt(2, intensity === 2 ? 6 : 5);
       if (intensity >= 2) {
         const w2 = randInt(5, 8);
         const h2 = randInt(4, 7);
@@ -475,7 +658,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
             de: 'Rechteck mit ausgeschnittener Ecke — wie viele Einheits-Quadrate?',
             en: 'Rectangle with cutout corner — how many unit squares?',
           },
-          expression: `(${w2} × ${h2}) − ${cut} = ?`,
+          expression: { de: `(${w2} · ${h2}) − ${cut} = ?`, en: `(${w2} × ${h2}) − ${cut} = ?` },
           expected: { kind: 'integer', numberValue: w2 * h2 - cut },
           hint: {
             de: `Volles Rechteck: ${w2} · ${h2} = ${w2 * h2}. Jetzt − ${cut}!`,
@@ -484,12 +667,14 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
           expectedSeconds: 13,
         };
       }
+      const w = intensity === -1 ? randInt(2, 4) : intensity === 0 ? randInt(3, 5) : randInt(5, 8);
+      const h = intensity === -1 ? randInt(2, 3) : intensity === 0 ? randInt(2, 4) : randInt(4, 6);
       return {
         prompt: {
-          de: `Wie viele Einheits-Quadrate passen genau in das Rechteck (${w} × ${h})?`,
+          de: `Wie viele Einheits-Quadrate passen genau in das Rechteck (${w} · ${h})?`,
           en: `How many unit squares tile this ${w} × ${h} rectangle?`,
         },
-        expression: `${w} × ${h} Fliesen = ?`,
+        expression: { de: `${w} · ${h} Fliesen = ?`, en: `${w} × ${h} tiles = ?` },
         expected: { kind: 'integer', numberValue: w * h },
         hint: {
           de: `${h} Reihen mit je ${w} Quadraten!`,

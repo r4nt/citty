@@ -24,6 +24,7 @@ import {
   IntensityLevel,
   MathBranch,
   MathRiddle,
+  resolveExpr,
   SkullRating,
   SpellDef,
 } from '../math/types';
@@ -726,10 +727,11 @@ export class CurriculumPreviewUI {
     prompt.textContent = pick(riddle.prompt, lang);
     container.appendChild(prompt);
 
-    if (riddle.expression.trim().length > 0) {
+    const exprText = resolveExpr(riddle.expression, lang);
+    if (exprText.trim().length > 0) {
       const expr = document.createElement('div');
       expr.className = 'riddle-expression';
-      expr.textContent = preventAwkwardMathBreaks(riddle.expression);
+      expr.textContent = preventAwkwardMathBreaks(exprText);
       container.appendChild(expr);
     }
 
@@ -1455,10 +1457,11 @@ export class CurriculumPreviewUI {
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
     riddleCard.appendChild(pr);
-    if (riddle.expression.trim().length > 0) {
+    const battleExprText = resolveExpr(riddle.expression, lang);
+    if (battleExprText.trim().length > 0) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = preventAwkwardMathBreaks(riddle.expression);
+      ex.textContent = preventAwkwardMathBreaks(battleExprText);
       riddleCard.appendChild(ex);
     }
 

@@ -23,6 +23,7 @@ import {
   IntensityLevel,
   MathBranch,
   MathRiddle,
+  resolveExpr,
   SkullRating,
   SpellDef,
 } from '../math/types';
@@ -1722,10 +1723,11 @@ export class StoryModalUI {
         riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
       pr.textContent = pick(riddle.prompt, lang);
       spellCard.appendChild(pr);
-      if (riddle.expression.trim().length > 0) {
+      const dummyExpr = resolveExpr(riddle.expression, lang);
+      if (dummyExpr.trim().length > 0) {
         const ex = document.createElement('div');
         ex.className = 'riddle-expression';
-        ex.textContent = preventAwkwardMathBreaks(riddle.expression);
+        ex.textContent = preventAwkwardMathBreaks(dummyExpr);
         spellCard.appendChild(ex);
       }
 
@@ -1948,10 +1950,11 @@ export class StoryModalUI {
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
     card.appendChild(pr);
-    if (riddle.expression.trim().length > 0) {
+    const exprStr = resolveExpr(riddle.expression, lang);
+    if (exprStr.trim().length > 0) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = preventAwkwardMathBreaks(riddle.expression);
+      ex.textContent = preventAwkwardMathBreaks(exprStr);
       card.appendChild(ex);
     }
 
@@ -2152,10 +2155,11 @@ export class StoryModalUI {
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
     card.appendChild(pr);
-    if (riddle.expression.trim().length > 0) {
+    const exprStr = resolveExpr(riddle.expression, lang);
+    if (exprStr.trim().length > 0) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = preventAwkwardMathBreaks(riddle.expression);
+      ex.textContent = preventAwkwardMathBreaks(exprStr);
       card.appendChild(ex);
     }
 
@@ -2347,10 +2351,11 @@ export class StoryModalUI {
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
     card.appendChild(pr);
-    if (riddle.expression.trim().length > 0) {
+    const exprStr = resolveExpr(riddle.expression, lang);
+    if (exprStr.trim().length > 0) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = preventAwkwardMathBreaks(riddle.expression);
+      ex.textContent = preventAwkwardMathBreaks(exprStr);
       card.appendChild(ex);
     }
 
@@ -2487,7 +2492,7 @@ export class StoryModalUI {
         : `Show Lumia the right answer (${pick(spell.name, lang)}):`;
     const ex = document.createElement('div');
     ex.className = 'riddle-expression';
-    ex.textContent = preventAwkwardMathBreaks(mistake.expression);
+    ex.textContent = preventAwkwardMathBreaks(resolveExpr(mistake.expression, lang));
     card.append(pr, ex);
 
     if (m.feedback) {
@@ -2661,10 +2666,11 @@ export class StoryModalUI {
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
     card.appendChild(pr);
-    if (riddle.expression.trim().length > 0) {
+    const exprStr = resolveExpr(riddle.expression, lang);
+    if (exprStr.trim().length > 0) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = preventAwkwardMathBreaks(riddle.expression);
+      ex.textContent = preventAwkwardMathBreaks(exprStr);
       card.appendChild(ex);
     }
 

@@ -9,7 +9,7 @@ import {
   validateSkillGraphDAG,
 } from '../curriculum';
 import { AdaptivePacingEngine } from '../pacing';
-import type { ExpectedAnswer, IntensityLevel, SkullRating } from '../types';
+import { type ExpectedAnswer, type IntensityLevel, resolveExpr, type SkullRating } from '../types';
 import { StructuredUserAnswer, validateAnswer } from '../validator';
 
 function toCorrectUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
@@ -151,14 +151,17 @@ describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () =>
           expect(wp!.hint.de).not.toContain('NaN');
           expect(wp!.hint.en).not.toContain('NaN');
           // Word problems must NEVER leak an arithmetic/algebraic equation or numbers in `expression`!
-          expect(
-            spoilerOpPattern.test(wp!.expression),
-            `Word problem "${id}" (${intensity}) leaked op in expression: "${wp!.expression}"`,
-          ).toBe(false);
-          expect(
-            /\d/.test(wp!.expression),
-            `Word problem "${id}" (${intensity}) leaked numbers in expression: "${wp!.expression}"`,
-          ).toBe(false);
+          for (const lang of ['de', 'en'] as const) {
+            const exprText = resolveExpr(wp!.expression, lang);
+            expect(
+              spoilerOpPattern.test(exprText),
+              `Word problem "${id}" (${intensity}, ${lang}) leaked op in expression: "${exprText}"`,
+            ).toBe(false);
+            expect(
+              /\d/.test(exprText),
+              `Word problem "${id}" (${intensity}, ${lang}) leaked numbers in expression: "${exprText}"`,
+            ).toBe(false);
+          }
           expect(
             validateAnswer(wp!.expected, toCorrectUserAnswer(wp!.expected)).correct,
             `Word problem "${id}" (${intensity}) failed correct-answer validation`,

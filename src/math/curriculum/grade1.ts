@@ -96,9 +96,24 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Umkehraufgaben-Trick: 9 − 4 = 5, weil 5 + 4 = 9 ist!',
-          en: 'Reverse-check trick: 9 − 4 = 5 because 5 + 4 = 9!',
+          de: 'Umkehraufgaben-Trick (Plus-Probe): Frage dich bei 9 − 4, welche Zahl plus 4 genau 9 ergibt! Genau: 5 + 4 = 9, also ist 9 − 4 = 5!',
+          en: 'Missing-addend check: for 9 − 4, ask what number plus 4 makes 9! Exactly 5 + 4 = 9, so 9 − 4 = 5!',
         },
+        example: {
+          de: '9 − 4 = 5   |   Probe: 5 + 4 = 9',
+          en: '9 − 4 = 5   |   Check: 5 + 4 = 9',
+        },
+      },
+      {
+        text: {
+          de: 'Bei Zahlen über 10 hüpfst du erst zurück bis zur 10! Zerlege bei 14 − 6 die 6 in 4 + 2: Erst 14 − 4 = 10, dann noch 10 − 2 = 8!',
+          en: 'For numbers above 10, hop back to 10 first! For 14 − 6, split 6 into 4 + 2: first 14 − 4 = 10, then 10 − 2 = 8!',
+        },
+        example: {
+          de: '14 − 6  →  14 − 4 = 10   |   10 − 2 = 8',
+          en: '14 − 6  →  14 − 4 = 10   |   10 − 2 = 8',
+        },
+        diagram: { kind: 'number-line', min: 4, max: 16, start: 14, jump: -6 },
       },
     ],
     fairyCheckNote: {
@@ -137,14 +152,32 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Das hungrige Krokodil-Maul schnappt immer nach der GRÖSSEREN Zahl: 8 > 5 und 3 < 9!',
-          en: 'The hungry crocodile mouth ALWAYS opens toward the BIGGER number: 8 > 5 and 3 < 9!',
+          de: 'Das Kästchen □ bedeutet: Wähle <, = oder >! Das hungrige Krokodil-Maul schnappt immer nach der GRÖSSEREN Zahl: 8 > 5 und 3 < 9!',
+          en: 'The box □ means: choose <, =, or >! The hungry crocodile mouth ALWAYS opens toward the BIGGER number: 8 > 5 and 3 < 9!',
+        },
+        example: {
+          de: '8 > 5   |   3 < 9',
+          en: '8 > 5   |   3 < 9',
         },
       },
       {
         text: {
           de: 'Sind beide Seiten gleich groß (wie 6 und 6, oder 4 + 2 und 6), nutzen wir das Gleichheitszeichen =.',
           en: 'If both sides have the exact same value (like 6 and 6, or 4 + 2 and 6), we use the equals sign =.',
+        },
+        example: {
+          de: '6 = 6   |   4 + 2 = 6',
+          en: '6 = 6   |   4 + 2 = 6',
+        },
+      },
+      {
+        text: {
+          de: 'Steht links eine Aufgabe wie 7 + 4 □ 10, löst du sie in 2 Schritten! Schritt 1: Rechne links aus (7 + 4 = 11). Schritt 2: Vergleiche 11 mit 10 → 11 > 10!',
+          en: 'When the left side has a sum like 7 + 4 □ 10, solve it in 2 steps! Step 1: Compute 7 + 4 = 11. Step 2: Compare 11 with 10 → 11 > 10!',
+        },
+        example: {
+          de: '7 + 4 □ 10  →  11 □ 10  →  11 > 10',
+          en: '7 + 4 □ 10  →  11 □ 10  →  11 > 10',
         },
       },
     ],
@@ -205,6 +238,10 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
           de: 'Bei 8 + 5 machen wir erst die 10 voll! Wie viel fehlt der 8 noch bis zur 10? Genau: 2!',
           en: 'For 8 + 5, first fill up to 10! How much does 8 need to reach 10? Exactly 2!',
         },
+        example: {
+          de: '8 + 2 = 10',
+          en: '8 + 2 = 10',
+        },
         diagram: { kind: 'ten-frame', filledA: 8, filledB: 2, highlightBridge: true },
       },
       {
@@ -212,7 +249,22 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
           de: 'Wir zerlegen die 5 in 2 + 3. Erst 8 + 2 = 10, und dann 10 + 3 = 13! Blitzschnell ohne Fingerzählen!',
           en: 'Split 5 into 2 + 3. First 8 + 2 = 10, then 10 + 3 = 13! Super fast without counting on fingers!',
         },
+        example: {
+          de: '8 + 5  →  8 + 2 = 10   |   10 + 3 = 13',
+          en: '8 + 5  →  8 + 2 = 10   |   10 + 3 = 13',
+        },
         diagram: { kind: 'number-line', min: 6, max: 16, start: 8, jump: 5 },
+      },
+      {
+        text: {
+          de: 'Genauso klappt Minus über die 10 zurück! Zerlege bei 15 − 8 die 8 in 5 + 3: Schritt 1 zurück zur 10 (15 − 5 = 10), Schritt 2 den Rest wegnehmen (10 − 3 = 7)!',
+          en: 'Subtracting back across 10 works the same way! For 15 − 8, split 8 into 5 + 3: Step 1 hop back to 10 (15 − 5 = 10), Step 2 subtract the rest (10 − 3 = 7)!',
+        },
+        example: {
+          de: '15 − 8  →  15 − 5 = 10   |   10 − 3 = 7',
+          en: '15 − 8  →  15 − 5 = 10   |   10 − 3 = 7',
+        },
+        diagram: { kind: 'number-line', min: 4, max: 16, start: 15, jump: -8 },
       },
     ],
     fairyCheckNote: {
@@ -296,12 +348,30 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
           de: 'Verdoppeln heißt: die Zahl zweimal nehmen! Das Doppelte von 6 ist 6 + 6 = 12.',
           en: 'Doubling means taking the number twice! Double of 6 is 6 + 6 = 12.',
         },
+        example: {
+          de: '6 + 6 = 12',
+          en: '6 + 6 = 12',
+        },
         diagram: { kind: 'array', rows: 2, cols: 6 },
       },
       {
         text: {
-          de: 'Halbieren ist genau umgekehrt: Teile gerecht in 2 gleich große Hälften! Die Hälfte von 14 ist 7.',
-          en: 'Halving is the exact reverse: split fairly into 2 equal halves! Half of 14 is 7.',
+          de: 'Halbieren ist genau umgekehrt: Teile gerecht in 2 gleich große Hälften! Frage dich bei 14, welche Zahl mit sich selbst 14 ergibt: 14 = 7 + 7, also ist die Hälfte von 14 gleich 7!',
+          en: 'Halving is the exact reverse: split fairly into 2 equal halves! For 14, ask which number added to itself makes 14: 14 = 7 + 7, so half of 14 is 7!',
+        },
+        example: {
+          de: '14 = 7 + 7  →  Hälfte von 14 = 7',
+          en: '14 = 7 + 7  →  Half of 14 = 7',
+        },
+      },
+      {
+        text: {
+          de: 'Bei zweistelligen Zahlen spalte in Zehner und Einer! Verdoppeln: 15 + 15 = 20 + 10 = 30. Halbieren: Bei 38 ist die Hälfte von 30 gleich 15 und die Hälfte von 8 gleich 4 → 15 + 4 = 19!',
+          en: 'For 2-digit numbers, split into tens and ones! Doubling: 15 + 15 = 20 + 10 = 30. Halving 38: half of 30 is 15 plus half of 8 is 4 → 15 + 4 = 19!',
+        },
+        example: {
+          de: '15 + 15 = 20 + 10 = 30   |   Hälfte von 38 = 15 + 4 = 19',
+          en: '15 + 15 = 20 + 10 = 30   |   Half of 38 = 15 + 4 = 19',
         },
       },
     ],
@@ -321,14 +391,22 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
               : randInt(11, 25);
       if (askHalf) {
         const total = n * 2;
+        const tens = Math.floor(total / 10) * 10;
+        const ones = total % 10;
         return {
           prompt: { de: 'Was ist die Hälfte?', en: 'What is half of this number?' },
-          expression: `½ von ${total} = ?`,
+          expression: { de: `Hälfte von ${total} = ?`, en: `Half of ${total} = ?` },
           expected: { kind: 'integer', numberValue: n },
-          hint: {
-            de: `Welche Zahl ergibt mit sich selbst addiert ${total}?`,
-            en: `Which number added to itself makes ${total}?`,
-          },
+          hint:
+            total >= 20 && ones > 0
+              ? {
+                  de: `Spalte ${total} in ${tens} + ${ones}: Hälfte von ${tens} (${tens / 2}) plus Hälfte von ${ones} (${ones / 2})!`,
+                  en: `Split ${total} into ${tens} + ${ones}: half of ${tens} (${tens / 2}) plus half of ${ones} (${ones / 2})!`,
+                }
+              : {
+                  de: `Welche Zahl ergibt mit sich selbst addiert ${total}?`,
+                  en: `Which number added to itself makes ${total}?`,
+                },
           expectedSeconds: 9,
         };
       }
@@ -359,14 +437,32 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Geometrische Figuren erkennt man an ihren Ecken und Seiten: Ein Dreieck hat 3 Ecken, ein Viereck/Quadrat hat 4, ein Fünfeck 5, ein Sechseck 6!',
-          en: 'You recognize shapes by their corners and sides: a triangle has 3, a square/quadrilateral has 4, a pentagon 5, a hexagon 6!',
+          de: 'Geometrische Figuren erkennt man an ihren Ecken und Seiten: Ein Dreieck hat 3 Ecken, ein Quadrat und ein Rechteck haben 4, ein Fünfeck 5, ein Sechseck 6!',
+          en: 'You recognize shapes by their corners and sides: a triangle has 3, a square and a rectangle each have 4, a pentagon 5, a hexagon 6!',
+        },
+        example: {
+          de: 'Dreieck = 3   |   Quadrat & Rechteck = 4   |   Fünfeck = 5   |   Sechseck = 6',
+          en: 'Triangle = 3   |   Square & Rectangle = 4   |   Pentagon = 5   |   Hexagon = 6',
         },
       },
       {
         text: {
           de: 'In einem Muster wiederholt sich eine feste Regel! Zum Beispiel: 2, 4, 6, 8, … — immer +2, also kommt 10!',
           en: 'In a pattern, a steady rule repeats! For example: 2, 4, 6, 8, … — always +2, so next is 10!',
+        },
+        example: {
+          de: '2, 4, 6, 8, ?  →  immer +2  →  10',
+          en: '2, 4, 6, 8, ?  →  always +2  →  10',
+        },
+      },
+      {
+        text: {
+          de: 'Wie entdeckst du die Sprung-Größe? Ziehe zwei Nachbarzahlen voneinander ab! Bei 12, 19, 26 rechnest du 19 − 12 = 7 → immer +7, also 26 + 7 = 33!',
+          en: 'How do you find the step size? Subtract two neighboring numbers! For 12, 19, 26 compute 19 − 12 = 7 → always +7, so 26 + 7 = 33!',
+        },
+        example: {
+          de: '12, 19, 26, ?  →  19 − 12 = +7  →  26 + 7 = 33',
+          en: '12, 19, 26, ?  →  19 − 12 = +7  →  26 + 7 = 33',
         },
       },
     ],
@@ -389,11 +485,11 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
             de: `Wie viele Ecken hat ein ${s.de}?`,
             en: `How many corners does a ${s.en} have?`,
           },
-          expression: `${s.de} / ${s.en} → ?`,
+          expression: { de: `${s.de} → ?`, en: `${s.en} → ?` },
           expected: { kind: 'integer', numberValue: s.corners },
           hint: {
-            de: 'Zähle die Spitzen der Figur (Drei-eck = 3, Vier-eck = 4, ...).',
-            en: 'Count the corners of the shape (triangle = 3, square = 4, pentagon = 5, hexagon = 6).',
+            de: 'Zähle die Spitzen der Figur (Dreieck = 3, Quadrat & Rechteck = 4, Fünfeck = 5, Sechseck = 6).',
+            en: 'Count the corners of the shape (triangle = 3, square & rectangle = 4, pentagon = 5, hexagon = 6).',
           },
           expectedSeconds: 8,
         };

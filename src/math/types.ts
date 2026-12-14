@@ -1,4 +1,10 @@
-import type { BiText } from '../i18n/strings';
+import type { BiText, Lang } from '../i18n/strings';
+
+export type LocalizableText = string | BiText;
+
+export function resolveExpr(expr: LocalizableText, lang: Lang): string {
+  return typeof expr === 'string' ? expr : expr[lang];
+}
 
 export type IntensityLevel = -1 | 0 | 1 | 2;
 export type SkullRating = 0 | 1 | 2;
@@ -29,7 +35,14 @@ export type VisualDiagram =
     }
   | { kind: 'rectangle-area'; width: number; height: number; unit: string; ask: 'area' | 'perimeter' }
   | { kind: 'balance-scale'; leftLabel: string; rightLabel: string; stepNote?: BiText }
-  | { kind: 'angle-triangle'; a: number; b: number; cLabel: string };
+  | {
+      kind: 'angle-triangle';
+      a: number;
+      b: number;
+      cLabel: string;
+      aLabel?: string;
+      bLabel?: string;
+    };
 
 export type EquationTermInit =
   | { kind: 'x'; coeff: number }
@@ -69,6 +82,8 @@ export interface ExpectedAnswer {
   kind: InputKind;
   /** Used for integer / decimal */
   numberValue?: number;
+  /** Optional list of equally valid integer answers (e.g. any missing digit making a number divisible by 3) */
+  acceptedNumbers?: readonly number[];
   /** Used for remainder */
   quotient?: number;
   remainder?: number;
@@ -95,7 +110,7 @@ export interface ExpectedAnswer {
 
 export interface MathRiddle {
   prompt: BiText;
-  expression: string;
+  expression: LocalizableText;
   expected: ExpectedAnswer;
   hint: BiText;
   diagram?: VisualDiagram;
@@ -142,7 +157,7 @@ export interface SpellDef {
   /** Optional cute mistake Lumia makes during the Act 3 study session so the player can coach her! */
   lumiaMistake?: {
     wrongAttempt: BiText;
-    expression: string;
+    expression: LocalizableText;
     expected: ExpectedAnswer;
     hint: BiText;
   };

@@ -11,7 +11,7 @@ import {
   LEHRPLAN_BY_CODE,
   LEHRPLAN_ITEMS,
 } from '../curriculum';
-import { computeSpellPower, ExpectedAnswer, IntensityLevel } from '../types';
+import { computeSpellPower, ExpectedAnswer, IntensityLevel, resolveExpr } from '../types';
 import { StructuredUserAnswer, validateAnswer } from '../validator';
 
 function toCorrectUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
@@ -126,8 +126,12 @@ describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
 
         for (let seed = 0; seed < 15; seed++) {
           const riddle = spell.generate(intensity);
-          expect(riddle.expression).not.toContain('NaN');
-          expect(riddle.expression).not.toContain('undefined');
+          const exprDe = resolveExpr(riddle.expression, 'de');
+          const exprEn = resolveExpr(riddle.expression, 'en');
+          expect(exprDe).not.toContain('NaN');
+          expect(exprDe).not.toContain('undefined');
+          expect(exprEn).not.toContain('NaN');
+          expect(exprEn).not.toContain('undefined');
           expect(riddle.prompt.de).not.toContain('NaN');
           expect(riddle.prompt.en).not.toContain('NaN');
           expect(riddle.hint.de).not.toContain('NaN');
@@ -146,7 +150,7 @@ describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
           const ok = validateAnswer(riddle.expected, toCorrectUserAnswer(riddle.expected));
           expect(
             ok.correct,
-            `${spell.id} intensity=${intensity} expr="${riddle.expression}"`,
+            `${spell.id} intensity=${intensity} expr="${exprEn}"`,
           ).toBe(true);
 
           const bad = validateAnswer(riddle.expected, toWrongUserAnswer(riddle.expected));
@@ -158,6 +162,97 @@ describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
         const lm = spell.lumiaMistake;
         expect(validateAnswer(lm.expected, toCorrectUserAnswer(lm.expected)).correct).toBe(true);
         expect(validateAnswer(lm.expected, toWrongUserAnswer(lm.expected)).correct).toBe(false);
+      }
+    }
+  });
+
+  it('guards all 7 curriculum audit bug fixes and prevents German leaks in English expressions across all 59 spells', () => {
+    const byId = new Map(CURRICULUM_SPELLS.map((s) => [s.id, s]));
+
+    // 1. g4-divisibility (+1): all 3 valid digits for divisibility by 3 are accepted!
+    const g4Div = byId.get('g4-divisibility')!;
+    for (let i = 0; i < 15; i++) {
+      const r = g4Div.generate(1);
+      expect(r.expected.acceptedNumbers?.length).toBe(3);
+      for (const d of r.expected.acceptedNumbers!) {
+        expect(validateAnswer(r.expected, { text: String(d) }).correct).toBe(true);
+      }
+      const wrongDigit = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((d) => !r.expected.acceptedNumbers!.includes(d))!;
+      expect(validateAnswer(r.expected, { text: String(wrongDigit) }).correct).toBe(false);
+    }
+
+    // 2. g7-expand-factor (+1): prompt matches inner bracket (?) expected answer
+    const g7Exp = byId.get('g7-expand-factor')!;
+    for (let i = 0; i < 15; i++) {
+      const r = g7Exp.generate(1);
+      expect(r.prompt.de).not.toContain('schreibe als');
+      expect(r.prompt.en.toLowerCase()).toContain('bracket');
+      expect(validateAnswer(r.expected, { text: r.expected.termExpr! }).correct).toBe(true);
+    }
+
+    // 3. g7-angles (+2): angle-triangle diagram must NOT spoil the answer base°!
+    const g7Ang = byId.get('g7-angles')!;
+    for (let i = 0; i < 15; i++) {
+      const r = g7Ang.generate(2);
+      expect(r.diagram?.kind).toBe('angle-triangle');
+      if (r.diagram?.kind === 'angle-triangle') {
+        expect(r.diagram.aLabel).toBe('α = ?');
+        expect(r.diagram.bLabel).toBe('β = α');
+        expect(r.diagram.aLabel).not.toContain(String(r.expected.numberValue));
+      }
+    }
+
+    // 4. g7-congruence-thales (0..+2): 90° sits at top vertex C (cLabel) and β = ? at bLabel
+    const g7Th = byId.get('g7-congruence-thales')!;
+    for (const lvl of [0, 1, 2] as const) {
+      const r = g7Th.generate(lvl);
+      expect(r.diagram?.kind).toBe('angle-triangle');
+      if (r.diagram?.kind === 'angle-triangle') {
+        expect(r.diagram.cLabel).toBe('90°');
+        expect(r.diagram.bLabel).toBe('β = ?');
+      }
+    }
+
+    // 5. g5-coords-geom (-1 & +2): strictly positive distance & pure German DE hint
+    const g5Geo = byId.get('g5-coords-geom')!;
+    for (let i = 0; i < 20; i++) {
+      const r1 = g5Geo.generate(-1);
+      expect(r1.expected.numberValue).toBeGreaterThanOrEqual(2);
+      const r2 = g5Geo.generate(2);
+      expect(r2.hint.de).not.toContain('Add the');
+    }
+
+    // 6. g5-area-units lumiaMistake: DE & EN both discuss 4 m²
+    const g5Area = byId.get('g5-area-units')!;
+    expect(g5Area.lumiaMistake?.wrongAttempt.de).toContain('4 m²');
+    expect(g5Area.lumiaMistake?.wrongAttempt.en).toContain('4 m²');
+
+    // 7. g2-time (0): same-hour spans never hint jumping past the end hour
+    const g2Time = byId.get('g2-time')!;
+    for (let i = 0; i < 30; i++) {
+      const r = g2Time.generate(0);
+      const exprEn = resolveExpr(r.expression, 'en');
+      const m = exprEn.match(/^(\d+):(\d+)\s*→\s*(\d+):(\d+)$/);
+      if (m && m[1] === m[3]) {
+        const nextHour = `${Number(m[1]) + 1}:00`;
+        expect(r.hint.en).not.toContain(nextHour);
+        expect(r.hint.de).not.toContain(nextHour);
+      }
+    }
+
+    // 8. Zero German words leaked into ANY English riddle expression across all 59 spells × 4 intensities!
+    const germanLeakRe =
+      /\b(von|Fliesen|Quersumme|Spiegel|Würfel|Quader|Dreieck|Scheitelwinkel|Z-Winkel|Daten|Spannweite|Modalwert|Sortiert|Differenz|Gesamt|für|Hälfte|ist durch|teilbar)\b/;
+    for (const spell of CURRICULUM_SPELLS) {
+      for (const lvl of [-1, 0, 1, 2] as const) {
+        for (let seed = 0; seed < 8; seed++) {
+          const r = spell.generate(lvl);
+          const exprEn = resolveExpr(r.expression, 'en');
+          expect(
+            germanLeakRe.test(exprEn),
+            `German leak in EN expression of ${spell.id} (${lvl}): "${exprEn}"`,
+          ).toBe(false);
+        }
       }
     }
   });
