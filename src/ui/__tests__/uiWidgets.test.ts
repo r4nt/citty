@@ -374,4 +374,383 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(document.querySelector('.spell-category-pill')).not.toBeNull();
     story.close();
   });
+
+  it('exercises Equation Solver brackets (2-slot resolve), x-toggle, Undo/Hint/Guide, keyboard input, error states, and full Teacher Demo replay', () => {
+    let solvedAns: StructuredUserAnswer | null = null;
+    const w = createEquationSolverWidget(
+      {
+        left: [{ kind: 'bracket', mult: 3, xCoeff: 1, constVal: 2 }],
+        right: [
+          { kind: 'x', coeff: 1 },
+          { kind: 'const', value: 14 },
+        ],
+        targetX: 4,
+      },
+      'en',
+      (a) => {
+        solvedAns = a;
+      },
+    );
+    document.body.appendChild(w.element);
+
+    const clickDigit = (d: string) => {
+      const btn = [...w.element.querySelectorAll<HTMLButtonElement>('.eq-digit-key')].find(
+        (b) => b.textContent?.trim() === d,
+      )!;
+      btn.click();
+    };
+    const clickOp = (lbl: string) => {
+      const btn = [...w.element.querySelectorAll<HTMLButtonElement>('.eq-op-btn')].find(
+        (b) => b.textContent?.trim() === lbl,
+      )!;
+      btn.click();
+    };
+    const clickHelper = (contains: string) => {
+      const btn = [...w.element.querySelectorAll<HTMLButtonElement>('.eq-helper-row .mini-btn')].find(
+        (b) => b.textContent?.includes(contains),
+      )!;
+      btn.click();
+    };
+
+    // Trying to apply without picking an op shows friendly error feedback
+    w.element.querySelector<HTMLButtonElement>('.eq-apply-btn')!.click();
+    expect(w.element.querySelector('.math-feedback.error')).not.toBeNull();
+
+    // Test Hint & Step Guide toggle buttons
+    clickHelper('Hint');
+    expect(w.element.querySelector('.math-feedback.info')).not.toBeNull();
+    clickHelper('Step Guide');
+    expect(w.element.querySelector('.eq-coach-card')).not.toBeNull();
+    clickHelper('Step Guide'); // turn back off
+
+    // Click bracket tile -> opens 2-slot mental-math resolution panel!
+    w.element.querySelector<HTMLButtonElement>('.eq-pan:first-child .eq-tile')!.click();
+    expect(w.element.querySelectorAll('.eq-resolve-slot').length).toBe(2);
+
+    // Cancel and reopen bracket challenge
+    const cancelBtn = [...w.element.querySelectorAll<HTMLButtonElement>('.mini-btn')].find((b) =>
+      b.textContent?.includes('Cancel'),
+    )!;
+    cancelBtn.click();
+    expect(w.element.querySelector('.eq-resolve-panel')).toBeNull();
+    w.element.querySelector<HTMLButtonElement>('.eq-pan:first-child .eq-tile')!.click();
+
+    // Try keypad ±, /, ⌫, then enter WRONG values (3 and 9) -> error feedback
+    clickDigit('3');
+    clickDigit('±');
+    clickDigit('±');
+    clickDigit('/');
+    clickDigit('⌫');
+    // Switch to slot 2 by clicking second slot button
+    w.element.querySelectorAll<HTMLButtonElement>('.eq-resolve-slot')[1].click();
+    clickDigit('9');
+    w.element.querySelector<HTMLButtonElement>('.eq-confirm-btn')!.click();
+    expect(w.element.querySelector('.math-feedback.error')).not.toBeNull();
+
+    // Fix slot 2 to 6 via keyboard Backspace + '6' + Enter!
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '6', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    // Expanded to 3x and +6!
+    expect(w.element.querySelectorAll('.eq-pan:first-child .eq-tile').length).toBe(2);
+
+    // Trying to combine unlike terms (3x and +6) gives error feedback
+    const leftAfterExpand = w.element.querySelectorAll<HTMLButtonElement>('.eq-pan:first-child .eq-tile');
+    leftAfterExpand[0].click();
+    leftAfterExpand[1].click();
+    expect(w.element.querySelector('.math-feedback.error')).not.toBeNull();
+
+    // Apply -x to both sides using op-bar x-toggle + keypad digits/±/frac/⌫
+    clickOp('−');
+    w.element.querySelector<HTMLButtonElement>('.eq-x-toggle')!.click();
+    clickDigit('1');
+    clickDigit('±');
+    clickDigit('±');
+    clickDigit('/');
+    clickDigit('⌫');
+    w.element.querySelector<HTMLButtonElement>('.eq-apply-btn')!.click();
+    // Undo brings it right back!
+    clickHelper('Undo');
+    expect(w.element.querySelectorAll('.eq-pan:first-child .eq-tile').length).toBe(2);
+
+    // Keyboard shortcuts on main solve bar: '-' then 'x' then 'Enter'
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '-', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(w.element.querySelectorAll('.eq-pan:first-child .eq-tile').length).toBe(3);
+
+    // clear() & getAnswer() before solved
+    w.clear();
+    expect(w.getAnswer()).toEqual({ solvedEquationX: undefined });
+    expect(solvedAns).toBeNull();
+    w.dispose();
+
+    // Run Teacher Demo for 2x + 3 = 11 all the way to solved + click Replay Walkthrough!
+    let demoDone = false;
+    const demo = createEquationSolverWidget(
+      {
+        left: [
+          { kind: 'x', coeff: 2 },
+          { kind: 'const', value: 3 },
+        ],
+        right: [{ kind: 'const', value: 11 }],
+        targetX: 4,
+      },
+      'en',
+      () => {
+        demoDone = true;
+      },
+      { mode: 'teacher-demo', teacherName: 'Griselda' },
+    );
+    document.body.appendChild(demo.element);
+    let guard = 0;
+    while (!demoDone && guard++ < 40) {
+      const stepBtn = demo.element.querySelector<HTMLButtonElement>('.eq-demo-step-btn');
+      if (!stepBtn) break;
+      stepBtn.click();
+    }
+    expect(demoDone).toBe(true);
+    // Replay button appears after completion and resets demo cleanly!
+    const replayBtn = [...demo.element.querySelectorAll<HTMLButtonElement>('.mini-btn')].find((b) =>
+      b.textContent?.includes('Replay'),
+    )!;
+    expect(replayBtn).toBeDefined();
+    replayBtn.click();
+    expect(demo.element.querySelector('.eq-demo-step-btn')).not.toBeNull();
+    demo.dispose();
+  });
+
+  it('completes full Written Multiplication (with carries & column addition) and Written Division (with remainder & keyboard) widgets', () => {
+    // 1. Full Written Multiplication: 23 * 14 = 322
+    let multAns: StructuredUserAnswer | null = null;
+    const multW = createWrittenMultWidget({ a: 23, b: 14, product: 322 }, 'en', (a) => {
+      multAns = a;
+    });
+    document.body.appendChild(multW.element);
+
+    const tapMultKey = (k: string) => {
+      [...multW.element.querySelectorAll<HTMLButtonElement>('.eq-digit-key')]
+        .find((b) => b.textContent?.trim() === k)!
+        .click();
+    };
+    const okMult = () => multW.element.querySelector<HTMLButtonElement>('.wc-ok-btn')!.click();
+
+    // Empty submit + wrong answer error feedback + backspace
+    okMult();
+    expect(multW.element.querySelector('.math-feedback.error')).not.toBeNull();
+    tapMultKey('9');
+    tapMultKey('⌫');
+    tapMultKey('9');
+    okMult();
+    expect(multW.element.querySelector('.math-feedback.error')).not.toBeNull();
+    tapMultKey('⌫');
+
+    // Row 0 (1*3=3, 1*2=2) via keypad & keyboard
+    tapMultKey('3');
+    okMult();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    // Row 1 (4*3=12 -> carry pill renders!, 4*2+1=9)
+    tapMultKey('1');
+    tapMultKey('2');
+    okMult();
+    expect(multW.element.querySelector('.wc-carry-pill')).not.toBeNull();
+    tapMultKey('9');
+    okMult();
+
+    // Column addition phase (0+2=2, 3+9=12 -> carry row renders!, 2+1=3)
+    expect(multW.element.querySelector('.wc-mult-sum-line')).not.toBeNull();
+    tapMultKey('2');
+    okMult();
+    tapMultKey('1');
+    tapMultKey('2');
+    okMult();
+    tapMultKey('3');
+    okMult();
+
+    // Explicit confirm button submits { solvedWrittenResult: 322 }
+    expect(multAns).toBeNull();
+    multW.element.querySelector<HTMLButtonElement>('.eq-confirm-btn')!.click();
+    expect(multAns).toEqual({ solvedWrittenResult: 322 });
+    expect(multW.getAnswer()).toEqual({ solvedWrittenResult: 322 });
+    multW.clear();
+    multW.dispose();
+
+    // 2. Written Division with Remainder (1345 : 251 = 5 R 90) + keyboard & error feedback
+    let divRemAns: StructuredUserAnswer | null = null;
+    const divW = createWrittenDivWidget(
+      { dividend: 1345, divisor: 251, quotient: 5, remainder: 90 },
+      'en',
+      (a) => {
+        divRemAns = a;
+      },
+    );
+    document.body.appendChild(divW.element);
+
+    // Wrong guess shows error feedback, Backspace clears it cleanly
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '6', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(divW.element.querySelector('.math-feedback.error')).not.toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
+
+    // Solve via keyboard: 5, 1255, 90, then Enter to confirm!
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    for (const ch of '1255') window.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    for (const ch of '99') window.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    // Remainder badge displays "R 90"
+    expect(divW.element.querySelector('.wc-rem-badge')?.textContent).toContain('90');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(divRemAns).toEqual({ solvedWrittenResult: 5, solvedWrittenRemainder: 90 });
+    expect(divW.getAnswer()).toEqual({ solvedWrittenResult: 5 });
+    divW.clear();
+    divW.dispose();
+  });
+
+  it('covers Structured Math Input kinds (fraction, remainder, decimal, negative, prefix/unit, keyboard & WASD isolation)', () => {
+    const tap = (root: HTMLElement, k: string) => {
+      [...root.querySelectorAll<HTMLButtonElement>('.math-key')]
+        .find((b) => b.textContent?.trim() === k)!
+        .click();
+    };
+
+    // 1. Fraction: slot click + '/' keypad + keyboard + Enter
+    let fracAns: StructuredUserAnswer | null = null;
+    const frac = createStructuredMathInput({ kind: 'fraction', num: 3, den: 4 }, 'en', (a) => {
+      fracAns = a;
+    });
+    document.body.appendChild(frac.element);
+    tap(frac.element, '3');
+    tap(frac.element, '/');
+    tap(frac.element, '5');
+    tap(frac.element, '⌫');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(fracAns).toEqual({ numText: '3', denText: '4' });
+    // Clicking numerator/denominator slots directly & clear()
+    const fracSlots = frac.element.querySelectorAll<HTMLElement>('.math-slot');
+    fracSlots[0].click();
+    fracSlots[1].click();
+    frac.clear();
+    expect(frac.getAnswer()).toEqual({ numText: '', denText: '' });
+    frac.dispose();
+
+    // 2. Remainder: R key, slot clicks, backspace jumping back from rem -> quot, keyboard 'r'
+    let remAns: StructuredUserAnswer | null = null;
+    const rem = createStructuredMathInput({ kind: 'remainder', quotient: 7, remainder: 2 }, 'en', (a) => {
+      remAns = a;
+    });
+    document.body.appendChild(rem.element);
+    tap(rem.element, '7');
+    tap(rem.element, 'R');
+    // Backspace when rem is empty jumps back to quot!
+    tap(rem.element, '⌫');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(remAns).toEqual({ quotientText: '7', remainderText: '2' });
+    const remSlots = rem.element.querySelectorAll<HTMLElement>('.math-slot');
+    remSlots[0].click();
+    remSlots[1].click();
+    rem.dispose();
+
+    // 3. Decimal with prefix & unit + German comma + negative integer with ±
+    let decAns: StructuredUserAnswer | null = null;
+    const dec = createStructuredMathInput(
+      { kind: 'decimal', numberValue: 3.5, prefix: '≈', unit: 'cm' },
+      'de',
+      (a) => {
+        decAns = a;
+      },
+    );
+    document.body.appendChild(dec.element);
+    expect(dec.element.querySelector('.math-prefix')?.textContent).toBe('≈');
+    expect(dec.element.querySelector('.math-unit')?.textContent).toBe('cm');
+    tap(dec.element, '3');
+    tap(dec.element, ',');
+    tap(dec.element, ','); // duplicate decimal ignored
+    tap(dec.element, '5');
+    dec.element.querySelector<HTMLButtonElement>('.math-submit-btn')!.click();
+    expect(decAns).toEqual({ text: '3,5' });
+    dec.dispose();
+
+    let negAns: StructuredUserAnswer | null = null;
+    const neg = createStructuredMathInput(
+      { kind: 'integer', numberValue: -12, allowNegative: true },
+      'en',
+      (a) => {
+        negAns = a;
+      },
+    );
+    document.body.appendChild(neg.element);
+    tap(neg.element, '1');
+    tap(neg.element, '2');
+    tap(neg.element, '±');
+    // Test WASD isolation does not leak to bubbling window listeners!
+    let leakedW = false;
+    const onLeak = () => {
+      leakedW = true;
+    };
+    window.addEventListener('keydown', onLeak, false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'w', code: 'KeyW', bubbles: true }));
+    window.removeEventListener('keydown', onLeak, false);
+    expect(leakedW).toBe(false);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(negAns).toEqual({ text: '-12' });
+    neg.dispose();
+
+    // 4. Compare keyboard shortcut & Term keyboard + router delegation for equation/written-div/written-mult
+    let cmpKey: StructuredUserAnswer | null = null;
+    const cmp = createStructuredMathInput({ kind: 'compare', compareOp: '<' }, 'en', (a) => {
+      cmpKey = a;
+    });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '<', bubbles: true }));
+    expect(cmpKey).toEqual({ compareOp: '<' });
+    cmp.clear();
+    cmp.focus();
+    cmp.dispose();
+
+    let termAns: StructuredUserAnswer | null = null;
+    const term = createStructuredMathInput({ kind: 'term', termExpr: '2x-3' }, 'en', (a) => {
+      termAns = a;
+    });
+    for (const k of ['2', 'x', '-', '3']) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    }
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(termAns).toEqual({ text: '2x-3' });
+    term.dispose();
+
+    // Delegated factories via createStructuredMathInput
+    const dEq = createStructuredMathInput(
+      {
+        kind: 'equation',
+        equationSpec: { left: [{ kind: 'x', coeff: 1 }], right: [{ kind: 'const', value: 5 }], targetX: 5 },
+      },
+      'en',
+      () => {},
+    );
+    const dDiv = createStructuredMathInput(
+      { kind: 'written-div', writtenDivSpec: { dividend: 24, divisor: 4, quotient: 6 } },
+      'en',
+      () => {},
+    );
+    const dMult = createStructuredMathInput(
+      { kind: 'written-mult', writtenMultSpec: { a: 12, b: 11, product: 132 } },
+      'en',
+      () => {},
+    );
+    expect(dEq.element.className).toContain('eq-solver');
+    expect(dDiv.element.className).toContain('wc-wrap');
+    expect(dMult.element.className).toContain('wc-wrap');
+    dEq.dispose();
+    dDiv.dispose();
+    dMult.dispose();
+  });
 });

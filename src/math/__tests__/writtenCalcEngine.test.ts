@@ -5,6 +5,7 @@ import {
   createWrittenDivState,
   createWrittenMultState,
   getWrittenDivPrompt,
+  getWrittenMultActiveCol,
   getWrittenMultPrompt,
   isWrittenDivComplete,
   isWrittenMultComplete,
@@ -254,5 +255,55 @@ describe('Interactive Written Multiplication Engine (Schriftliches Multipliziere
         expect(Number(mst.sumRow.join(''))).toBe(mSpec.product);
       }
     }
+  });
+
+  it('covers prompt generation across all phases (with/without carries) and invalid input guards for division & multiplication', () => {
+    // Written Division guards & prompts
+    const dSt = createWrittenDivState(744, 6);
+    expect(submitWrittenDivInput(dSt, -1).ok).toBe(false);
+    expect(submitWrittenDivInput(dSt, 1.5).ok).toBe(false);
+    expect(submitWrittenDivInput(dSt, 12).ok).toBe(false); // > 9 quotient digit
+    expect(triggerBringDown(dSt).ok).toBe(false); // wrong phase
+    expect(getWrittenDivPrompt(dSt).en).toContain('6');
+    submitWrittenDivInput(dSt, 1);
+    expect(getWrittenDivPrompt(dSt).en).toContain('1');
+    submitWrittenDivInput(dSt, 6);
+    expect(getWrittenDivPrompt(dSt).en).toContain('7');
+    submitWrittenDivInput(dSt, 1);
+    expect(getWrittenDivPrompt(dSt).en.toLowerCase()).toContain('bring it down');
+    triggerBringDown(dSt);
+    // Finish fast and verify calling submit after done returns ok: false
+    submitWrittenDivInput(dSt, 2);
+    submitWrittenDivInput(dSt, 12);
+    submitWrittenDivInput(dSt, 2);
+    triggerBringDown(dSt);
+    submitWrittenDivInput(dSt, 4);
+    submitWrittenDivInput(dSt, 24);
+    submitWrittenDivInput(dSt, 0);
+    expect(submitWrittenDivInput(dSt, 0).ok).toBe(false);
+
+    // Written Multiplication prompts (partial with carry, add without carry, add with carry) & active col
+    const mSt = createWrittenMultState(23, 14);
+    expect(submitWrittenMultInput(mSt, -2).ok).toBe(false);
+    expect(submitWrittenMultInput(mSt, 2.5).ok).toBe(false);
+    expect(getWrittenMultPrompt(mSt).en).toContain('1 × 3');
+    submitWrittenMultInput(mSt, 3);
+    submitWrittenMultInput(mSt, 2);
+    // Now row 1: 4*3 = 12 -> sets carry = 1!
+    submitWrittenMultInput(mSt, 12);
+    expect(getWrittenMultPrompt(mSt).en).toContain('carry');
+    submitWrittenMultInput(mSt, 9);
+    // Now phase === 'add'
+    expect(mSt.phase).toBe('add');
+    expect(getWrittenMultActiveCol(mSt)).toBe(2);
+    expect(getWrittenMultPrompt(mSt).en).toContain('Add column');
+    expect(submitWrittenMultInput(mSt, 99).ok).toBe(false); // wrong sum without carry
+    submitWrittenMultInput(mSt, 2);
+    submitWrittenMultInput(mSt, 12); // sets carry = 1 in add phase!
+    expect(getWrittenMultPrompt(mSt).en).toContain('carry 1');
+    expect(submitWrittenMultInput(mSt, 2).ok).toBe(false); // forgot carry in add phase
+    submitWrittenMultInput(mSt, 3);
+    expect(isWrittenMultComplete(mSt)).toBe(true);
+    expect(submitWrittenMultInput(mSt, 0).ok).toBe(false); // already done
   });
 });

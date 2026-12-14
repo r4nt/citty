@@ -65,5 +65,41 @@ describe('Structured Math Validator', () => {
     // Rejects invalid characters / code injection safely
     expect(validateAnswer(exp1, { text: 'process.exit(1)' }).correct).toBe(false);
     expect(validateAnswer(exp1, { text: '2x + ' }).correct).toBe(false);
+
+    // Unary plus and explicit multiplication in terms
+    expect(validateAnswer(exp1, { text: '+2 * x + 6' }).correct).toBe(true);
+    expect(validateAnswer(exp1, { text: '2 * (x + +3)' }).correct).toBe(true);
+    expect(validateAnswer(exp1, { text: '2 *' }).correct).toBe(false);
+  });
+
+  it('validates equation, written-div, and written-mult answers via both widget tokens and text fallback', () => {
+    const eqExp: ExpectedAnswer = {
+      kind: 'equation',
+      equationSpec: {
+        left: [{ kind: 'x', coeff: 1 }, { kind: 'const', value: 2 }],
+        right: [{ kind: 'const', value: 7 }],
+        targetX: 5,
+      },
+    };
+    expect(validateAnswer(eqExp, { solvedEquationX: 5 }).correct).toBe(true);
+    expect(validateAnswer(eqExp, { solvedEquationX: 4 }).correct).toBe(false);
+    expect(validateAnswer(eqExp, { text: '5' }).correct).toBe(true);
+    expect(validateAnswer(eqExp, { text: 'abc' }).correct).toBe(false);
+
+    const divExp: ExpectedAnswer = {
+      kind: 'written-div',
+      writtenDivSpec: { dividend: 744, divisor: 6, quotient: 124 },
+    };
+    expect(validateAnswer(divExp, { solvedWrittenResult: 124 }).correct).toBe(true);
+    expect(validateAnswer(divExp, { text: '124' }).correct).toBe(true);
+    expect(validateAnswer(divExp, { text: 'nope' }).correct).toBe(false);
+
+    const multExp: ExpectedAnswer = {
+      kind: 'written-mult',
+      writtenMultSpec: { a: 23, b: 14, product: 322 },
+    };
+    expect(validateAnswer(multExp, { solvedWrittenResult: 322 }).correct).toBe(true);
+    expect(validateAnswer(multExp, { text: '322' }).correct).toBe(true);
+    expect(validateAnswer(multExp, { text: '' }).correct).toBe(false);
   });
 });

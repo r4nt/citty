@@ -21,6 +21,9 @@ describe('Monster, Mini-Boss & Endboss Scaling Invariants', () => {
     expect(scaleMonsterLife(3, 0.65, best)).toBeLessThanOrEqual(5);
     expect(scaleMonsterLife(3, 0.85, best)).toBeLessThanOrEqual(5);
     expect(scaleMonsterLife(3, 1.0, best)).toBeLessThanOrEqual(5);
+    // Higher-tier roaming monsters scale up cleanly to 6 & 7!
+    expect(scaleMonsterLife(5, 1.2, best)).toBe(6);
+    expect(scaleMonsterLife(7, 1.4, best)).toBe(7);
 
     // Grade 1 Endboss: 15 HP in 5 turns -> winnable with 3x⚡5 or 5x⚡3!
     const boss = computeEndbossConfig(best);

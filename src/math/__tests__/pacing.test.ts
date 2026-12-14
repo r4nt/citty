@@ -138,4 +138,126 @@ describe('Adaptive Pacing Engine & 4-Card Spell Choice Picker', () => {
       });
     }
   });
+
+  it('covers slow 0-skull, 1-skull rung promotion, 2-skull consolidation, rung-0 decline, wardrobe slots, and fallback choices', () => {
+    const store = new Map<string, string>();
+    const prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+        removeItem: (k: string) => store.delete(k),
+        clear: () => store.clear(),
+      },
+    });
+
+    try {
+      const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
+      engine.reset();
+
+      // Intensity getter/setter fallback for non-track spell + track default
+      expect(engine.getIntensity('g1-add-10')).toBe(0);
+      expect(engine.getIntensity('custom-spell')).toBe(0);
+      engine.setIntensity('custom-spell', 1);
+      expect(engine.getIntensity('custom-spell')).toBe(1);
+
+      // Wardrobe getEquipped across all 4 slots
+      expect(engine.getEquipped('hat')).toBeNull();
+      expect(engine.getEquipped('outfit')).toBeNull();
+      expect(engine.getEquipped('shoes')).toBeNull();
+      expect(engine.getEquipped('face')).toBe('classic');
+
+      // Decline at rung 0 of add-sub track -> stays at rung 0 with Calm (-1)
+      const dec0 = engine.recordTrial(0, {
+        spellId: 'g1-add-10',
+        branch: 'arithmetic',
+        basePower: 3,
+        rating: 'declined',
+        solveSeconds: 0,
+        expectedSeconds: 10,
+        retries: 0,
+      });
+      expect(dec0.recommendedIntensity).toBe(-1);
+      expect(dec0.reason.en.toLowerCase()).toContain('calm');
+
+      // Decline on unknown spell (no trackInfo fallback)
+      const decUnknown = engine.recordTrial(0, {
+        spellId: 'non-existent-spell',
+        branch: 'arithmetic',
+        basePower: 5,
+        rating: 'declined',
+        solveSeconds: 0,
+        expectedSeconds: 10,
+        retries: 0,
+      });
+      expect(decUnknown.recommendedIntensity).toBe(-1);
+
+      // Slow 0-skull on rung 0 -> advances 1 rung
+      const slow0 = engine.recordTrial(0, {
+        spellId: 'g1-add-10',
+        branch: 'arithmetic',
+        basePower: 3,
+        rating: 0,
+        solveSeconds: 18,
+        expectedSeconds: 10,
+        retries: 0,
+      });
+      expect(slow0.reason.en).toContain('0 Skulls');
+
+      // 1-skull twice on rung 1: first raises intensity 0 -> +1, second promotes to rung 2!
+      const rung1Id = 'g1-sub-10';
+      const r1Idx = CURRICULUM_SPELLS.findIndex((s) => s.id === rung1Id);
+      const med1 = engine.recordTrial(r1Idx, {
+        spellId: rung1Id,
+        branch: 'arithmetic',
+        basePower: 4,
+        rating: 1,
+        solveSeconds: 10,
+        expectedSeconds: 10,
+        retries: 0,
+      });
+      expect(med1.recommendedIntensity).toBe(1);
+      const med2 = engine.recordTrial(r1Idx, {
+        spellId: rung1Id,
+        branch: 'arithmetic',
+        basePower: 4,
+        rating: 1,
+        solveSeconds: 10,
+        expectedSeconds: 10,
+        retries: 0,
+      });
+      expect(med2.reason.en).toContain('1 Skull');
+      expect(med2.recommendedIntensity).toBe(0);
+
+      // 2-skull (Hard) -> consolidates steadily & reduces intensity
+      const hard = engine.recordTrial(r1Idx, {
+        spellId: rung1Id,
+        branch: 'arithmetic',
+        basePower: 4,
+        rating: 2,
+        solveSeconds: 25,
+        expectedSeconds: 10,
+        retries: 2,
+      });
+      expect(hard.reason.en).toContain('2 Skulls');
+      expect(hard.recommendedIntensity).toBe(-1);
+
+      // Reload from localStorage -> restores branchVelocity too
+      const reloaded = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
+      expect(reloaded.branchVelocity.get('arithmetic')).toBeDefined();
+
+      // Mark almost all spells learned so getSpellChoices exercises fallback pool
+      for (const sp of CURRICULUM_SPELLS.slice(0, CURRICULUM_SPELLS.length - 2)) {
+        reloaded.learnedSpellIds.add(sp.id);
+      }
+      const remaining = reloaded.getSpellChoices(CURRICULUM_SPELLS);
+      expect(remaining.length).toBe(2);
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
+  });
 });

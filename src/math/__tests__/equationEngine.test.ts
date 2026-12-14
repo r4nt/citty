@@ -491,4 +491,249 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
       }
     }
   });
+
+  it('produces contextual step hints for every equation state (combine x, combine const, fractions, x both sides, isolate, divide, solved)', () => {
+    // 1. Two x tiles on same side
+    const sX = createEquationState({
+      left: [
+        { kind: 'x', coeff: 3 },
+        { kind: 'x', coeff: -1 },
+      ],
+      right: [{ kind: 'const', value: 8 }],
+      targetX: 4,
+    });
+    expect(getEquationStepHint(sX).en.toLowerCase()).toContain('x-tiles');
+
+    // 2. Two const tiles on same side
+    const sC = createEquationState({
+      left: [
+        { kind: 'x', coeff: 1 },
+        { kind: 'const', value: 3 },
+        { kind: 'const', value: -3 },
+      ],
+      right: [{ kind: 'const', value: 10 }],
+      targetX: 10,
+    });
+    expect(getEquationStepHint(sC).en.toLowerCase()).toContain('number tiles');
+
+    // 3. Fractional denominator remaining: 2x = 8 divided by 3 -> (2/3)x = 8/3
+    const sFrac = createEquationState({
+      left: [{ kind: 'x', coeff: 2 }],
+      right: [{ kind: 'const', value: 8 }],
+      targetX: 4,
+    });
+    expect(applyOperationToBothSides(sFrac, 'div', 3, false).ok).toBe(true);
+    clickSingleTile(sFrac, 'left', sFrac.left[0].id);
+    clickSingleTile(sFrac, 'right', sFrac.right[0].id);
+    expect(getEquationStepHint(sFrac).en).toContain('3');
+
+    // 4. x on both sides (positive and negative smaller coeff)
+    const sBoth = createEquationState({
+      left: [
+        { kind: 'x', coeff: 5 },
+        { kind: 'const', value: -2 },
+      ],
+      right: [
+        { kind: 'x', coeff: 2 },
+        { kind: 'const', value: 7 },
+      ],
+      targetX: 3,
+    });
+    expect(getEquationStepHint(sBoth).en).toContain('− 2x');
+
+    const sBothNeg = createEquationState({
+      left: [{ kind: 'x', coeff: -2 }],
+      right: [
+        { kind: 'x', coeff: 4 },
+        { kind: 'const', value: -12 },
+      ],
+      targetX: 2,
+    });
+    expect(getEquationStepHint(sBothNeg).en).toContain('+ 2x');
+
+    // 5. Constant next to x
+    const sConst = createEquationState({
+      left: [
+        { kind: 'x', coeff: 2 },
+        { kind: 'const', value: 5 },
+      ],
+      right: [{ kind: 'const', value: 13 }],
+      targetX: 4,
+    });
+    expect(getEquationStepHint(sConst).en).toContain('− 5');
+
+    // 6. Coefficient on x only
+    const sDiv = createEquationState({
+      left: [{ kind: 'x', coeff: 3 }],
+      right: [{ kind: 'const', value: 15 }],
+      targetX: 5,
+    });
+    expect(getEquationStepHint(sDiv).en).toContain(': 3');
+
+    // 7. Already solved fallback
+    const sSolved = createEquationState({
+      left: [{ kind: 'x', coeff: 1 }],
+      right: [{ kind: 'const', value: 5 }],
+      targetX: 5,
+    });
+    expect(getEquationStepHint(sSolved).en.toLowerCase()).toContain('scale');
+  });
+
+  it('coaches brackets, x-on-both-sides, two-slot expansion, and non-reveal practice mode via getGuidedCoachStep', () => {
+    const st = createEquationState({
+      left: [{ kind: 'bracket', mult: 3, xCoeff: 1, constVal: 2 }],
+      right: [
+        { kind: 'x', coeff: 1 },
+        { kind: 'const', value: 14 },
+      ],
+      targetX: 4,
+    });
+
+    const ui: GuidedCoachUiSnapshot = {
+      activeOp: null,
+      opValueText: '',
+      opIsX: false,
+      selectedTile: null,
+      pendingChallenge: null,
+      resSlot1: '',
+      resSlot2: '',
+      resActiveSlot: 1,
+      solvedReady: false,
+    };
+
+    // Step 1: should point to bracket tile
+    const s1 = getGuidedCoachStep(st, ui, true);
+    expect(s1.demoAction?.kind).toBe('click-tile');
+    const brCh = getSingleTileChallenge(st, 'left', st.left[0].id);
+    if (!brCh.ok) throw new Error('expected bracket challenge');
+    ui.pendingChallenge = brCh.challenge;
+
+    // Non-reveal mode for bracket challenge
+    const sBracketNoReveal = getGuidedCoachStep(st, ui, false);
+    expect(sBracketNoReveal.instruction.en.toLowerCase()).toContain('expand');
+
+    // Reveal mode: fill slots, then submit-resolve
+    const sBracketFill = getGuidedCoachStep(st, ui, true);
+    expect(sBracketFill.demoAction).toEqual({ kind: 'fill-resolve', slot1: '3', slot2: '6' });
+    ui.resSlot1 = '3';
+    ui.resSlot2 = '6';
+    const sBracketSubmit = getGuidedCoachStep(st, ui, true);
+    expect(sBracketSubmit.demoAction?.kind).toBe('submit-resolve');
+    expect(verifyAndResolveChallenge(st, brCh.challenge, { xCoeff: 3, constVal: 6 }).ok).toBe(true);
+    ui.pendingChallenge = null;
+    ui.resSlot1 = '';
+    ui.resSlot2 = '';
+
+    // Now 3x + 6 = x + 14 -> x on both sides!
+    const sOp = getGuidedCoachStep(st, ui, true);
+    expect(sOp.demoAction).toEqual({ kind: 'set-op', op: 'sub' });
+    ui.activeOp = 'sub';
+
+    // Needs x toggle!
+    const sToggleX = getGuidedCoachStep(st, ui, true);
+    expect(sToggleX.demoAction).toEqual({ kind: 'toggle-x', on: true });
+    ui.opIsX = true;
+
+    // Non-reveal mode when entering op value
+    ui.opValueText = '99';
+    const sNoRevealVal = getGuidedCoachStep(st, ui, false);
+    expect(sNoRevealVal.instruction.en).toContain('x');
+
+    // Apply -x to both sides
+    ui.opValueText = '1';
+    expect(getGuidedCoachStep(st, ui, true).demoAction?.kind).toBe('apply-op');
+    expect(applyOperationToBothSides(st, 'sub', 1, true).ok).toBe(true);
+    ui.activeOp = null;
+    ui.opValueText = '';
+    ui.opIsX = false;
+
+    // Select second matching tile (tB) first -> coach should highlight tA
+    ui.selectedTile = { side: 'left', id: st.left[2].id };
+    const sSecondTile = getGuidedCoachStep(st, ui, true);
+    expect(sSecondTile.highlightTileIds).toEqual([st.left[0].id]);
+
+    // Non-reveal mode for combine challenge
+    const comb = getCombineChallenge(st, 'left', st.left[0].id, st.left[2].id);
+    if (!comb.ok || !('challenge' in comb)) throw new Error('expected combine');
+    ui.selectedTile = null;
+    ui.pendingChallenge = comb.challenge;
+    expect(getGuidedCoachStep(st, ui, false).instruction.en).toContain('Resolve');
+  });
+
+  it('handles parser edge cases (unary +/-, explicit *, decimals, invalid/non-linear), auto-drop zero tiles, and invalid operation guards', () => {
+    // Explicit * and unary signs
+    expect(parseAndValidateUserEquation('3 * (x + 2) = +18', 4).valid).toBe(true);
+    expect(parseAndValidateUserEquation('-2x + 10 = 4', 3).valid).toBe(true);
+    expect(parseAndValidateUserEquation('0.5x = 2', 4).valid).toBe(true);
+    expect(parseAndValidateUserEquation('x = 5', 5).valid).toBe(true);
+    // Reject non-linear (quadratic), malformed, empty, and multiple equals
+    expect(parseAndValidateUserEquation('x * x = 9', 3).valid).toBe(false);
+    expect(parseAndValidateUserEquation('2x + = 4', 2).valid).toBe(false);
+    expect(parseAndValidateUserEquation('a = b = c', 1).valid).toBe(false);
+    expect(parseAndValidateUserEquation('2 * (x + 1 = 6', 2).valid).toBe(false);
+
+    // Invalid operations on both sides (div/mul/add/sub by 0, huge factor)
+    const st = createEquationState({
+      left: [
+        { kind: 'x', coeff: 2 },
+        { kind: 'const', value: 0 },
+        { kind: 'const', value: 4 },
+      ],
+      right: [{ kind: 'const', value: 12 }],
+      targetX: 4,
+    });
+    expect(applyOperationToBothSides(st, 'div', 0, false).ok).toBe(false);
+    expect(applyOperationToBothSides(st, 'mul', 0, false).ok).toBe(false);
+    expect(applyOperationToBothSides(st, 'add', 0, false).ok).toBe(false);
+    expect(applyOperationToBothSides(st, 'sub', 0, true).ok).toBe(false);
+    expect(applyOperationToBothSides(st, 'div', 2, true).ok).toBe(false);
+
+    // Zero tile auto-drop with x tile in both getCombineChallenge and combineTwoTiles
+    const autoDrop = getCombineChallenge(st, 'left', st.left[1].id, st.left[0].id);
+    expect(autoDrop.ok && 'autoDropZero' in autoDrop && autoDrop.autoDropZero).toBe(true);
+    expect(combineTwoTiles(st, 'left', st.left[1].id, st.left[0].id).outcome).toBe('cancelled');
+    // Unlike terms (x + non-zero const) rejected by getCombineChallenge
+    expect(getCombineChallenge(st, 'left', st.left[0].id, st.left[1].id).ok).toBe(false);
+
+    // Zero tile as second operand (x + 0) in combineTwoTiles
+    const stZeroB = createEquationState({
+      left: [
+        { kind: 'x', coeff: 1 },
+        { kind: 'const', value: 0 },
+      ],
+      right: [{ kind: 'const', value: 4 }],
+      targetX: 4,
+    });
+    expect(combineTwoTiles(stZeroB, 'left', stZeroB.left[0].id, stZeroB.left[1].id).outcome).toBe('cancelled');
+
+    // Single tile click on plain const/x tile returns ok: false
+    expect(getSingleTileChallenge(st, 'right', st.right[0].id).ok).toBe(false);
+    expect(clickSingleTile(st, 'right', st.right[0].id).ok).toBe(false);
+
+    // Negative fractional bracket formatting via multiplying bracket by negative factor
+    const stNeg = createEquationState({
+      left: [{ kind: 'bracket', mult: 3, xCoeff: 1, constVal: 2 }],
+      right: [{ kind: 'const', value: 12 }],
+      targetX: 2,
+    });
+    expect(applyOperationToBothSides(stNeg, 'div', -3, false).ok).toBe(true);
+    expect(formatTile(stNeg.left[0], true)).toContain('3(x + 2)');
+    // Pending op tile rejects another mul/div until resolved
+    expect(applyOperationToBothSides(stNeg, 'mul', -2, false).ok).toBe(false);
+    // Multiplying a clean bracket by -2 creates a negative-factor mul-bracket tile!
+    const stNeg2 = createEquationState({
+      left: [{ kind: 'bracket', mult: 3, xCoeff: 1, constVal: 2 }],
+      right: [{ kind: 'const', value: 12 }],
+      targetX: 2,
+    });
+    expect(applyOperationToBothSides(stNeg2, 'mul', -2, false).ok).toBe(true);
+    expect(formatTile(stNeg2.left[0], true)).toContain('(−2)');
+
+    // parseRatInput edge cases
+    expect(parseRatInput('')).toBeNull();
+    expect(parseRatInput('1/0')).toBeNull();
+    expect(parseRatInput('-4/6')?.isSimplified).toBe(false);
+    expect(parseRatInput('0.25')).toBeNull();
+    expect(parseRatInput('1/4')?.rat).toEqual(rat(1, 4));
+  });
 });
