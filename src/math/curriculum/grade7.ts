@@ -394,7 +394,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     branch: 'logic',
     lehrplanRef: 'M7 LB 3',
     requires: ['g7-terms', 'g5-integers'],
-    trains: ['g5-integers', 'g2-add-100', 'g2-mult'],
+    trains: ['g3-balance-intro', 'g5-integers', 'g2-add-100', 'g2-mult'],
     name: { de: 'Gleichgewichts-Waage', en: 'Balance of X' },
     topic: { de: 'Kl. 7 · Lineare Gleichungen (Schritt-für-Schritt-Waage)', en: 'Gr. 7 · Linear Equations (Interactive Balance Scale)' },
     teacherName: TEACHERS.mortimer.name,
@@ -416,14 +416,16 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Bei 2x = 8 teilst du beide Seiten durch 2 (: 2) und klickst auf die Geteilt-Kacheln → x = 4! Steht eine Klammer da (z.B. 3(x + 2)), klicke sie einfach an zum Ausmultiplizieren!',
-          en: 'For 2x = 8, divide both sides by 2 (: 2) and click the division tiles → x = 4! If there’s a bracket tile like 3(x + 2), click it first to expand!',
+          de: 'Schau dir Schritt für Schritt an, wie man die Waage benutzt! Mortimer führt dich live durch 3x − 5 = 25 — tippe einfach die leuchtenden Knöpfe an (oder klicke „▶ Diesen Klick zeigen“)!',
+          en: 'See step-by-step how to use the balance scale! Mortimer guides you live through 3x − 5 = 25 — tap each glowing button (or press “▶ Show This Click”)!',
         },
-        diagram: {
-          kind: 'balance-scale',
-          leftLabel: '2x',
-          rightLabel: '8',
-          stepNote: { de: 'Schritt 2: Beide Seiten : 2 → x = 4', en: 'Step 2: Both sides : 2 → x = 4' },
+        equationDemo: {
+          left: [
+            { kind: 'x', coeff: 3 },
+            { kind: 'const', value: -5 },
+          ],
+          right: [{ kind: 'const', value: 25 }],
+          targetX: 10,
         },
       },
     ],

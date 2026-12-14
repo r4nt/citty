@@ -47,6 +47,8 @@ export interface EquationSpec {
   requireWriteFirst?: boolean;
   /** Example equation shown in hint during Phase 1 if the student gets stuck writing it. */
   sampleEquation?: string;
+  /** When true, enables the UX Spotlight Coach automatically on start (great for Grade 3 intro!). */
+  autoGuided?: boolean;
 }
 
 export interface WrittenDivSpec {
@@ -105,6 +107,8 @@ export interface MathRiddle {
 export interface TeachingCard {
   text: BiText;
   diagram?: VisualDiagram;
+  /** Optional interactive Teacher Walkthrough equation solved live step-by-step on the real balance UI! */
+  equationDemo?: EquationSpec;
 }
 
 export interface SpellDef {

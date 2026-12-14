@@ -15,6 +15,7 @@ import {
 } from '../math/types';
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { renderDiagramSVG } from './diagrams';
+import { createEquationSolverWidget } from './equationSolver';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
 import { renderInteractiveSkillGraph } from './skillGraphView';
 import type { ChapterJumpPreset } from './storyModal';
@@ -486,6 +487,21 @@ export class CurriculumPreviewUI {
     text.className = 'lesson-text';
     text.textContent = pick(card.text, lang);
     container.appendChild(text);
+
+    if (card.equationDemo) {
+      this.activeInput = createEquationSolverWidget(
+        card.equationDemo,
+        lang,
+        () => {
+          this.callbacks.onSoundSuccess?.();
+        },
+        {
+          mode: 'teacher-demo',
+          teacherName: pick(spell.teacherName, lang),
+        },
+      );
+      container.appendChild(this.activeInput.element);
+    }
 
     // Controls row
     const actions = document.createElement('div');

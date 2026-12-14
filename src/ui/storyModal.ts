@@ -21,6 +21,7 @@ import {
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { CosmeticSlot, getCosmeticsBySlot } from '../math/wardrobe';
 import { renderDiagramSVG } from './diagrams';
+import { createEquationSolverWidget } from './equationSolver';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
 
 export type StoryPhase =
@@ -1482,6 +1483,21 @@ export class StoryModalUI {
       txt.className = 'lesson-text';
       txt.textContent = pick(card.text, lang);
       spellCard.appendChild(txt);
+
+      if (card.equationDemo) {
+        this.activeInput = createEquationSolverWidget(
+          card.equationDemo,
+          lang,
+          () => {
+            this.callbacks.onSoundSuccess();
+          },
+          {
+            mode: 'teacher-demo',
+            teacherName: pick(spell.teacherName, lang),
+          },
+        );
+        spellCard.appendChild(this.activeInput.element);
+      }
 
       const actions = document.createElement('div');
       actions.className = 'lesson-actions';

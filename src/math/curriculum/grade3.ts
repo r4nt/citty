@@ -427,4 +427,170 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
       };
     },
   },
+  {
+    id: 'g3-balance-intro',
+    grade: 3,
+    branch: 'logic',
+    lehrplanRef: 'M3/4 LB 1.2',
+    requires: ['g2-add-100', 'g2-mult'],
+    trains: ['g2-add-100'],
+    name: { de: 'Geheimzahl-Waage', en: 'Mystery Number Scale' },
+    topic: {
+      de: 'Kl. 3 · Platzhalter & Umkehraufgaben auf der Waage (x-Start!)',
+      en: 'Gr. 3 · Mystery Box & Inverse Balance Intro (First Equations!)',
+    },
+    teacherName: TEACHERS.griselda.name,
+    teacherShop: TEACHERS.griselda.shop,
+    basePower: 16,
+    accentColor: '#f472b6',
+    explanationCards: [
+      {
+        text: {
+          de: 'Eine Geheimzahl x versteckt sich auf einer Waage! Wenn du links und rechts GENAU dasselbe machst (+, −, :), bleibt die Waage im Gleichgewicht — bis x ganz allein steht!',
+          en: 'A mystery number x is hiding on a balanced scale! If you do the EXACT same move (+, −, :) to BOTH sides, the scale stays balanced until x stands all alone!',
+        },
+        diagram: {
+          kind: 'balance-scale',
+          leftLabel: 'x + 4',
+          rightLabel: '11',
+          stepNote: { de: 'Auf beiden Seiten − 4 → x = 7!', en: 'Subtract 4 from both sides → x = 7!' },
+        },
+      },
+      {
+        text: {
+          de: 'Probier die Waage-Knöpfe gemeinsam mit Griselda an einem leichten Beispiel (x + 4 = 11)! Tippe einfach auf die gelb leuchtenden Knöpfe — oder drücke „▶ Diesen Klick zeigen“!',
+          en: 'Try the balance controls together with Griselda on an easy example (x + 4 = 11)! Just tap the glowing yellow buttons — or press “▶ Show This Click”!',
+        },
+        equationDemo: {
+          left: [
+            { kind: 'x', coeff: 1 },
+            { kind: 'const', value: 4 },
+          ],
+          right: [{ kind: 'const', value: 11 }],
+          targetX: 7,
+        },
+      },
+      {
+        text: {
+          de: 'Und jetzt noch ein 2-Schritt-Beispiel (3x − 5 = 25): Erst + 5 auf beiden Seiten, dann : 3! Griselda zeigt dir genau, welche Kacheln du anklickst!',
+          en: 'Now try a 2-step example together (3x − 5 = 25): first + 5 on both sides, then : 3! Griselda guides every single click!',
+        },
+        equationDemo: {
+          left: [
+            { kind: 'x', coeff: 3 },
+            { kind: 'const', value: -5 },
+          ],
+          right: [{ kind: 'const', value: 25 }],
+          targetX: 10,
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia jubelt: „Erst auf beiden Seiten umformen, dann zwei Kacheln anklicken zum Kürzen oder Zusammenrechnen — ich hab’s kapiert!“',
+      en: 'Lumia cheers: “First apply a move to both sides, then tap two tiles to cancel or combine — I totally get how the scale works now!”',
+    },
+    generate(intensity: IntensityLevel) {
+      // Gentle Grade 3 progression into the interactive balance scale UX:
+      // -1: Tiny 1-step addition (x + b = c, numbers <= 20, autoGuided UX ON!)
+      //  0: Tiny 1-step subtraction (x − b = c, numbers <= 25, autoGuided UX ON!)
+      // +1: Simple 1-step multiplication (a·x = c, small times tables)
+      // +2: Friendly 2-step bridge (a·x ± b = c, like 3x − 5 = 25!)
+      if (intensity === -1) {
+        const x = randInt(3, 11);
+        const b = randInt(2, 8);
+        return {
+          prompt: { de: 'Finde die Geheimzahl x auf der Waage!', en: 'Find the mystery number x on the scale!' },
+          expression: `x + ${b} = ${x + b}`,
+          expected: {
+            kind: 'equation',
+            equationSpec: {
+              left: [
+                { kind: 'x', coeff: 1 },
+                { kind: 'const', value: b },
+              ],
+              right: [{ kind: 'const', value: x + b }],
+              targetX: x,
+              autoGuided: true,
+            },
+          },
+          hint: {
+            de: `Wähle − ${b} auf beiden Seiten, kürze +${b} & −${b} zu 0 weg und rechne rechts aus!`,
+            en: `Apply − ${b} to both sides, cancel +${b} & −${b} to 0, and compute the right side!`,
+          },
+          expectedSeconds: 22,
+        };
+      }
+      if (intensity === 0) {
+        const x = randInt(6, 16);
+        const b = randInt(2, Math.min(8, x - 2));
+        return {
+          prompt: { de: 'Finde die Geheimzahl x — nutze die Umkehraufgabe (+)!', en: 'Find mystery x — use the inverse move (+)!' },
+          expression: `x − ${b} = ${x - b}`,
+          expected: {
+            kind: 'equation',
+            equationSpec: {
+              left: [
+                { kind: 'x', coeff: 1 },
+                { kind: 'const', value: -b },
+              ],
+              right: [{ kind: 'const', value: x - b }],
+              targetX: x,
+              autoGuided: true,
+            },
+          },
+          hint: {
+            de: `Wähle + ${b} auf beiden Seiten, kürze −${b} & +${b} zu 0 weg!`,
+            en: `Apply + ${b} to both sides and cancel −${b} & +${b} to 0!`,
+          },
+          expectedSeconds: 22,
+        };
+      }
+      if (intensity === 1) {
+        const a = randInt(2, 5);
+        const x = randInt(3, 10);
+        return {
+          prompt: { de: 'Wie groß ist ein einzelnes x? Teile beide Seiten!', en: 'How much is one x? Divide both sides!' },
+          expression: `${a}x = ${a * x}`,
+          expected: {
+            kind: 'equation',
+            equationSpec: {
+              left: [{ kind: 'x', coeff: a }],
+              right: [{ kind: 'const', value: a * x }],
+              targetX: x,
+            },
+          },
+          hint: {
+            de: `Teile beide Seiten durch ${a} (: ${a}), dann klicke beide grünen Kacheln an!`,
+            en: `Divide both sides by ${a} (: ${a}), then tap both green tiles!`,
+          },
+          expectedSeconds: 24,
+        };
+      }
+      // +2 Overcharged: friendly 2-step bridge (e.g. 3x − 5 = 25 or 2x + 4 = 16)
+      const a = randInt(2, 4);
+      const x = randInt(3, 10);
+      const isMinus = Math.random() < 0.5;
+      const b = randInt(2, 7);
+      const rhs = isMinus ? a * x - b : a * x + b;
+      return {
+        prompt: { de: '2-Schritt-Waage: Erst +/− wegkürzen, dann teilen!', en: '2-step scale: first cancel +/−, then divide!' },
+        expression: isMinus ? `${a}x − ${b} = ${rhs}` : `${a}x + ${b} = ${rhs}`,
+        expected: {
+          kind: 'equation',
+          equationSpec: {
+            left: [
+              { kind: 'x', coeff: a },
+              { kind: 'const', value: isMinus ? -b : b },
+            ],
+            right: [{ kind: 'const', value: rhs }],
+            targetX: x,
+          },
+        },
+        hint: isMinus
+          ? { de: `Erst + ${b} auf beiden Seiten, dann : ${a}!`, en: `First apply + ${b} to both sides, then : ${a}!` }
+          : { de: `Erst − ${b} auf beiden Seiten, dann : ${a}!`, en: `First apply − ${b} to both sides, then : ${a}!` },
+        expectedSeconds: 30,
+      };
+    },
+  },
 ];

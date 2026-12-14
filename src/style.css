@@ -2550,3 +2550,66 @@ body,
   grid-template-columns: repeat(6, 1fr);
   gap: 5px;
 }
+
+/* Guided Coach & Teacher Walkthrough Spotlight */
+.eq-coach-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(49, 46, 129, 0.85), rgba(15, 23, 42, 0.94));
+  border: 2px solid rgba(167, 139, 250, 0.65);
+  box-shadow: 0 0 18px rgba(139, 92, 246, 0.25);
+}
+
+.eq-coach-card.demo {
+  border-color: rgba(251, 191, 36, 0.85);
+  box-shadow: 0 0 20px rgba(251, 191, 36, 0.26);
+}
+
+.eq-coach-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: #fde68a;
+  letter-spacing: 0.02em;
+}
+
+.eq-coach-text {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.4;
+}
+
+.eq-demo-step-btn {
+  flex: 0 0 auto !important;
+  padding: 5px 11px !important;
+  background: rgba(251, 191, 36, 0.22) !important;
+  border-color: rgba(253, 224, 71, 0.8) !important;
+  color: #fef08a !important;
+  font-weight: 900 !important;
+}
+
+.eq-guide-active {
+  background: rgba(139, 92, 246, 0.35) !important;
+  border-color: rgba(196, 181, 253, 0.8) !important;
+  color: #f5f3ff !important;
+}
+
+.eq-spotlight {
+  position: relative;
+  border-color: #fde047 !important;
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.75), 0 0 18px rgba(251, 191, 36, 0.7) !important;
+  animation: eqSpotPulse 1.05s ease-in-out infinite;
+}
+
+@keyframes eqSpotPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}

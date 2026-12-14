@@ -9,7 +9,9 @@ import {
   formatTile,
   getCombineChallenge,
   getEquationStepHint,
+  getGuidedCoachStep,
   getSingleTileChallenge,
+  GuidedCoachStep,
   isEquationSolved,
   parseAndValidateUserEquation,
   parseRatInput,
@@ -24,6 +26,13 @@ import type { EquationSpec } from '../math/types';
 import type { StructuredUserAnswer } from '../math/validator';
 import type { StructuredInputWidget } from './mathInput';
 
+export interface EquationSolverOptions {
+  /** 'teacher-demo' embeds a live interactive teacher walkthrough with exact step guidance + "Show me this click". */
+  mode?: 'practice' | 'teacher-demo';
+  /** Teacher display name shown in the speech bubble during teacher-demo. */
+  teacherName?: string;
+}
+
 /**
  * Interactive DragonBox-style Balance Scale Equation Solver!
  * - Optional Phase 1 (Word Problems): Student writes the equation from the text puzzle first.
@@ -35,11 +44,14 @@ export function createEquationSolverWidget(
   spec: EquationSpec,
   lang: Lang,
   onSubmit: (answer: StructuredUserAnswer) => void,
+  options?: EquationSolverOptions,
 ): StructuredInputWidget {
   const wrap = document.createElement('div');
   wrap.className = 'eq-solver-wrap';
+  const isTeacherDemo = options?.mode === 'teacher-demo';
+  const teacherLabel = options?.teacherName ?? (lang === 'de' ? 'Lehrer-Anleitung' : 'Teacher Guide');
 
-  let stage: 'write' | 'solve' = spec.requireWriteFirst ? 'write' : 'solve';
+  let stage: 'write' | 'solve' = !isTeacherDemo && spec.requireWriteFirst ? 'write' : 'solve';
   let writeText = '';
   let state: EquationState = createEquationState(spec);
   let selectedTile: { side: EqSide; id: string } | null = null;
@@ -53,6 +65,68 @@ export function createEquationSolverWidget(
   let resActiveSlot: 1 | 2 = 1;
   let solvedReady = false;
   let submitted = false;
+  let guidedOn = isTeacherDemo || Boolean(spec.autoGuided);
+
+  const resetDemo = () => {
+    state = createEquationState(spec);
+    selectedTile = null;
+    activeOp = 'sub';
+    opValueText = '';
+    opIsX = false;
+    feedback = null;
+    clearPendingChallenge();
+    solvedReady = false;
+    submitted = false;
+    render();
+  };
+
+  const getCoachStep = (): GuidedCoachStep | null => {
+    if (!guidedOn || submitted || stage !== 'solve') return null;
+    return getGuidedCoachStep(
+      state,
+      {
+        activeOp,
+        opValueText,
+        opIsX,
+        selectedTile,
+        pendingChallenge,
+        resSlot1,
+        resSlot2,
+        resActiveSlot,
+        solvedReady,
+      },
+      isTeacherDemo,
+    );
+  };
+
+  const runTeacherDemoStep = () => {
+    const coach = getCoachStep();
+    const act = coach?.demoAction;
+    if (!act) return;
+    if (act.kind === 'set-op') {
+      activeOp = act.op;
+      if (act.op === 'div' || act.op === 'mul') opIsX = false;
+      render();
+    } else if (act.kind === 'toggle-x') {
+      opIsX = act.on;
+      render();
+    } else if (act.kind === 'type-op-val') {
+      opValueText = act.text;
+      render();
+    } else if (act.kind === 'apply-op') {
+      handleApplyOp();
+    } else if (act.kind === 'click-tile') {
+      handleTileClick(act.side, act.tileId);
+    } else if (act.kind === 'fill-resolve') {
+      resSlot1 = act.slot1;
+      if (act.slot2 !== undefined) resSlot2 = act.slot2;
+      render();
+    } else if (act.kind === 'submit-resolve') {
+      handleResolveSubmit();
+    } else if (act.kind === 'confirm-solved') {
+      confirmSolved();
+    }
+  };
 
   const clearPendingChallenge = () => {
     pendingChallenge = null;
@@ -132,6 +206,16 @@ export function createEquationSolverWidget(
   const confirmSolved = () => {
     if (submitted || !isEquationSolved(state)) return;
     submitted = true;
+    if (isTeacherDemo) {
+      feedback = {
+        kind: 'success',
+        text:
+          lang === 'de'
+            ? `🎉 Perfekt nachgemacht! Jetzt kennst du jeden Klick auf der Waage — klicke unten auf „Weiter“, um selbst zu üben!`
+            : `🎉 You nailed every step! Now you know how the balance scale works — tap “Next” below to try one yourself!`,
+      };
+      render();
+    }
     onSubmit({ solvedEquationX: spec.targetX });
   };
 
@@ -516,16 +600,51 @@ export function createEquationSolverWidget(
   };
 
   const renderSolveStage = () => {
-    const phaseBadge = document.createElement('div');
-    phaseBadge.className = 'eq-phase-banner';
-    phaseBadge.textContent = spec.requireWriteFirst
-      ? lang === 'de'
-        ? '⚖️ Schritt 2 von 2: Löse deine Gleichung — wähle eine Umformung & klicke Kacheln zum Kürzen!'
-        : '⚖️ Step 2 of 2: Solve your equation — apply to both sides & click tiles to cancel/combine!'
-      : lang === 'de'
-        ? '⚖️ Löse Schritt für Schritt: Erst beide Seiten umformen, dann Kacheln anklicken zum Kürzen!'
-        : '⚖️ Solve step by step: Apply an operation to both sides, then click tiles to cancel or combine!';
-    wrap.appendChild(phaseBadge);
+    const coach = getCoachStep();
+
+    if (coach) {
+      const coachCard = document.createElement('div');
+      coachCard.className = `eq-coach-card ${isTeacherDemo ? 'demo' : ''}`;
+
+      const head = document.createElement('div');
+      head.className = 'eq-coach-head';
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = isTeacherDemo
+        ? lang === 'de'
+          ? `🎓 ${teacherLabel} erklärt Schritt für Schritt:`
+          : `🎓 ${teacherLabel} walks you through step-by-step:`
+        : lang === 'de'
+          ? '🎓 Schritt-für-Schritt-Helfer:'
+          : '🎓 Step-by-Step UX Guide:';
+      head.appendChild(titleSpan);
+
+      if (isTeacherDemo && coach.demoAction) {
+        const autoBtn = document.createElement('button');
+        autoBtn.type = 'button';
+        autoBtn.className = 'mini-btn eq-demo-step-btn';
+        autoBtn.textContent = lang === 'de' ? '▶ Diesen Klick zeigen' : '▶ Show This Click';
+        autoBtn.addEventListener('click', runTeacherDemoStep);
+        head.appendChild(autoBtn);
+      }
+      coachCard.appendChild(head);
+
+      const body = document.createElement('div');
+      body.className = 'eq-coach-text';
+      body.textContent = pick(coach.instruction, lang);
+      coachCard.appendChild(body);
+      wrap.appendChild(coachCard);
+    } else if (!submitted) {
+      const phaseBadge = document.createElement('div');
+      phaseBadge.className = 'eq-phase-banner';
+      phaseBadge.textContent = spec.requireWriteFirst
+        ? lang === 'de'
+          ? '⚖️ Schritt 2 von 2: Löse deine Gleichung — wähle eine Umformung & klicke Kacheln zum Kürzen!'
+          : '⚖️ Step 2 of 2: Solve your equation — apply to both sides & click tiles to cancel/combine!'
+        : lang === 'de'
+          ? '⚖️ Löse Schritt für Schritt: Erst beide Seiten umformen, dann Kacheln anklicken zum Kürzen!'
+          : '⚖️ Solve step by step: Apply an operation to both sides, then click tiles to cancel or combine!';
+      wrap.appendChild(phaseBadge);
+    }
 
     // Visual Balance Scale with clickable Term Tiles!
     const board = document.createElement('div');
@@ -543,7 +662,8 @@ export function createEquationSolverWidget(
             (pendingChallenge.kind === 'combine'
               ? pendingChallenge.idA === tile.id || pendingChallenge.idB === tile.id
               : pendingChallenge.tileId === tile.id));
-        btn.className = `eq-tile eq-tile-${tile.kind} ${isSel ? 'selected' : ''}`;
+        const isSpot = Boolean(coach?.highlightTileIds?.includes(tile.id));
+        btn.className = `eq-tile eq-tile-${tile.kind} ${isSel ? 'selected' : ''} ${isSpot ? 'eq-spotlight' : ''}`;
         btn.textContent = formatTile(tile, idx === 0);
         btn.title =
           tile.kind === 'bracket'
@@ -580,7 +700,20 @@ export function createEquationSolverWidget(
       wrap.appendChild(fb);
     }
 
-    if (submitted) return;
+    if (submitted) {
+      if (isTeacherDemo) {
+        const replayRow = document.createElement('div');
+        replayRow.className = 'eq-helper-row';
+        const replayBtn = document.createElement('button');
+        replayBtn.type = 'button';
+        replayBtn.className = 'mini-btn';
+        replayBtn.textContent = lang === 'de' ? '↺ Beispiel nochmal durchgehen' : '↺ Replay Walkthrough';
+        replayBtn.addEventListener('click', resetDemo);
+        replayRow.appendChild(replayBtn);
+        wrap.appendChild(replayRow);
+      }
+      return;
+    }
 
     if (solvedReady) {
       const confirmRow = document.createElement('div');
@@ -602,7 +735,7 @@ export function createEquationSolverWidget(
 
       const confirmBtn = document.createElement('button');
       confirmBtn.type = 'button';
-      confirmBtn.className = 'primary-btn eq-confirm-btn';
+      confirmBtn.className = `primary-btn eq-confirm-btn ${coach?.highlightConfirm ? 'eq-spotlight' : ''}`;
       confirmBtn.textContent =
         lang === 'de'
           ? `✓ Prüfen & Bestätigen (x = ${spec.targetX})`
@@ -700,7 +833,8 @@ export function createEquationSolverWidget(
       for (const d of digits) {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `eq-digit-key ${d === '⌫' ? 'action span-2' : d === '/' ? 'frac' : ''}`;
+        const isSpotDigit = coach?.highlightDigit === d;
+        btn.className = `eq-digit-key ${d === '⌫' ? 'action span-2' : d === '/' ? 'frac' : ''} ${isSpotDigit ? 'eq-spotlight' : ''}`;
         btn.textContent = d;
         btn.addEventListener('click', () => {
           const getSlot = () => (resActiveSlot === 2 && twoSlot ? resSlot2 : resSlot1);
@@ -741,7 +875,7 @@ export function createEquationSolverWidget(
 
       const okBtn = document.createElement('button');
       okBtn.type = 'button';
-      okBtn.className = 'primary-btn eq-confirm-btn';
+      okBtn.className = `primary-btn eq-confirm-btn ${coach?.highlightResolve ? 'eq-spotlight' : ''}`;
       okBtn.textContent = lang === 'de' ? '✓ Auflösen' : '✓ Resolve';
       okBtn.addEventListener('click', handleResolveSubmit);
 
@@ -773,7 +907,8 @@ export function createEquationSolverWidget(
     for (const o of ops) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `eq-op-btn ${activeOp === o.id ? 'active' : ''}`;
+      const isSpotOp = coach?.highlightOp === o.id;
+      b.className = `eq-op-btn ${activeOp === o.id ? 'active' : ''} ${isSpotOp ? 'eq-spotlight' : ''}`;
       b.textContent = o.label;
       b.addEventListener('click', () => {
         activeOp = o.id;
@@ -791,7 +926,7 @@ export function createEquationSolverWidget(
 
     const xBtn = document.createElement('button');
     xBtn.type = 'button';
-    xBtn.className = `eq-op-btn eq-x-toggle ${opIsX ? 'active' : ''}`;
+    xBtn.className = `eq-op-btn eq-x-toggle ${opIsX ? 'active' : ''} ${coach?.highlightXToggle ? 'eq-spotlight' : ''}`;
     xBtn.textContent = 'x';
     xBtn.disabled = activeOp === 'div' || activeOp === 'mul';
     xBtn.addEventListener('click', () => {
@@ -802,7 +937,7 @@ export function createEquationSolverWidget(
 
     const applyBtn = document.createElement('button');
     applyBtn.type = 'button';
-    applyBtn.className = 'primary-btn eq-apply-btn';
+    applyBtn.className = `primary-btn eq-apply-btn ${coach?.highlightApply ? 'eq-spotlight' : ''}`;
     applyBtn.textContent = lang === 'de' ? '⚖️ Anwenden' : '⚖️ Apply';
     applyBtn.addEventListener('click', handleApplyOp);
     opControls.appendChild(applyBtn);
@@ -816,7 +951,8 @@ export function createEquationSolverWidget(
     for (const d of digits) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `eq-digit-key ${d === '⌫' ? 'action span-2' : d === '/' ? 'frac' : ''}`;
+      const isSpotDigit = coach?.highlightDigit === d;
+      btn.className = `eq-digit-key ${d === '⌫' ? 'action span-2' : d === '/' ? 'frac' : ''} ${isSpotDigit ? 'eq-spotlight' : ''}`;
       btn.textContent = d;
       btn.addEventListener('click', () => {
         if (d === '⌫') {
@@ -865,7 +1001,31 @@ export function createEquationSolverWidget(
       render();
     });
 
-    helperRow.append(undoBtn, hintBtn);
+    helperRow.append(undoBtn);
+    if (!isTeacherDemo) {
+      const guideToggle = document.createElement('button');
+      guideToggle.type = 'button';
+      guideToggle.className = `mini-btn ${guidedOn ? 'eq-guide-active' : ''}`;
+      guideToggle.textContent = guidedOn
+        ? lang === 'de'
+          ? '🎓 Schritt-Hilfe: AN'
+          : '🎓 Step Guide: ON'
+        : lang === 'de'
+          ? '🎓 Schritt-Hilfe: AUS'
+          : '🎓 Step Guide: OFF';
+      guideToggle.addEventListener('click', () => {
+        guidedOn = !guidedOn;
+        render();
+      });
+      helperRow.append(guideToggle, hintBtn);
+    } else {
+      const replayBtn = document.createElement('button');
+      replayBtn.type = 'button';
+      replayBtn.className = 'mini-btn';
+      replayBtn.textContent = lang === 'de' ? '↺ Neustart' : '↺ Reset Demo';
+      replayBtn.addEventListener('click', resetDemo);
+      helperRow.append(replayBtn);
+    }
     wrap.appendChild(helperRow);
   };
 

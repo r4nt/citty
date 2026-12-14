@@ -1090,6 +1090,417 @@ export function getEquationStepHint(state: EquationState): BiText {
   };
 }
 
+// ============================================================
+// Guided Step-by-Step UX Coach & Teacher Walkthrough Engine
+// ============================================================
+
+export interface GuidedCoachUiSnapshot {
+  activeOp: BalanceOp;
+  opValueText: string;
+  opIsX: boolean;
+  selectedTile: { side: EqSide; id: string } | null;
+  pendingChallenge: TileResolutionChallenge | null;
+  resSlot1: string;
+  resSlot2: string;
+  resActiveSlot: 1 | 2;
+  solvedReady: boolean;
+}
+
+export type GuidedDemoAction =
+  | { kind: 'set-op'; op: BalanceOp }
+  | { kind: 'toggle-x'; on: boolean }
+  | { kind: 'type-op-val'; text: string }
+  | { kind: 'apply-op' }
+  | { kind: 'click-tile'; side: EqSide; tileId: string }
+  | { kind: 'fill-resolve'; slot1: string; slot2?: string }
+  | { kind: 'submit-resolve' }
+  | { kind: 'confirm-solved' };
+
+export interface GuidedCoachStep {
+  instruction: BiText;
+  highlightOp?: BalanceOp;
+  highlightXToggle?: boolean;
+  highlightDigit?: string;
+  highlightApply?: boolean;
+  highlightTileIds?: string[];
+  highlightResolve?: boolean;
+  highlightConfirm?: boolean;
+  demoAction?: GuidedDemoAction;
+}
+
+/**
+ * Computes the EXACT next micro-step for the Guided UX Coach / Teacher Walkthrough!
+ * - When `revealNumbers` is true (Teacher Walkthrough Demo), explains both the exact math
+ *   values AND which button/tile to tap, plus provides `demoAction` so the student can either
+ *   tap the glowing button themselves OR watch the teacher perform the click.
+ * - When `revealNumbers` is false (Optional UX Guide during practice), explains the UX buttons
+ *   & choreography WITHOUT spoiling the mental-math answer!
+ */
+export function getGuidedCoachStep(
+  state: EquationState,
+  ui: GuidedCoachUiSnapshot,
+  revealNumbers: boolean,
+): GuidedCoachStep {
+  // 1. Solved! Waiting for explicit Confirm click!
+  if (ui.solvedReady || isEquationSolved(state)) {
+    return {
+      instruction: {
+        de: `🎉 Geschafft! x = ${state.targetX} steht ganz allein auf der Waage! Tippe jetzt auf den leuchtenden „✓ Prüfen & Bestätigen“-Button!`,
+        en: `🎉 Awesome! x = ${state.targetX} stands all alone on the scale! Now tap the glowing “✓ Check & Confirm” button!`,
+      },
+      highlightConfirm: true,
+      demoAction: { kind: 'confirm-solved' },
+    };
+  }
+
+  // 2. Inside the inline Mental-Math Resolution Box!
+  if (ui.pendingChallenge) {
+    const ch = ui.pendingChallenge;
+    if (ch.kind === 'bracket') {
+      const exp1 = formatRat(ch.needsX ? ch.expectedX : ch.expectedConst).replace('−', '-');
+      const exp2 = ch.needsX && ch.needsConst ? formatRat(ch.expectedConst).replace('−', '-') : undefined;
+      if (revealNumbers) {
+        const s1Match = ui.resSlot1.trim().replace('−', '-') === exp1;
+        const s2Match = exp2 === undefined || ui.resSlot2.trim().replace('−', '-') === exp2;
+        if (!s1Match || !s2Match) {
+          return {
+            instruction:
+              exp2 !== undefined
+                ? {
+                    de: `Multipliziere beide Teile in ${ch.promptExpr}: gib ${exp1} (für x) und ${exp2} (Zahl) ein!`,
+                    en: `Expand both parts of ${ch.promptExpr}: enter ${exp1} (for x) and ${exp2} (number)!`,
+                  }
+                : {
+                    de: `Rechne ${ch.promptExpr} aus: gib ${exp1} ein!`,
+                    en: `Expand ${ch.promptExpr}: enter ${exp1}!`,
+                  },
+            highlightDigit: !s1Match ? exp1[ui.resSlot1.length] ?? exp1[0] : exp2?.[ui.resSlot2.length] ?? exp2?.[0],
+            demoAction: { kind: 'fill-resolve', slot1: exp1, slot2: exp2 },
+          };
+        }
+        return {
+          instruction: {
+            de: 'Super! Tippe jetzt auf „✓ Auflösen“, damit die Klammer ausmultipliziert wird!',
+            en: 'Great! Now tap “✓ Resolve” to expand the brackets!',
+          },
+          highlightResolve: true,
+          demoAction: { kind: 'submit-resolve' },
+        };
+      }
+      return {
+        instruction: {
+          de: `Rechne ${ch.promptExpr} im Kopf aus, tippe das Ergebnis in die Kästchen und drücke dann auf „✓ Auflösen“!`,
+          en: `Expand ${ch.promptExpr} mentally, enter your answer in the box(es), then tap “✓ Resolve”!`,
+        },
+        highlightResolve: ui.resSlot1 !== '' && (exp2 === undefined || ui.resSlot2 !== ''),
+      };
+    }
+
+    // Combine / Div / Mul single-slot resolution!
+    const expStr = formatRat(ch.expectedVal).replace('−', '-');
+    const isCancel = ch.kind === 'combine' && ratIsZero(ch.expectedVal);
+    if (revealNumbers) {
+      const cur = ui.resSlot1.trim().replace('−', '-');
+      if (cur !== expStr) {
+        const nextChar =
+          expStr.startsWith(cur) && cur.length < expStr.length ? expStr[cur.length] : expStr[0];
+        return {
+          instruction: isCancel
+            ? {
+                de: `Schau: ${ch.promptExpr} hebt sich komplett auf — das Ergebnis ist 0! Tippe auf die leuchtende „0“!`,
+                en: `Look: ${ch.promptExpr} cancels out completely — the result is 0! Tap the glowing “0”!`,
+              }
+            : ch.kind === 'div' && ch.termKind === 'x' && ratIsOne(ch.expectedVal)
+              ? {
+                  de: `Bei ${ch.promptExpr}: Wie oft passt der Teiler hinein? Genau 1-mal (und 1x ist einfach x)! Tippe „1“!`,
+                  en: `For ${ch.promptExpr}: divide the number in front of x — you get 1 (and 1x is just x)! Tap “1”!`,
+                }
+              : {
+                  de: `Rechne aus: ${ch.promptExpr} = ${formatRat(ch.expectedVal)}! Tippe ${formatRat(ch.expectedVal)} über die Zifferntasten ein!`,
+                  en: `Compute: ${ch.promptExpr} = ${formatRat(ch.expectedVal)}! Enter ${formatRat(ch.expectedVal)} using the keypad!`,
+                },
+          highlightDigit: nextChar === '-' ? '±' : nextChar,
+          demoAction: { kind: 'fill-resolve', slot1: expStr },
+        };
+      }
+      return {
+        instruction: isCancel
+          ? {
+              de: 'Genau! Tippe jetzt auf „✓ Auflösen“ — schwupps, verschwinden beide Kacheln!',
+              en: 'Yes! Now tap “✓ Resolve” — poof, both tiles vanish!',
+            }
+          : {
+              de: 'Perfekt! Tippe jetzt auf „✓ Auflösen“, um das Ergebnis auf die Waage zu schreiben!',
+              en: 'Perfect! Now tap “✓ Resolve” to place the simplified tile on the scale!',
+            },
+        highlightResolve: true,
+        demoAction: { kind: 'submit-resolve' },
+      };
+    }
+
+    return {
+      instruction: isCancel
+        ? {
+            de: `Tipp: Wenn sich zwei Gegenzahlen aufheben (${ch.promptExpr}), tippe 0 ein und dann auf „✓ Auflösen“!`,
+            en: `Tip: When opposites cancel (${ch.promptExpr}), enter 0 and then tap “✓ Resolve”!`,
+          }
+        : {
+            de: `Gib dein Ergebnis für ${ch.promptExpr} über die Zifferntasten ein und tippe dann auf „✓ Auflösen“!`,
+            en: `Enter your result for ${ch.promptExpr} on the keypad, then tap “✓ Resolve”!`,
+          },
+      highlightResolve: ui.resSlot1.trim() !== '',
+    };
+  }
+
+  // 3. Pending division or multiplication tile waiting to be clicked!
+  for (const side of ['left', 'right'] as const) {
+    const pending = state[side].find(isPendingOpTile);
+    if (pending) {
+      const sideWordDe = side === 'left' ? 'links' : 'rechts';
+      const sideWordEn = side === 'left' ? 'left' : 'right';
+      return {
+        instruction: {
+          de: `Tippe jetzt auf die grüne Kachel „${formatTile(pending, true)}“ (${sideWordDe}), um sie auszurechnen!`,
+          en: `Now tap the green tile “${formatTile(pending, true)}” (on the ${sideWordEn}) to compute it!`,
+        },
+        highlightTileIds: [pending.id],
+        demoAction: { kind: 'click-tile', side, tileId: pending.id },
+      };
+    }
+  }
+
+  // 4. Combinable / cancellable pair on left or right side!
+  for (const side of ['left', 'right'] as const) {
+    const list = state[side];
+    const sideWordDe = side === 'left' ? 'auf der linken Seite' : 'auf der rechten Seite';
+    const sideWordEn = side === 'left' ? 'on the left side' : 'on the right side';
+
+    const findPair = (kind: 'const' | 'x'): [EqTile, EqTile] | null => {
+      const matching = list.filter((t) => t.kind === kind);
+      if (matching.length < 2) return null;
+      // Prefer an exact cancelling pair first!
+      for (let i = 0; i < matching.length; i++) {
+        for (let j = i + 1; j < matching.length; j++) {
+          const a = matching[i];
+          const b = matching[j];
+          const sum =
+            a.kind === 'const' && b.kind === 'const'
+              ? ratAdd(a.value, b.value)
+              : a.kind === 'x' && b.kind === 'x'
+                ? ratAdd(a.coeff, b.coeff)
+                : rat(1);
+          if (ratIsZero(sum)) return [a, b];
+        }
+      }
+      return [matching[0], matching[1]];
+    };
+
+    const pair = findPair('const') ?? findPair('x');
+    if (pair) {
+      const [tA, tB] = pair;
+      const idxA = list.indexOf(tA);
+      const idxB = list.indexOf(tB);
+      const lblA = formatTile(tA, idxA === 0);
+      const lblB = formatTile(tB, idxB === 0);
+      const isCancel =
+        (tA.kind === 'const' && tB.kind === 'const' && ratIsZero(ratAdd(tA.value, tB.value))) ||
+        (tA.kind === 'x' && tB.kind === 'x' && ratIsZero(ratAdd(tA.coeff, tB.coeff)));
+
+      if (ui.selectedTile?.side === side && ui.selectedTile.id === tA.id) {
+        return {
+          instruction: isCancel
+            ? {
+                de: `Super! Tippe jetzt auf die zweite leuchtende Kachel „${lblB}“, um beide wegzukürzen!`,
+                en: `Nice! Now tap the second glowing tile “${lblB}” to cancel both out!`,
+              }
+            : {
+                de: `Super! Tippe jetzt auf „${lblB}“ daneben, um beide zusammenzurechnen!`,
+                en: `Nice! Now tap “${lblB}” beside it to combine them!`,
+              },
+          highlightTileIds: [tB.id],
+          demoAction: { kind: 'click-tile', side, tileId: tB.id },
+        };
+      }
+      if (ui.selectedTile?.side === side && ui.selectedTile.id === tB.id) {
+        return {
+          instruction: {
+            de: `Super! Tippe jetzt auf „${lblA}“, um beide zu verbinden!`,
+            en: `Nice! Now tap “${lblA}” to combine them!`,
+          },
+          highlightTileIds: [tA.id],
+          demoAction: { kind: 'click-tile', side, tileId: tA.id },
+        };
+      }
+      return {
+        instruction: isCancel
+          ? {
+              de: `Schau ${sideWordDe}: „${lblA}“ und „${lblB}“ heben sich auf! Tippe zuerst auf „${lblA}“ und danach auf „${lblB}“!`,
+              en: `Look ${sideWordEn}: “${lblA}” and “${lblB}” cancel out! Tap “${lblA}” first, then tap “${lblB}”!`,
+            }
+          : {
+              de: `Jetzt ${sideWordDe} aufräumen! Tippe zuerst auf „${lblA}“ und danach auf „${lblB}“, um sie zusammenzufassen!`,
+              en: `Now tidy up ${sideWordEn}! Tap “${lblA}” first, then tap “${lblB}” to combine them!`,
+            },
+        highlightTileIds: [tA.id, tB.id],
+        demoAction: { kind: 'click-tile', side, tileId: tA.id },
+      };
+    }
+  }
+
+  // 5. Bracket tile waiting to be expanded!
+  for (const side of ['left', 'right'] as const) {
+    const br = state[side].find((t) => t.kind === 'bracket');
+    if (br) {
+      return {
+        instruction: {
+          de: `Tippe auf die gelbe Klammer-Kachel „${formatTile(br, true)}“, um sie auszumultiplizieren!`,
+          en: `Tap the amber bracket tile “${formatTile(br, true)}” to expand it!`,
+        },
+        highlightTileIds: [br.id],
+        demoAction: { kind: 'click-tile', side, tileId: br.id },
+      };
+    }
+  }
+
+  // 6. Decide the next Both-Sides Operation (+, −, :) and walk through selecting Op -> Value -> Apply!
+  const guideBothSides = (
+    targetOp: BalanceOp,
+    targetVal: Rat,
+    targetIsX: boolean,
+    whyDe: string,
+    whyEn: string,
+  ): GuidedCoachStep => {
+    const opSym = targetOp === 'add' ? '+' : targetOp === 'sub' ? '−' : targetOp === 'div' ? ':' : '·';
+    const valStr = formatRatAbs(targetVal);
+
+    if (ui.activeOp !== targetOp) {
+      return {
+        instruction: {
+          de: `${whyDe} Tippe unten zuerst auf das leuchtende „${opSym}“!`,
+          en: `${whyEn} First tap the glowing “${opSym}” button below!`,
+        },
+        highlightOp: targetOp,
+        demoAction: { kind: 'set-op', op: targetOp },
+      };
+    }
+
+    if ((targetOp === 'add' || targetOp === 'sub') && ui.opIsX !== targetIsX) {
+      return {
+        instruction: targetIsX
+          ? {
+              de: 'Weil wir einen x-Term verschieben, tippe auf den „x“-Knopf daneben!',
+              en: 'Since we’re moving an x-term, tap the “x” toggle button!',
+            }
+          : {
+              de: 'Wir verschieben eine reine Zahl (ohne x) — tippe auf „x“, um es auszuschalten!',
+              en: 'We’re moving a plain number (no x) — tap “x” to turn it off!',
+            },
+        highlightXToggle: true,
+        demoAction: { kind: 'toggle-x', on: targetIsX },
+      };
+    }
+
+    const curParsed = parseRatInput(ui.opValueText);
+    const matchesTarget =
+      (targetIsX && ratIsOne(targetVal) && ui.opValueText.trim() === '') ||
+      Boolean(curParsed && ratEq(curParsed.rat, targetVal));
+
+    if (!matchesTarget) {
+      if (revealNumbers) {
+        const cur = ui.opValueText.trim();
+        const nextChar = valStr.startsWith(cur) && cur.length < valStr.length ? valStr[cur.length] : valStr[0];
+        return {
+          instruction: {
+            de: `Super! Tippe jetzt die Zahl ${valStr} auf den Zifferntasten ein!`,
+            en: `Nice! Now enter ${valStr} on the number keys below!`,
+          },
+          highlightDigit: nextChar,
+          demoAction: { kind: 'type-op-val', text: valStr },
+        };
+      }
+      return {
+        instruction: {
+          de: `Super! Gib jetzt die passende Zahl für „${opSym} ?${targetIsX ? 'x' : ''}“ ein und tippe dann auf „⚖️ Anwenden“!`,
+          en: `Nice! Now enter the number for “${opSym} ?${targetIsX ? 'x' : ''}”, then tap “⚖️ Apply”!`,
+        },
+      };
+    }
+
+    return {
+      instruction: {
+        de: `Perfekt! Tippe jetzt auf „⚖️ Anwenden“, damit „${opSym} ${valStr}${targetIsX ? 'x' : ''}“ auf BEIDEN Seiten der Waage erscheint!`,
+        en: `Perfect! Now tap “⚖️ Apply” so “${opSym} ${valStr}${targetIsX ? 'x' : ''}” is added to BOTH sides of the scale!`,
+      },
+      highlightApply: true,
+      demoAction: { kind: 'apply-op' },
+    };
+  };
+
+  const leftX = state.left.find((t): t is Extract<EqTile, { kind: 'x' }> => t.kind === 'x');
+  const rightX = state.right.find((t): t is Extract<EqTile, { kind: 'x' }> => t.kind === 'x');
+
+  // 6a. x on both sides
+  if (leftX && rightX) {
+    const smaller =
+      Math.abs(ratToNum(leftX.coeff)) <= Math.abs(ratToNum(rightX.coeff))
+        ? leftX.coeff
+        : rightX.coeff;
+    const op: BalanceOp = smaller.n > 0 ? 'sub' : 'add';
+    const absR = rat(Math.abs(smaller.n), smaller.d);
+    return guideBothSides(
+      op,
+      absR,
+      true,
+      `Auf beiden Seiten steht x! Um ${formatXRat(smaller, false)} wegzubekommen, rechne auf beiden Seiten das Gegenteil.`,
+      `There is x on both sides! To cancel ${formatXRat(smaller, false)}, apply its opposite to both sides.`,
+    );
+  }
+
+  // 6b. Constant beside x
+  const xSide = leftX ? state.left : state.right;
+  const xTile = leftX ?? rightX;
+  const cOnXSide = xSide.find(
+    (t): t is Extract<EqTile, { kind: 'const' }> => t.kind === 'const' && !ratIsZero(t.value),
+  );
+  if (cOnXSide) {
+    const op: BalanceOp = cOnXSide.value.n > 0 ? 'sub' : 'add';
+    const absR = rat(Math.abs(cOnXSide.value.n), cOnXSide.value.d);
+    const cLbl = formatConstRat(cOnXSide.value, true);
+    const invLbl = `${op === 'add' ? '+' : '−'} ${formatRatAbs(absR)}`;
+    return guideBothSides(
+      op,
+      absR,
+      false,
+      revealNumbers
+        ? `Wir wollen „${cLbl}“ neben x loswerden — das Gegenteil ist ${invLbl}!`
+        : `Wir wollen die Zahl „${cLbl}“ neben x wegbekommen — wähle dafür das Gegenteil!`,
+      revealNumbers
+        ? `We want to cancel “${cLbl}” next to x — the opposite is ${invLbl}!`
+        : `We want to cancel “${cLbl}” next to x — pick its opposite!`,
+    );
+  }
+
+  // 6c. Divide by x's coefficient (e.g. 3x = 30 -> : 3)
+  if (xTile && !ratIsOne(xTile.coeff)) {
+    const cStr = formatRat(xTile.coeff);
+    return guideBothSides(
+      'div',
+      xTile.coeff,
+      false,
+      revealNumbers
+        ? `Zwischen ${cStr} und x steht ein Mal-Zeichen (${cStr} · x). Teile beide Seiten durch ${cStr}!`
+        : `Jetzt steht nur noch ${formatXRat(xTile.coeff, false)} auf einer Seite! Teile beide Seiten, damit 1x allein steht!`,
+      revealNumbers
+        ? `${cStr}x means ${cStr} × x. Divide both sides by ${cStr} to get x alone!`
+        : `Only ${formatXRat(xTile.coeff, false)} is left on this side! Divide both sides to isolate x!`,
+    );
+  }
+
+  return {
+    instruction: getEquationStepHint(state),
+  };
+}
+
 /**
  * Safely parses a linear algebraic expression in `x` into a list of EqTiles
  * (preserving uncombined terms & simple brackets so students can simplify THEIR OWN equation in Phase 2!).

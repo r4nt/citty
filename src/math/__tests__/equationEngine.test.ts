@@ -8,7 +8,9 @@ import {
   formatTile,
   getCombineChallenge,
   getEquationStepHint,
+  getGuidedCoachStep,
   getSingleTileChallenge,
+  GuidedCoachUiSnapshot,
   isEquationSolved,
   parseAndValidateUserEquation,
   parseRatInput,
@@ -335,6 +337,106 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     expect(verifyAndResolveChallenge(st, finL.challenge, { val: 1 }).outcome).toBe('simplified');
     expect(verifyAndResolveChallenge(st, finR.challenge, { val: 4 }).outcome).toBe('simplified');
     expect(isEquationSolved(st)).toBe(true);
+  });
+
+  it('walks through the entire Teacher Demo for 3x − 5 = 25 via getGuidedCoachStep demoActions from start to confirm-solved', () => {
+    const st = createEquationState({
+      left: [
+        { kind: 'x', coeff: 3 },
+        { kind: 'const', value: -5 },
+      ],
+      right: [{ kind: 'const', value: 25 }],
+      targetX: 10,
+    });
+
+    const ui: GuidedCoachUiSnapshot = {
+      activeOp: 'sub',
+      opValueText: '',
+      opIsX: false,
+      selectedTile: null,
+      pendingChallenge: null,
+      resSlot1: '',
+      resSlot2: '',
+      resActiveSlot: 1,
+      solvedReady: false,
+    };
+
+    let steps = 0;
+    let confirmed = false;
+    while (!confirmed && steps++ < 40) {
+      const coach = getGuidedCoachStep(st, ui, true);
+      expect(coach.instruction.de.length).toBeGreaterThan(10);
+      expect(coach.instruction.en.length).toBeGreaterThan(10);
+      const act = coach.demoAction;
+      expect(act, `Missing demoAction at step ${steps}`).toBeDefined();
+      if (!act) break;
+
+      if (act.kind === 'set-op') {
+        ui.activeOp = act.op;
+      } else if (act.kind === 'toggle-x') {
+        ui.opIsX = act.on;
+      } else if (act.kind === 'type-op-val') {
+        ui.opValueText = act.text;
+      } else if (act.kind === 'apply-op') {
+        const parsed = parseRatInput(ui.opValueText)!;
+        expect(applyOperationToBothSides(st, ui.activeOp, parsed.rat, ui.opIsX).ok).toBe(true);
+        ui.opValueText = '';
+        ui.opIsX = false;
+        ui.selectedTile = null;
+      } else if (act.kind === 'click-tile') {
+        const tile = st[act.side].find((t) => t.id === act.tileId)!;
+        if (tile.kind === 'div' || tile.kind === 'bracket' || tile.kind === 'div-bracket') {
+          const ch = getSingleTileChallenge(st, act.side, act.tileId);
+          expect(ch.ok).toBe(true);
+          if (ch.ok) {
+            ui.pendingChallenge = ch.challenge;
+            ui.resSlot1 = '';
+            ui.resSlot2 = '';
+          }
+        } else if (!ui.selectedTile || ui.selectedTile.side !== act.side) {
+          ui.selectedTile = { side: act.side, id: act.tileId };
+        } else {
+          const comb = getCombineChallenge(st, act.side, ui.selectedTile.id, act.tileId);
+          expect(comb.ok && 'challenge' in comb).toBe(true);
+          if (comb.ok && 'challenge' in comb) {
+            ui.pendingChallenge = comb.challenge;
+            ui.selectedTile = null;
+            ui.resSlot1 = '';
+            ui.resSlot2 = '';
+          }
+        }
+      } else if (act.kind === 'fill-resolve') {
+        ui.resSlot1 = act.slot1;
+        if (act.slot2 !== undefined) ui.resSlot2 = act.slot2;
+      } else if (act.kind === 'submit-resolve') {
+        const ch = ui.pendingChallenge!;
+        const p1 = parseRatInput(ui.resSlot1)!;
+        expect(
+          verifyAndResolveChallenge(st, ch, {
+            val: p1.rat,
+            valSimplified: p1.isSimplified,
+          }).ok,
+        ).toBe(true);
+        ui.pendingChallenge = null;
+        ui.resSlot1 = '';
+        ui.resSlot2 = '';
+        if (isEquationSolved(st)) ui.solvedReady = true;
+      } else if (act.kind === 'confirm-solved') {
+        expect(isEquationSolved(st)).toBe(true);
+        confirmed = true;
+      }
+    }
+
+    expect(confirmed).toBe(true);
+    expect(steps).toBeGreaterThanOrEqual(10);
+
+    // Also verify Grade 3 Mystery Number Scale intro spell & Teacher Demo cards exist!
+    const g3Intro = CURRICULUM_SPELLS.find((s) => s.id === 'g3-balance-intro')!;
+    expect(g3Intro).toBeDefined();
+    expect(g3Intro.explanationCards.some((c) => c.equationDemo !== undefined)).toBe(true);
+    const calmRiddle = g3Intro.generate(-1);
+    expect(calmRiddle.expected.kind).toBe('equation');
+    expect(calmRiddle.expected.equationSpec?.autoGuided).toBe(true);
   });
 
   it('guarantees strict monotonic difficulty scaling on g7-equations & 2-phase modeling on g7-word-equations', () => {
