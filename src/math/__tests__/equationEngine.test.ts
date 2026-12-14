@@ -350,7 +350,7 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     });
 
     const ui: GuidedCoachUiSnapshot = {
-      activeOp: 'sub',
+      activeOp: null,
       opValueText: '',
       opIsX: false,
       selectedTile: null,
@@ -379,7 +379,9 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
         ui.opValueText = act.text;
       } else if (act.kind === 'apply-op') {
         const parsed = parseRatInput(ui.opValueText)!;
-        expect(applyOperationToBothSides(st, ui.activeOp, parsed.rat, ui.opIsX).ok).toBe(true);
+        expect(ui.activeOp).not.toBeNull();
+        expect(applyOperationToBothSides(st, ui.activeOp!, parsed.rat, ui.opIsX).ok).toBe(true);
+        ui.activeOp = null;
         ui.opValueText = '';
         ui.opIsX = false;
         ui.selectedTile = null;

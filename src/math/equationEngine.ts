@@ -1095,7 +1095,7 @@ export function getEquationStepHint(state: EquationState): BiText {
 // ============================================================
 
 export interface GuidedCoachUiSnapshot {
-  activeOp: BalanceOp;
+  activeOp: BalanceOp | null;
   opValueText: string;
   opIsX: boolean;
   selectedTile: { side: EqSide; id: string } | null;

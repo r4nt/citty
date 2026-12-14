@@ -55,7 +55,7 @@ export function createEquationSolverWidget(
   let writeText = '';
   let state: EquationState = createEquationState(spec);
   let selectedTile: { side: EqSide; id: string } | null = null;
-  let activeOp: BalanceOp = 'sub';
+  let activeOp: BalanceOp | null = null;
   let opValueText = '';
   let opIsX = false;
   let feedback: { kind: 'error' | 'info' | 'success'; text: string } | null = null;
@@ -70,7 +70,7 @@ export function createEquationSolverWidget(
   const resetDemo = () => {
     state = createEquationState(spec);
     selectedTile = null;
-    activeOp = 'sub';
+    activeOp = null;
     opValueText = '';
     opIsX = false;
     feedback = null;
@@ -275,6 +275,17 @@ export function createEquationSolverWidget(
 
   const handleApplyOp = () => {
     if (submitted) return;
+    if (!activeOp) {
+      feedback = {
+        kind: 'error',
+        text:
+          lang === 'de'
+            ? 'Wähle zuerst eine Rechenart (+, −, : oder ·)!'
+            : 'Pick an operation (+, −, : or ·) first!',
+      };
+      render();
+      return;
+    }
     const raw = opValueText.trim().replace('−', '-');
     // Allow shorthand "x" with empty value to mean 1x
     const parsed = raw === '' && opIsX ? { rat: rat(1), isSimplified: true } : parseRatInput(raw);
@@ -292,6 +303,7 @@ export function createEquationSolverWidget(
     const res = applyOperationToBothSides(state, activeOp, parsed.rat, opIsX);
     selectedTile = null;
     if (res.ok) {
+      activeOp = null;
       opValueText = '';
       opIsX = false;
       feedback = res.message ? { kind: 'info', text: pick(res.message, lang) } : null;
@@ -920,8 +932,18 @@ export function createEquationSolverWidget(
 
     const valPreview = document.createElement('div');
     valPreview.className = 'eq-op-value-box';
+    const opSym =
+      activeOp === 'add'
+        ? '+'
+        : activeOp === 'sub'
+          ? '−'
+          : activeOp === 'div'
+            ? ':'
+            : activeOp === 'mul'
+              ? '·'
+              : '?';
     const previewVal = opValueText || (opIsX ? '1' : '?');
-    valPreview.textContent = `${previewVal}${opIsX ? 'x' : ''}`;
+    valPreview.textContent = `${opSym} ${previewVal}${opIsX ? 'x' : ''}`;
     opControls.appendChild(valPreview);
 
     const xBtn = document.createElement('button');
@@ -1047,6 +1069,7 @@ export function createEquationSolverWidget(
       if (stage === 'write') {
         writeText = '';
       } else {
+        activeOp = null;
         opValueText = '';
         opIsX = false;
         selectedTile = null;
