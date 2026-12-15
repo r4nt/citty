@@ -190,6 +190,21 @@ describe('Hybrid 11-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spo
     expect(engine.getRelativeBattlePower('g4-big-div', 0, true)).toBe(7);
     expect(engine.getRelativeBattlePower('g4-big-div', 2, true)).toBe(9);
 
+    // Solving Algebra via the "Just x = ?" mental-math shortcut yields −2 ⚡ less power than Step-by-Step (min 1)!
+    expect(engine.getRelativeBattlePower('g7-equations', 0, false, true)).toBe(3);
+    expect(engine.getRelativeBattlePower('g7-equations', 2, false, true)).toBe(5);
+    expect(engine.getRelativeBattlePower('g7-equations', 0, true, true)).toBe(5);
+    expect(engine.getRelativeBattlePower('g7-equations', -1, false, true)).toBe(2);
+    expect(
+      computeRelativeBattlePower(
+        'g3-balance-intro',
+        -1,
+        { rungIndex: getTrackForSpellId('g7-equations')!.rungIndex, intensity: 0 },
+        false,
+        true,
+      ),
+    ).toBe(1);
+
     // Stretching +2 deals ⚡ 7 (Overkill on 5 HP monsters!) in BOTH tracks!
     expect(engine.getRelativeBattlePower('g7-equations', 2)).toBe(7);
     expect(engine.getRelativeBattlePower('g4-big-div', 2)).toBe(7);

@@ -20,6 +20,7 @@ import {
   stepInsideTrack,
 } from '../math/curriculum';
 import { AdaptivePacingEngine } from '../math/pacing';
+import { DIRECT_EQUATION_POWER_PENALTY } from '../math/scaling';
 import {
   IntensityLevel,
   MathBranch,
@@ -30,6 +31,10 @@ import {
 } from '../math/types';
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { renderDiagramSVG } from './diagrams';
+import {
+  isDirectEquationModeActive,
+  setSavedEquationSolveMode,
+} from './equationSolver';
 import { preventAwkwardMathBreaks } from './lessonFormatter';
 import {
   isInteractiveMathKind,
@@ -394,11 +399,22 @@ export class CurriculumPreviewUI {
     return storyMode && hasWordProblem(spellId);
   }
 
+  private formatIntensityPillText(
+    intensity: IntensityLevel,
+    power: number,
+    storyBoost: boolean,
+  ): string {
+    const lang = getLang();
+    const nameKey = String(intensity) as '-1' | '0' | '1' | '2';
+    return `${pick(UI_STRINGS.intensityNames[nameKey], lang)} · ⚡ ${power}${storyBoost ? ' 📖' : ''}`;
+  }
+
   private renderTrackPowerDial(
     spell: SpellDef,
     intensity: IntensityLevel,
     onStep: (nextSpellIdx: number, nextIntensity: IntensityLevel, changedRung: boolean) => void,
     storyBoost = false,
+    directEquation = false,
   ): HTMLElement {
     const lang = getLang();
     const wrap = document.createElement('div');
@@ -424,9 +440,13 @@ export class CurriculumPreviewUI {
 
     const pill = document.createElement('span');
     pill.className = 'intensity-pill';
-    const power = this.pacing.getRelativeBattlePower(spell.id, intensity, storyBoost);
-    const nameKey = String(intensity) as '-1' | '0' | '1' | '2';
-    pill.textContent = `${pick(UI_STRINGS.intensityNames[nameKey], lang)} · ⚡ ${power}${storyBoost ? ' 📖' : ''}`;
+    const power = this.pacing.getRelativeBattlePower(
+      spell.id,
+      intensity,
+      storyBoost,
+      directEquation,
+    );
+    pill.textContent = this.formatIntensityPillText(intensity, power, storyBoost);
 
     const plus = document.createElement('button');
     plus.type = 'button';
@@ -501,12 +521,19 @@ export class CurriculumPreviewUI {
     spellCard.className = 'spell-stage-card';
     spellCard.style.setProperty('--spell-accent', spell.accentColor);
 
+    if (this.stage === 'dummy' && !this.currentRiddle) {
+      this.currentRiddle = this.generateDummyRiddle(spell, this.currentIntensity);
+      this.riddleStartMs = performance.now();
+    }
     const activeStoryBoost =
       this.stage === 'dummy' && this.isStoryBoosted(spell.id, this.practiceStoryMode);
+    const activeDirectEq =
+      this.stage === 'dummy' && isDirectEquationModeActive(this.currentRiddle?.expected);
     const power = this.pacing.getRelativeBattlePower(
       spell.id,
       this.currentIntensity,
       activeStoryBoost,
+      activeDirectEq,
     );
     const catPillHtml = activeTrackInfo
       ? `<span class="spell-category-pill" style="--cat-color:${activeTrackInfo.track.color}">${activeTrackInfo.track.icon} ${pick(activeTrackInfo.track.name, lang)} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}</span>`
@@ -580,38 +607,39 @@ export class CurriculumPreviewUI {
     }
     const riddle = this.currentRiddle;
     const dummyStoryBoost = this.isStoryBoosted(spell.id, this.practiceStoryMode);
+    const dummyDirectEq = isDirectEquationModeActive(riddle.expected);
 
     // ONE compact unified toolbar: Power Dial + Pure/Story Toggle + Lesson button
     const toolbar = document.createElement('div');
     toolbar.className = 'spell-toolbar';
-    toolbar.appendChild(
-      this.renderTrackPowerDial(
-        spell,
-        this.currentIntensity,
-        (nextIdx, nextInt, changedRung) => {
-          this.activeSpellIndex = nextIdx;
-          this.currentIntensity = nextInt;
-          const nextSpell = CURRICULUM_SPELLS[nextIdx];
-          if (changedRung && !this.pacing.learnedSpellIds.has(nextSpell.id)) {
-            this.lastFeedback = {
-              kind: 'info',
-              text:
-                lang === 'de'
-                  ? `✨ Neue Stufe: „${nextSpell.name.de}“! Tippe auf „📖 Lektion“, wenn du die Erklärung sehen möchtest.`
-                  : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Lesson” if you want to see the explanation first.`,
-            };
-            this.stage = 'dummy';
-            this.currentRiddle = this.generateDummyRiddle(nextSpell, nextInt);
-            this.riddleStartMs = performance.now();
-            this.riddleRetries = 0;
-            this.render();
-          } else {
-            this.enterDummyStage();
-          }
-        },
-        dummyStoryBoost,
-      ),
+    const powerDial = this.renderTrackPowerDial(
+      spell,
+      this.currentIntensity,
+      (nextIdx, nextInt, changedRung) => {
+        this.activeSpellIndex = nextIdx;
+        this.currentIntensity = nextInt;
+        const nextSpell = CURRICULUM_SPELLS[nextIdx];
+        if (changedRung && !this.pacing.learnedSpellIds.has(nextSpell.id)) {
+          this.lastFeedback = {
+            kind: 'info',
+            text:
+              lang === 'de'
+                ? `✨ Neue Stufe: „${nextSpell.name.de}“! Tippe auf „📖 Lektion“, wenn du die Erklärung sehen möchtest.`
+                : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Lesson” if you want to see the explanation first.`,
+          };
+          this.stage = 'dummy';
+          this.currentRiddle = this.generateDummyRiddle(nextSpell, nextInt);
+          this.riddleStartMs = performance.now();
+          this.riddleRetries = 0;
+          this.render();
+        } else {
+          this.enterDummyStage();
+        }
+      },
+      dummyStoryBoost,
+      dummyDirectEq,
     );
+    toolbar.appendChild(powerDial);
 
     if (hasWordProblem(spell.id)) {
       toolbar.appendChild(
@@ -678,11 +706,15 @@ export class CurriculumPreviewUI {
         note: res.note,
       });
       if (res.correct) {
+        const usedDirect =
+          ans.equationSolveMode === 'direct' ||
+          (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
         this.lastSolveSeconds = Math.max(0.5, (performance.now() - this.riddleStartMs) / 1000);
         this.lastSpellPower = this.pacing.getRelativeBattlePower(
           spell.id,
           this.currentIntensity,
           riddle.riddleStyle === 'word-problem',
+          usedDirect,
         );
         this.lastFeedback =
           res.note === 'unsimplified'
@@ -701,7 +733,26 @@ export class CurriculumPreviewUI {
       }
     };
 
-    this.activeInput = createStructuredMathInput(riddle.expected, lang, handleSubmit);
+    this.activeInput = createStructuredMathInput(riddle.expected, lang, handleSubmit, {
+      onEquationModeChange: (nextMode) => {
+        const nextPower = this.pacing.getRelativeBattlePower(
+          spell.id,
+          this.currentIntensity,
+          dummyStoryBoost,
+          nextMode === 'direct',
+        );
+        const pillEl = powerDial.querySelector('.intensity-pill');
+        if (pillEl) {
+          pillEl.textContent = this.formatIntensityPillText(
+            this.currentIntensity,
+            nextPower,
+            dummyStoryBoost,
+          );
+        }
+        const chipEl = container.querySelector('.spell-power-chip');
+        if (chipEl) chipEl.textContent = `⚡ ${nextPower}`;
+      },
+    });
     container.appendChild(this.activeInput.element);
 
     // Subtle footer escape hatch + ceiling Next Paths placed BELOW the math problem
@@ -1321,8 +1372,22 @@ export class CurriculumPreviewUI {
 
     // Collapsible 1-line Spell Picker + Unified Power & Story Toolbar!
     const spell = CURRICULUM_SPELLS[this.battleSpellIdx];
+    if (!this.battleRiddle) {
+      this.battleRiddle =
+        this.battleStoryMode && hasWordProblem(spell.id)
+          ? (generateWordProblem(spell.id, this.battleIntensity) ??
+            spell.generate(this.battleIntensity))
+          : spell.generate(this.battleIntensity);
+    }
+    const riddle = this.battleRiddle;
     const battleBoost = this.isStoryBoosted(spell.id, this.battleStoryMode);
-    const power = this.pacing.getRelativeBattlePower(spell.id, this.battleIntensity, battleBoost);
+    const battleDirectEq = isDirectEquationModeActive(riddle.expected);
+    const power = this.pacing.getRelativeBattlePower(
+      spell.id,
+      this.battleIntensity,
+      battleBoost,
+      battleDirectEq,
+    );
 
     this.bodyEl.appendChild(
       renderCollapsibleTrackPicker({
@@ -1346,20 +1411,20 @@ export class CurriculumPreviewUI {
 
     const battleToolbar = document.createElement('div');
     battleToolbar.className = 'spell-toolbar';
-    battleToolbar.appendChild(
-      this.renderTrackPowerDial(
-        spell,
-        this.battleIntensity,
-        (nextIdx, nextInt) => {
-          this.battleSpellIdx = nextIdx;
-          this.battleIntensity = nextInt;
-          this.battleRiddle = null;
-          this.battleFeedback = null;
-          this.render();
-        },
-        battleBoost,
-      ),
+    const battleDial = this.renderTrackPowerDial(
+      spell,
+      this.battleIntensity,
+      (nextIdx, nextInt) => {
+        this.battleSpellIdx = nextIdx;
+        this.battleIntensity = nextInt;
+        this.battleRiddle = null;
+        this.battleFeedback = null;
+        this.render();
+      },
+      battleBoost,
+      battleDirectEq,
     );
+    battleToolbar.appendChild(battleDial);
 
     if (hasWordProblem(spell.id)) {
       battleToolbar.appendChild(
@@ -1382,18 +1447,24 @@ export class CurriculumPreviewUI {
         warn.className = 'math-feedback error';
         warn.textContent = `⚡ ${power} < ⚡ ${m.life} — ${pick(UI_STRINGS.tooWeak, lang)}`;
         this.bodyEl.appendChild(warn);
+        if (battleDirectEq) {
+          const switchBtn = document.createElement('button');
+          switchBtn.type = 'button';
+          switchBtn.className = 'primary-btn eq-switch-steps-btn';
+          switchBtn.textContent =
+            lang === 'de'
+              ? `⚖️ Zu Schritt-für-Schritt wechseln (+${DIRECT_EQUATION_POWER_PENALTY} ⚡)`
+              : `⚖️ Switch to Step-by-Step (+${DIRECT_EQUATION_POWER_PENALTY} ⚡)`;
+          switchBtn.addEventListener('click', () => {
+            this.callbacks.onSoundClick?.();
+            setSavedEquationSolveMode('steps');
+            this.render();
+          });
+          this.bodyEl.appendChild(switchBtn);
+        }
         return;
       }
     }
-
-    if (!this.battleRiddle) {
-      this.battleRiddle =
-        this.battleStoryMode && hasWordProblem(spell.id)
-          ? (generateWordProblem(spell.id, this.battleIntensity) ??
-            spell.generate(this.battleIntensity))
-          : spell.generate(this.battleIntensity);
-    }
-    const riddle = this.battleRiddle;
 
     const riddleCard = document.createElement('div');
     riddleCard.className = 'spell-stage-card';
@@ -1441,10 +1512,19 @@ export class CurriculumPreviewUI {
         note: res.note,
       });
       if (res.correct) {
+        const usedDirect =
+          ans.equationSolveMode === 'direct' ||
+          (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
+        const castPower = this.pacing.getRelativeBattlePower(
+          spell.id,
+          this.battleIntensity,
+          riddle.riddleStyle === 'word-problem',
+          usedDirect,
+        );
         this.callbacks.onSoundSuccess?.();
         if (this.battleMode === 'monster') {
           const m = MONSTER_PRESETS[this.monsterIdx];
-          if (power >= m.life + 2) {
+          if (castPower >= m.life + 2) {
             this.pacing.addSparks(2);
             this.battleOutcome = 'overkill';
           } else {
@@ -1454,7 +1534,7 @@ export class CurriculumPreviewUI {
           return;
         }
         // Endboss turn resolution
-        this.bossHp = Math.max(0, this.bossHp - power);
+        this.bossHp = Math.max(0, this.bossHp - castPower);
         this.bossTurnsLeft -= 1;
         this.battleRiddle = null;
         if (this.bossHp <= 0) {
@@ -1465,7 +1545,7 @@ export class CurriculumPreviewUI {
         } else {
           this.battleFeedback = {
             kind: 'success',
-            text: `⚡ −${power} HP! (${this.bossHp} HP ${lang === 'de' ? 'übrig' : 'left'})`,
+            text: `⚡ −${castPower} HP! (${this.bossHp} HP ${lang === 'de' ? 'übrig' : 'left'})`,
           };
         }
         this.render();
@@ -1484,6 +1564,27 @@ export class CurriculumPreviewUI {
         };
         this.render();
       }
+    }, {
+      onEquationModeChange: (nextMode) => {
+        const nextPower = this.pacing.getRelativeBattlePower(
+          spell.id,
+          this.battleIntensity,
+          battleBoost,
+          nextMode === 'direct',
+        );
+        if (this.battleMode === 'monster' && nextPower < MONSTER_PRESETS[this.monsterIdx].life) {
+          this.render();
+          return;
+        }
+        const pillEl = battleDial.querySelector('.intensity-pill');
+        if (pillEl) {
+          pillEl.textContent = this.formatIntensityPillText(
+            this.battleIntensity,
+            nextPower,
+            battleBoost,
+          );
+        }
+      },
     });
 
     riddleCard.appendChild(this.activeInput.element);

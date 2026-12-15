@@ -24,7 +24,8 @@ import {
   undoEquationStep,
   verifyAndResolveChallenge,
 } from '../math/equationEngine';
-import type { EquationSpec } from '../math/types';
+import { DIRECT_EQUATION_POWER_PENALTY } from '../math/scaling';
+import type { EquationSpec, ExpectedAnswer } from '../math/types';
 import type { StructuredUserAnswer } from '../math/validator';
 import type { StructuredInputWidget } from './mathInput';
 
@@ -32,7 +33,7 @@ export type EquationSolveMode = 'steps' | 'direct';
 
 const EQ_SOLVE_MODE_STORAGE_KEY = 'citty_eq_solve_mode_v1';
 
-function readSavedEquationMode(): EquationSolveMode {
+export function getSavedEquationSolveMode(): EquationSolveMode {
   try {
     if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
       return localStorage.getItem(EQ_SOLVE_MODE_STORAGE_KEY) === 'direct' ? 'direct' : 'steps';
@@ -43,7 +44,7 @@ function readSavedEquationMode(): EquationSolveMode {
   return 'steps';
 }
 
-function saveEquationMode(mode: EquationSolveMode): void {
+export function setSavedEquationSolveMode(mode: EquationSolveMode): void {
   try {
     if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
       localStorage.setItem(EQ_SOLVE_MODE_STORAGE_KEY, mode);
@@ -53,11 +54,21 @@ function saveEquationMode(mode: EquationSolveMode): void {
   }
 }
 
+/** True when an interactive algebra equation will use the lower-power "Just x = ?" shortcut. */
+export function isDirectEquationModeActive(
+  expected: ExpectedAnswer | undefined,
+  mode: EquationSolveMode = getSavedEquationSolveMode(),
+): boolean {
+  return expected?.kind === 'equation' && mode === 'direct';
+}
+
 export interface EquationSolverOptions {
   /** 'teacher-demo' embeds a live interactive teacher walkthrough with exact step guidance + "Show me this click". */
   mode?: 'practice' | 'teacher-demo';
   /** Teacher display name shown in the speech bubble during teacher-demo. */
   teacherName?: string;
+  /** Fired whenever the player toggles between 'steps' and 'direct' mode so parent power displays update live. */
+  onSolveModeChange?: (mode: EquationSolveMode) => void;
 }
 
 /**
@@ -79,7 +90,7 @@ export function createEquationSolverWidget(
   const teacherLabel = options?.teacherName ?? (lang === 'de' ? 'Lehrer-Anleitung' : 'Teacher Guide');
 
   let stage: 'write' | 'solve' = !isTeacherDemo && spec.requireWriteFirst ? 'write' : 'solve';
-  let solveMode: EquationSolveMode = isTeacherDemo ? 'steps' : readSavedEquationMode();
+  let solveMode: EquationSolveMode = isTeacherDemo ? 'steps' : getSavedEquationSolveMode();
   let directText = '';
   let directClearOnNext = false;
   let writeText = '';
@@ -252,13 +263,13 @@ export function createEquationSolverWidget(
       };
       render();
     }
-    onSubmit({ solvedEquationX: spec.targetX });
+    onSubmit({ solvedEquationX: spec.targetX, equationSolveMode: 'steps' });
   };
 
   const switchSolveMode = (next: EquationSolveMode) => {
     if (isTeacherDemo || submitted || solveMode === next) return;
     solveMode = next;
-    saveEquationMode(next);
+    setSavedEquationSolveMode(next);
     clearPendingChallenge();
     selectedTile = null;
     feedback = null;
@@ -270,6 +281,7 @@ export function createEquationSolverWidget(
       detail: next,
     });
     render();
+    options?.onSolveModeChange?.(next);
   };
 
   const appendDirectChar = (ch: string) => {
@@ -341,7 +353,7 @@ export function createEquationSolverWidget(
     if (Math.abs(ratToNum(parsed.rat) - spec.targetX) < 1e-6) {
       submitted = true;
       recordPlayEvent({ type: 'widget_event', widget: 'equation', action: 'direct_ok' });
-      onSubmit({ solvedEquationX: spec.targetX });
+      onSubmit({ solvedEquationX: spec.targetX, equationSolveMode: 'direct' });
     } else {
       directClearOnNext = true;
       recordPlayEvent({
@@ -849,7 +861,10 @@ export function createEquationSolverWidget(
       directBtn.type = 'button';
       directBtn.dataset.eqMode = 'direct';
       directBtn.className = `eq-mode-pill ${solveMode === 'direct' ? 'active active-direct' : ''}`;
-      directBtn.textContent = lang === 'de' ? '⚡ Direkt x = ?' : '⚡ Just x = ?';
+      directBtn.textContent =
+        lang === 'de'
+          ? `⚡ Direkt x = ? (−${DIRECT_EQUATION_POWER_PENALTY} ⚡)`
+          : `⚡ Just x = ? (−${DIRECT_EQUATION_POWER_PENALTY} ⚡)`;
       directBtn.addEventListener('click', () => switchSolveMode('direct'));
 
       modeBar.append(stepsBtn, directBtn);

@@ -25,11 +25,15 @@ export interface TrackEstimateRef {
 /** Extra battle power awarded when casting a spell as a Story Puzzle (Sachaufgabe)! */
 export const STORY_PUZZLE_POWER_BONUS = 2;
 
+/** Power reduction when using the Algebra "Just x = ?" shortcut instead of Step-by-Step! */
+export const DIRECT_EQUATION_POWER_PENALTY = 2;
+
 export function computeRelativeBattlePower(
   spellId: string,
   intensity: IntensityLevel,
   estimate: TrackEstimateRef,
   isStoryPuzzle = false,
+  isDirectEquation = false,
 ): number {
   const info = getTrackForSpellId(spellId);
   const actualRung = info ? info.rungIndex : estimate.rungIndex;
@@ -45,7 +49,11 @@ export function computeRelativeBattlePower(
   else if (deltaSteps === 1) base = 6;
   else if (deltaSteps === 2) base = 7;
   else if (deltaSteps === 3) base = 8;
-  return base + (isStoryPuzzle ? STORY_PUZZLE_POWER_BONUS : 0);
+  const adjusted =
+    base +
+    (isStoryPuzzle ? STORY_PUZZLE_POWER_BONUS : 0) -
+    (isDirectEquation ? DIRECT_EQUATION_POWER_PENALTY : 0);
+  return Math.max(1, adjusted);
 }
 
 /** Clean roaming monster HP (3..7) calibrated to Relative Sweet-Spot Power (⚡ 5)! */

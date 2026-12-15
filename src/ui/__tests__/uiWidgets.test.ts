@@ -165,7 +165,7 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     const confirmBtn = widget.element.querySelector<HTMLButtonElement>('.eq-confirm-btn')!;
     expect(confirmBtn).not.toBeNull();
     confirmBtn.click();
-    expect(submitted).toEqual({ solvedEquationX: 7 });
+    expect(submitted).toEqual({ solvedEquationX: 7, equationSolveMode: 'steps' });
     widget.dispose();
 
     // Teacher Demo Walkthrough renders live spotlight & advances on "Show This Click"
@@ -804,10 +804,11 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     );
     document.body.appendChild(w.element);
 
-    // Starts in Step-by-Step mode with toggle visible
+    // Starts in Step-by-Step mode with toggle visible showing the −2 ⚡ trade-off on direct mode
     expect(w.element.querySelector('.eq-scale-board')).not.toBeNull();
     const directToggle = w.element.querySelector<HTMLButtonElement>('[data-eq-mode="direct"]')!;
     expect(directToggle).not.toBeNull();
+    expect(directToggle.textContent).toContain('−2 ⚡');
     directToggle.click();
 
     // Now in "Just x = ?" mode showing equation + direct keypad
@@ -835,7 +836,7 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(w.element.querySelector('.eq-direct-slot')?.textContent).toBe('1');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true }));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    expect(ans).toEqual({ solvedEquationX: 10 });
+    expect(ans).toEqual({ solvedEquationX: 10, equationSolveMode: 'direct' });
     w.dispose();
 
     // Preference persisted in localStorage: next equation opens directly in "Just x = ?" mode!
@@ -869,5 +870,80 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(demo.element.querySelector('.eq-mode-toggle')).toBeNull();
     expect(demo.element.querySelector('.eq-scale-board')).not.toBeNull();
     demo.dispose();
+  });
+
+  it('reduces Algebra spell power live in Just x = ? mode and offers 1-tap Step-by-Step recovery in Monster Battle', () => {
+    const pacing = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
+    pacing.reset();
+    const eqIdx = findGlobalSpellIndex(CURRICULUM_SPELLS, 'g7-equations');
+    pacing.learnedSpellIds.add('g7-equations');
+    pacing.trackProgress.set('algebra', {
+      rungIndex: 3,
+      intensity: 0,
+      velocity: 1.0,
+      trials: 1,
+      bestRungIndex: 3,
+    });
+
+    const story = new StoryModalUI(document.body, pacing, {
+      onOpenChanged: vi.fn(),
+      onCollarEnchanted: vi.fn(),
+      onDummyCastVisual: vi.fn(),
+      onMonsterDefeated: vi.fn(),
+      onMiniBossHitVisual: vi.fn(),
+      onMiniBossDefeated: vi.fn(),
+      onBossHitVisual: vi.fn(),
+      onBossDefeated: vi.fn(),
+      onAppearanceChanged: vi.fn(),
+      onChapter2Started: vi.fn(),
+      onCodeLockBroken: vi.fn(),
+      onChapter2BossHitVisual: vi.fn(),
+      onChapter2BossDefeated: vi.fn(),
+      onStoryReset: vi.fn(),
+      onStoryUpdated: vi.fn(),
+      onSoundSuccess: vi.fn(),
+      onSoundClick: vi.fn(),
+    });
+
+    // 1. In a 5 HP Monster Battle, Step-by-Step deals ⚡ 5 (passes gate), switching to Just x = ? drops to ⚡ 3 (< 5 HP)!
+    story.openMonsterBattle('m-eq', { de: 'Waagen-Geist', en: 'Scale Ghost' }, 5);
+    // Pick Balance Beam (Algebra) track in the collapsible spell picker
+    document.querySelector<HTMLButtonElement>('.track-picker-trigger')!.click();
+    const algebraChip = [...document.querySelectorAll<HTMLButtonElement>('.track-chip')].find(
+      (b) => b.textContent?.includes('⚖️'),
+    )!;
+    algebraChip.click();
+
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 5');
+    expect(document.querySelector('.eq-scale-board')).not.toBeNull();
+
+    // Switch to "Just x = ? (−2 ⚡)": power drops to ⚡ 3 < ⚡ 5, triggering gate + 1-tap recovery button!
+    document.querySelector<HTMLButtonElement>('[data-eq-mode="direct"]')!.click();
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 3');
+    expect(document.querySelector('.math-feedback.error')?.textContent).toContain('⚡ 3 < ⚡ 5');
+    const recoverBtn = document.querySelector<HTMLButtonElement>('.eq-switch-steps-btn')!;
+    expect(recoverBtn).not.toBeNull();
+
+    // Clicking the recovery button restores Step-by-Step mode (⚡ 5) and re-opens the balance scale!
+    recoverBtn.click();
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 5');
+    expect(document.querySelector('.eq-scale-board')).not.toBeNull();
+    story.close();
+
+    // 2. In a 3 HP Monster Battle, toggling between Step-by-Step (⚡ 5) and Direct (⚡ 3) updates power live in-place!
+    story.openMonsterBattle('m-slime', { de: 'Schleim', en: 'Slime' }, 3);
+    document.querySelector<HTMLButtonElement>('.track-picker-trigger')!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.track-chip')]
+      .find((b) => b.textContent?.includes('⚖️'))!
+      .click();
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 5');
+    document.querySelector<HTMLButtonElement>('[data-eq-mode="direct"]')!.click();
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 3');
+    expect(document.querySelector('.eq-direct-panel')).not.toBeNull();
+    // Switch back to Step-by-Step so preference ends cleanly
+    document.querySelector<HTMLButtonElement>('[data-eq-mode="steps"]')!.click();
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 5');
+    expect(eqIdx).toBeGreaterThan(0);
+    story.close();
   });
 });

@@ -8,6 +8,8 @@ export interface StructuredUserAnswer {
   remainderText?: string;
   compareOp?: '<' | '=' | '>';
   solvedEquationX?: number;
+  /** Which algebra solving mode was used ('steps' = full balance scale, 'direct' = mental-math shortcut). */
+  equationSolveMode?: 'steps' | 'direct';
   solvedWrittenResult?: number;
   solvedWrittenRemainder?: number;
 }

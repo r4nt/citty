@@ -3505,3 +3505,8 @@ body,
   justify-content: center;
   margin-top: 2px;
 }
+
+.eq-switch-steps-btn {
+  align-self: center;
+  margin-top: 4px;
+}

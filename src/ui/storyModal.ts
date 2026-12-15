@@ -13,6 +13,7 @@ import {
 } from '../math/curriculum';
 import { AdaptivePacingEngine } from '../math/pacing';
 import {
+  DIRECT_EQUATION_POWER_PENALTY,
   getBestLearnedBasePower,
   getRecommendedMonsterPower,
   RELATIVE_CH1_BOSS_CONFIG,
@@ -30,6 +31,10 @@ import {
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { CosmeticSlot, getCosmeticsBySlot } from '../math/wardrobe';
 import { renderDiagramSVG } from './diagrams';
+import {
+  isDirectEquationModeActive,
+  setSavedEquationSolveMode,
+} from './equationSolver';
 import { preventAwkwardMathBreaks } from './lessonFormatter';
 import {
   isInteractiveMathKind,
@@ -949,11 +954,22 @@ export class StoryModalUI {
     return spell.generate(intensity);
   }
 
+  private formatIntensityPillText(
+    intensity: IntensityLevel,
+    power: number,
+    storyBoost: boolean,
+  ): string {
+    const lang = getLang();
+    const nameKey = String(intensity) as '-1' | '0' | '1' | '2';
+    return `${pick(UI_STRINGS.intensityNames[nameKey], lang)} · ⚡ ${power}${storyBoost ? ' 📖' : ''}`;
+  }
+
   private renderTrackPowerDial(
     spell: SpellDef,
     intensity: IntensityLevel,
     onStep: (nextSpellIdx: number, nextIntensity: IntensityLevel, changedRung: boolean) => void,
     storyBoost = false,
+    directEquation = false,
   ): HTMLElement {
     const lang = getLang();
     const wrap = document.createElement('div');
@@ -978,9 +994,13 @@ export class StoryModalUI {
 
     const pill = document.createElement('span');
     pill.className = 'intensity-pill';
-    const power = this.pacing.getRelativeBattlePower(spell.id, intensity, storyBoost);
-    const nameKey = String(intensity) as '-1' | '0' | '1' | '2';
-    pill.textContent = `${pick(UI_STRINGS.intensityNames[nameKey], lang)} · ⚡ ${power}${storyBoost ? ' 📖' : ''}`;
+    const power = this.pacing.getRelativeBattlePower(
+      spell.id,
+      intensity,
+      storyBoost,
+      directEquation,
+    );
+    pill.textContent = this.formatIntensityPillText(intensity, power, storyBoost);
 
     const plus = document.createElement('button');
     plus.type = 'button';
@@ -1497,8 +1517,19 @@ export class StoryModalUI {
     spellCard.className = 'spell-stage-card';
     spellCard.style.setProperty('--spell-accent', spell.accentColor);
 
+    if (m.stage === 'dummy' && !m.riddle) {
+      m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
+      m.startMs = performance.now();
+    }
     const activeStoryBoost = m.stage === 'dummy' && this.isStoryBoosted(spell.id, m.storyMode);
-    const power = this.pacing.getRelativeBattlePower(spell.id, m.intensity, activeStoryBoost);
+    const activeDirectEq =
+      m.stage === 'dummy' && isDirectEquationModeActive(m.riddle?.expected);
+    const power = this.pacing.getRelativeBattlePower(
+      spell.id,
+      m.intensity,
+      activeStoryBoost,
+      activeDirectEq,
+    );
     const activeTrackInfo = getTrackForSpellId(spell.id);
     const catPillHtml = activeTrackInfo
       ? `<span class="spell-category-pill" style="--cat-color:${activeTrackInfo.track.color}">${activeTrackInfo.track.icon} ${pick(activeTrackInfo.track.name, lang)} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}</span>`
@@ -1586,32 +1617,32 @@ export class StoryModalUI {
       // ONE unified compact toolbar: Power Dial + Pure/Story Toggle + Lesson button
       const toolbar = document.createElement('div');
       toolbar.className = 'spell-toolbar';
-      toolbar.appendChild(
-        this.renderTrackPowerDial(
-          spell,
-          m.intensity,
-          (nextIdx, nextInt, changedRung) => {
-            m.spellIndex = nextIdx;
-            m.intensity = nextInt;
-            const nextSpell = CURRICULUM_SPELLS[nextIdx];
-            m.riddle = this.generateSpellOrStoryRiddle(nextSpell, nextInt, m.storyMode);
-            m.startMs = performance.now();
-            m.retries = 0;
-            m.feedback =
-              changedRung && !this.pacing.learnedSpellIds.has(nextSpell.id)
-                ? {
-                    kind: 'info',
-                    text:
-                      lang === 'de'
-                        ? `✨ Neue Stufe: „${nextSpell.name.de}“! Tippe auf „📖 Lektion“, um die Erklärung zu sehen.`
-                        : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Lesson” to see the explanation first.`,
-                  }
-                : null;
-            this.render();
-          },
-          activeStoryBoost,
-        ),
+      const dummyDial = this.renderTrackPowerDial(
+        spell,
+        m.intensity,
+        (nextIdx, nextInt, changedRung) => {
+          m.spellIndex = nextIdx;
+          m.intensity = nextInt;
+          const nextSpell = CURRICULUM_SPELLS[nextIdx];
+          m.riddle = this.generateSpellOrStoryRiddle(nextSpell, nextInt, m.storyMode);
+          m.startMs = performance.now();
+          m.retries = 0;
+          m.feedback =
+            changedRung && !this.pacing.learnedSpellIds.has(nextSpell.id)
+              ? {
+                  kind: 'info',
+                  text:
+                    lang === 'de'
+                      ? `✨ Neue Stufe: „${nextSpell.name.de}“! Tippe auf „📖 Lektion“, um die Erklärung zu sehen.`
+                      : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Lesson” to see the explanation first.`,
+                }
+              : null;
+          this.render();
+        },
+        activeStoryBoost,
+        activeDirectEq,
       );
+      toolbar.appendChild(dummyDial);
 
       if (hasWordProblem(spell.id)) {
         toolbar.appendChild(
@@ -1670,44 +1701,72 @@ export class StoryModalUI {
         spellCard.appendChild(fb);
       }
 
-      this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans: StructuredUserAnswer) => {
-        const res = validateAnswer(riddle.expected, ans);
-        const elapsedMs = Math.max(200, Math.round(performance.now() - m.startMs));
-        recordPlayEvent({
-          type: 'riddle_attempt',
-          spellId: spell.id,
-          intensity: m.intensity,
-          storyMode: riddle.riddleStyle === 'word-problem',
-          context: 'dummy',
-          correct: res.correct,
-          attemptNum: m.retries + 1,
-          elapsedMs,
-          note: res.note,
-        });
-        if (res.correct) {
-          m.lastSolveSec = Math.max(0.5, (performance.now() - m.startMs) / 1000);
-          m.lastPower = this.pacing.getRelativeBattlePower(
-            spell.id,
-            m.intensity,
-            riddle.riddleStyle === 'word-problem',
-          );
-          m.feedback =
-            res.note === 'unsimplified'
-              ? { kind: 'info', text: pick(UI_STRINGS.simplifyHint, lang) }
-              : null;
-          this.callbacks.onDummyCastVisual();
-          this.callbacks.onSoundSuccess();
-          m.stage = 'rate';
-          this.render();
-        } else {
-          m.retries += 1;
-          m.feedback = {
-            kind: 'error',
-            text: `${pick(UI_STRINGS.wrongTryAgain, lang)} ${pick(UI_STRINGS.hintLabel, lang)}: ${pick(riddle.hint, lang)}`,
-          };
-          this.render();
-        }
-      });
+      this.activeInput = createStructuredMathInput(
+        riddle.expected,
+        lang,
+        (ans: StructuredUserAnswer) => {
+          const res = validateAnswer(riddle.expected, ans);
+          const elapsedMs = Math.max(200, Math.round(performance.now() - m.startMs));
+          recordPlayEvent({
+            type: 'riddle_attempt',
+            spellId: spell.id,
+            intensity: m.intensity,
+            storyMode: riddle.riddleStyle === 'word-problem',
+            context: 'dummy',
+            correct: res.correct,
+            attemptNum: m.retries + 1,
+            elapsedMs,
+            note: res.note,
+          });
+          if (res.correct) {
+            const usedDirect =
+              ans.equationSolveMode === 'direct' ||
+              (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
+            m.lastSolveSec = Math.max(0.5, (performance.now() - m.startMs) / 1000);
+            m.lastPower = this.pacing.getRelativeBattlePower(
+              spell.id,
+              m.intensity,
+              riddle.riddleStyle === 'word-problem',
+              usedDirect,
+            );
+            m.feedback =
+              res.note === 'unsimplified'
+                ? { kind: 'info', text: pick(UI_STRINGS.simplifyHint, lang) }
+                : null;
+            this.callbacks.onDummyCastVisual();
+            this.callbacks.onSoundSuccess();
+            m.stage = 'rate';
+            this.render();
+          } else {
+            m.retries += 1;
+            m.feedback = {
+              kind: 'error',
+              text: `${pick(UI_STRINGS.wrongTryAgain, lang)} ${pick(UI_STRINGS.hintLabel, lang)}: ${pick(riddle.hint, lang)}`,
+            };
+            this.render();
+          }
+        },
+        {
+          onEquationModeChange: (nextMode) => {
+            const nextPower = this.pacing.getRelativeBattlePower(
+              spell.id,
+              m.intensity,
+              activeStoryBoost,
+              nextMode === 'direct',
+            );
+            const pillEl = dummyDial.querySelector('.intensity-pill');
+            if (pillEl) {
+              pillEl.textContent = this.formatIntensityPillText(
+                m.intensity,
+                nextPower,
+                activeStoryBoost,
+              );
+            }
+            const chipEl = head.querySelector('.spell-power-chip');
+            if (chipEl) chipEl.textContent = `⚡ ${nextPower}`;
+          },
+        },
+      );
       spellCard.appendChild(this.activeInput.element);
 
       // Subtle footer escape hatch + ceiling Next Paths tucked BELOW the math input
@@ -2060,8 +2119,16 @@ export class StoryModalUI {
     }
 
     const spell: SpellDef = CURRICULUM_SPELLS[m.spellIndex];
+    if (!m.riddle) m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
+    const riddle = m.riddle;
     const monsterBoost = this.isStoryBoosted(spell.id, m.storyMode);
-    const power = this.pacing.getRelativeBattlePower(spell.id, m.intensity, monsterBoost);
+    const monsterDirectEq = isDirectEquationModeActive(riddle.expected);
+    const power = this.pacing.getRelativeBattlePower(
+      spell.id,
+      m.intensity,
+      monsterBoost,
+      monsterDirectEq,
+    );
 
     body.appendChild(
       this.renderSpellSelect(m.spellIndex, (idx) => {
@@ -2075,21 +2142,21 @@ export class StoryModalUI {
 
     const monsterToolbar = document.createElement('div');
     monsterToolbar.className = 'spell-toolbar';
-    monsterToolbar.appendChild(
-      this.renderTrackPowerDial(
-        spell,
-        m.intensity,
-        (nextIdx, nextInt) => {
-          m.spellIndex = nextIdx;
-          m.intensity = nextInt;
-          const nextSpell = CURRICULUM_SPELLS[nextIdx];
-          m.riddle = this.generateSpellOrStoryRiddle(nextSpell, nextInt, m.storyMode);
-          m.feedback = null;
-          this.render();
-        },
-        monsterBoost,
-      ),
+    const monsterDial = this.renderTrackPowerDial(
+      spell,
+      m.intensity,
+      (nextIdx, nextInt) => {
+        m.spellIndex = nextIdx;
+        m.intensity = nextInt;
+        const nextSpell = CURRICULUM_SPELLS[nextIdx];
+        m.riddle = this.generateSpellOrStoryRiddle(nextSpell, nextInt, m.storyMode);
+        m.feedback = null;
+        this.render();
+      },
+      monsterBoost,
+      monsterDirectEq,
     );
+    monsterToolbar.appendChild(monsterDial);
 
     if (hasWordProblem(spell.id)) {
       monsterToolbar.appendChild(
@@ -2109,12 +2176,24 @@ export class StoryModalUI {
       warn.className = 'math-feedback error';
       warn.textContent = `⚡ ${power} < ⚡ ${m.life} — ${pick(UI_STRINGS.tooWeak, lang)}`;
       body.appendChild(warn);
+      if (monsterDirectEq) {
+        const switchBtn = document.createElement('button');
+        switchBtn.type = 'button';
+        switchBtn.className = 'primary-btn eq-switch-steps-btn';
+        switchBtn.textContent =
+          lang === 'de'
+            ? `⚖️ Zu Schritt-für-Schritt wechseln (+${DIRECT_EQUATION_POWER_PENALTY} ⚡)`
+            : `⚖️ Switch to Step-by-Step (+${DIRECT_EQUATION_POWER_PENALTY} ⚡)`;
+        switchBtn.addEventListener('click', () => {
+          this.callbacks.onSoundClick();
+          setSavedEquationSolveMode('steps');
+          this.render();
+        });
+        body.appendChild(switchBtn);
+      }
       this.panel.appendChild(body);
       return;
     }
-
-    if (!m.riddle) m.riddle = spell.generate(m.intensity);
-    const riddle = m.riddle;
 
     const card = document.createElement('div');
     card.className = 'spell-stage-card';
@@ -2146,45 +2225,80 @@ export class StoryModalUI {
     }
 
     const monsterStartMs = performance.now();
-    this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans) => {
-      const res = validateAnswer(riddle.expected, ans);
-      recordPlayEvent({
-        type: 'riddle_attempt',
-        spellId: spell.id,
-        intensity: m.intensity,
-        storyMode: riddle.riddleStyle === 'word-problem',
-        context: 'monster',
-        correct: res.correct,
-        attemptNum: 1,
-        elapsedMs: Math.max(200, Math.round(performance.now() - monsterStartMs)),
-        note: res.note,
-      });
-      if (res.correct) {
-        const overkill = power >= m.life + 2;
-        this.pacing.addSparks(overkill ? 3 : 1);
-        this.defeatedMonsterCount += 1;
-        if (this.currentChapter === 2) {
-          this.ch2MonstersDefeated += 1;
-        }
-        this.saveStory();
+    this.activeInput = createStructuredMathInput(
+      riddle.expected,
+      lang,
+      (ans) => {
+        const res = validateAnswer(riddle.expected, ans);
         recordPlayEvent({
-          type: 'story_event',
-          event: 'monster_win',
-          detail: `${m.monsterId}${overkill ? ':overkill' : ''}`,
+          type: 'riddle_attempt',
+          spellId: spell.id,
+          intensity: m.intensity,
+          storyMode: riddle.riddleStyle === 'word-problem',
+          context: 'monster',
+          correct: res.correct,
+          attemptNum: 1,
+          elapsedMs: Math.max(200, Math.round(performance.now() - monsterStartMs)),
+          note: res.note,
         });
-        this.callbacks.onMonsterDefeated(m.monsterId, overkill);
-        this.callbacks.onSoundSuccess();
-        this.refreshPhase();
-        m.outcome = overkill ? 'overkill' : 'won';
-        this.render();
-      } else {
-        m.feedback = {
-          kind: 'error',
-          text: `${pick(UI_STRINGS.wrongTryAgain, lang)} ${pick(UI_STRINGS.hintLabel, lang)}: ${pick(riddle.hint, lang)}`,
-        };
-        this.render();
-      }
-    });
+        if (res.correct) {
+          const usedDirect =
+            ans.equationSolveMode === 'direct' ||
+            (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
+          const castPower = this.pacing.getRelativeBattlePower(
+            spell.id,
+            m.intensity,
+            riddle.riddleStyle === 'word-problem',
+            usedDirect,
+          );
+          const overkill = castPower >= m.life + 2;
+          this.pacing.addSparks(overkill ? 3 : 1);
+          this.defeatedMonsterCount += 1;
+          if (this.currentChapter === 2) {
+            this.ch2MonstersDefeated += 1;
+          }
+          this.saveStory();
+          recordPlayEvent({
+            type: 'story_event',
+            event: 'monster_win',
+            detail: `${m.monsterId}${overkill ? ':overkill' : ''}`,
+          });
+          this.callbacks.onMonsterDefeated(m.monsterId, overkill);
+          this.callbacks.onSoundSuccess();
+          this.refreshPhase();
+          m.outcome = overkill ? 'overkill' : 'won';
+          this.render();
+        } else {
+          m.feedback = {
+            kind: 'error',
+            text: `${pick(UI_STRINGS.wrongTryAgain, lang)} ${pick(UI_STRINGS.hintLabel, lang)}: ${pick(riddle.hint, lang)}`,
+          };
+          this.render();
+        }
+      },
+      {
+        onEquationModeChange: (nextMode) => {
+          const nextPower = this.pacing.getRelativeBattlePower(
+            spell.id,
+            m.intensity,
+            monsterBoost,
+            nextMode === 'direct',
+          );
+          if (nextPower < m.life) {
+            this.render();
+            return;
+          }
+          const pillEl = monsterDial.querySelector('.intensity-pill');
+          if (pillEl) {
+            pillEl.textContent = this.formatIntensityPillText(
+              m.intensity,
+              nextPower,
+              monsterBoost,
+            );
+          }
+        },
+      },
+    );
     card.appendChild(this.activeInput.element);
     body.appendChild(card);
     this.panel.appendChild(body);
@@ -2262,8 +2376,10 @@ export class StoryModalUI {
     }
 
     const spell = CURRICULUM_SPELLS[m.spellIndex];
+    if (!m.riddle) m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
+    const riddle = m.riddle;
     const bossBoost = this.isStoryBoosted(spell.id, m.storyMode);
-    const power = this.pacing.getRelativeBattlePower(spell.id, m.intensity, bossBoost);
+    const bossDirectEq = isDirectEquationModeActive(riddle.expected);
 
     body.appendChild(
       this.renderSpellSelect(m.spellIndex, (idx) => {
@@ -2277,21 +2393,21 @@ export class StoryModalUI {
 
     const bossToolbar = document.createElement('div');
     bossToolbar.className = 'spell-toolbar';
-    bossToolbar.appendChild(
-      this.renderTrackPowerDial(
-        spell,
-        m.intensity,
-        (nextIdx, nextInt) => {
-          m.spellIndex = nextIdx;
-          m.intensity = nextInt;
-          const nextSpell = CURRICULUM_SPELLS[nextIdx];
-          m.riddle = this.generateSpellOrStoryRiddle(nextSpell, nextInt, m.storyMode);
-          m.feedback = null;
-          this.render();
-        },
-        bossBoost,
-      ),
+    const bossDial = this.renderTrackPowerDial(
+      spell,
+      m.intensity,
+      (nextIdx, nextInt) => {
+        m.spellIndex = nextIdx;
+        m.intensity = nextInt;
+        const nextSpell = CURRICULUM_SPELLS[nextIdx];
+        m.riddle = this.generateSpellOrStoryRiddle(nextSpell, nextInt, m.storyMode);
+        m.feedback = null;
+        this.render();
+      },
+      bossBoost,
+      bossDirectEq,
     );
+    bossToolbar.appendChild(bossDial);
 
     if (hasWordProblem(spell.id)) {
       bossToolbar.appendChild(
@@ -2305,9 +2421,6 @@ export class StoryModalUI {
       );
     }
     body.appendChild(bossToolbar);
-
-    if (!m.riddle) m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
-    const riddle = m.riddle;
 
     const card = document.createElement('div');
     card.className = 'spell-stage-card';
@@ -2339,58 +2452,85 @@ export class StoryModalUI {
     }
 
     const miniStartMs = performance.now();
-    this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans) => {
-      const res = validateAnswer(riddle.expected, ans);
-      recordPlayEvent({
-        type: 'riddle_attempt',
-        spellId: spell.id,
-        intensity: m.intensity,
-        storyMode: riddle.riddleStyle === 'word-problem',
-        context: 'miniboss',
-        correct: res.correct,
-        attemptNum: 1,
-        elapsedMs: Math.max(200, Math.round(performance.now() - miniStartMs)),
-        note: res.note,
-      });
-      if (res.correct) {
-        m.hp = Math.max(0, m.hp - power);
-        m.turnsLeft -= 1;
-        m.riddle = null;
-        this.callbacks.onMiniBossHitVisual(m.shardId);
-        this.callbacks.onSoundSuccess();
-        if (m.hp <= 0) {
-          this.collectedShards.add(m.shardId);
-          this.pacing.addSparks(2);
-          recordPlayEvent({ type: 'story_event', event: 'miniboss_win', detail: m.shardId });
-          this.callbacks.onMiniBossDefeated(m.shardId);
-          this.refreshPhase();
-          m.outcome = 'won';
+    this.activeInput = createStructuredMathInput(
+      riddle.expected,
+      lang,
+      (ans) => {
+        const res = validateAnswer(riddle.expected, ans);
+        recordPlayEvent({
+          type: 'riddle_attempt',
+          spellId: spell.id,
+          intensity: m.intensity,
+          storyMode: riddle.riddleStyle === 'word-problem',
+          context: 'miniboss',
+          correct: res.correct,
+          attemptNum: 1,
+          elapsedMs: Math.max(200, Math.round(performance.now() - miniStartMs)),
+          note: res.note,
+        });
+        if (res.correct) {
+          const usedDirect =
+            ans.equationSolveMode === 'direct' ||
+            (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
+          const castPower = this.pacing.getRelativeBattlePower(
+            spell.id,
+            m.intensity,
+            riddle.riddleStyle === 'word-problem',
+            usedDirect,
+          );
+          m.hp = Math.max(0, m.hp - castPower);
+          m.turnsLeft -= 1;
+          m.riddle = null;
+          this.callbacks.onMiniBossHitVisual(m.shardId);
+          this.callbacks.onSoundSuccess();
+          if (m.hp <= 0) {
+            this.collectedShards.add(m.shardId);
+            this.pacing.addSparks(2);
+            recordPlayEvent({ type: 'story_event', event: 'miniboss_win', detail: m.shardId });
+            this.callbacks.onMiniBossDefeated(m.shardId);
+            this.refreshPhase();
+            m.outcome = 'won';
+            this.render();
+            return;
+          }
+          if (m.turnsLeft <= 0) {
+            m.outcome = 'lost-turns';
+          } else {
+            m.feedback = {
+              kind: 'success',
+              text: `⚡ −${castPower} HP! (${m.hp} HP ${lang === 'de' ? 'übrig' : 'left'})`,
+            };
+          }
           this.render();
-          return;
-        }
-        if (m.turnsLeft <= 0) {
-          m.outcome = 'lost-turns';
         } else {
+          m.mistakesLeft -= 1;
+          if (m.mistakesLeft < 0) {
+            m.outcome = 'lost-mistakes';
+            this.render();
+            return;
+          }
           m.feedback = {
-            kind: 'success',
-            text: `⚡ −${power} HP! (${m.hp} HP ${lang === 'de' ? 'übrig' : 'left'})`,
+            kind: 'error',
+            text: `${pick(UI_STRINGS.wrongTryAgain, lang)} ${pick(UI_STRINGS.hintLabel, lang)}: ${pick(riddle.hint, lang)}`,
           };
-        }
-        this.render();
-      } else {
-        m.mistakesLeft -= 1;
-        if (m.mistakesLeft < 0) {
-          m.outcome = 'lost-mistakes';
           this.render();
-          return;
         }
-        m.feedback = {
-          kind: 'error',
-          text: `${pick(UI_STRINGS.wrongTryAgain, lang)} ${pick(UI_STRINGS.hintLabel, lang)}: ${pick(riddle.hint, lang)}`,
-        };
-        this.render();
-      }
-    });
+      },
+      {
+        onEquationModeChange: (nextMode) => {
+          const nextPower = this.pacing.getRelativeBattlePower(
+            spell.id,
+            m.intensity,
+            bossBoost,
+            nextMode === 'direct',
+          );
+          const pillEl = bossDial.querySelector('.intensity-pill');
+          if (pillEl) {
+            pillEl.textContent = this.formatIntensityPillText(m.intensity, nextPower, bossBoost);
+          }
+        },
+      },
+    );
     card.appendChild(this.activeInput.element);
     body.appendChild(card);
     this.panel.appendChild(body);
@@ -2574,8 +2714,10 @@ export class StoryModalUI {
     }
 
     const spell = CURRICULUM_SPELLS[m.spellIndex];
+    if (!m.riddle) m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
+    const riddle = m.riddle;
     const bossBoost = this.isStoryBoosted(spell.id, m.storyMode);
-    const power = this.pacing.getRelativeBattlePower(spell.id, m.intensity, bossBoost);
+    const bossDirectEq = isDirectEquationModeActive(riddle.expected);
 
     body.appendChild(
       this.renderSpellSelect(m.spellIndex, (idx) => {
@@ -2589,21 +2731,21 @@ export class StoryModalUI {
 
     const bossToolbar = document.createElement('div');
     bossToolbar.className = 'spell-toolbar';
-    bossToolbar.appendChild(
-      this.renderTrackPowerDial(
-        spell,
-        m.intensity,
-        (nextIdx, nextInt) => {
-          m.spellIndex = nextIdx;
-          m.intensity = nextInt;
-          const nextSpell = CURRICULUM_SPELLS[nextIdx];
-          m.riddle = this.generateSpellOrStoryRiddle(nextSpell, nextInt, m.storyMode);
-          m.feedback = null;
-          this.render();
-        },
-        bossBoost,
-      ),
+    const bossDial = this.renderTrackPowerDial(
+      spell,
+      m.intensity,
+      (nextIdx, nextInt) => {
+        m.spellIndex = nextIdx;
+        m.intensity = nextInt;
+        const nextSpell = CURRICULUM_SPELLS[nextIdx];
+        m.riddle = this.generateSpellOrStoryRiddle(nextSpell, nextInt, m.storyMode);
+        m.feedback = null;
+        this.render();
+      },
+      bossBoost,
+      bossDirectEq,
     );
+    bossToolbar.appendChild(bossDial);
 
     if (hasWordProblem(spell.id)) {
       bossToolbar.appendChild(
@@ -2617,9 +2759,6 @@ export class StoryModalUI {
       );
     }
     body.appendChild(bossToolbar);
-
-    if (!m.riddle) m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
-    const riddle = m.riddle;
 
     const card = document.createElement('div');
     card.className = 'spell-stage-card';
@@ -2651,74 +2790,101 @@ export class StoryModalUI {
     }
 
     const bossStartMs = performance.now();
-    this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans) => {
-      const res = validateAnswer(riddle.expected, ans);
-      recordPlayEvent({
-        type: 'riddle_attempt',
-        spellId: spell.id,
-        intensity: m.intensity,
-        storyMode: riddle.riddleStyle === 'word-problem',
-        context: isCh2 ? 'boss2' : 'boss1',
-        correct: res.correct,
-        attemptNum: 1,
-        elapsedMs: Math.max(200, Math.round(performance.now() - bossStartMs)),
-        note: res.note,
-      });
-      if (res.correct) {
-        m.hp = Math.max(0, m.hp - power);
-        m.turnsLeft -= 1;
-        m.riddle = null;
-        if (isCh2) this.callbacks.onChapter2BossHitVisual();
-        else this.callbacks.onBossHitVisual();
-        this.callbacks.onSoundSuccess();
+    this.activeInput = createStructuredMathInput(
+      riddle.expected,
+      lang,
+      (ans) => {
+        const res = validateAnswer(riddle.expected, ans);
+        recordPlayEvent({
+          type: 'riddle_attempt',
+          spellId: spell.id,
+          intensity: m.intensity,
+          storyMode: riddle.riddleStyle === 'word-problem',
+          context: isCh2 ? 'boss2' : 'boss1',
+          correct: res.correct,
+          attemptNum: 1,
+          elapsedMs: Math.max(200, Math.round(performance.now() - bossStartMs)),
+          note: res.note,
+        });
+        if (res.correct) {
+          const usedDirect =
+            ans.equationSolveMode === 'direct' ||
+            (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
+          const castPower = this.pacing.getRelativeBattlePower(
+            spell.id,
+            m.intensity,
+            riddle.riddleStyle === 'word-problem',
+            usedDirect,
+          );
+          m.hp = Math.max(0, m.hp - castPower);
+          m.turnsLeft -= 1;
+          m.riddle = null;
+          if (isCh2) this.callbacks.onChapter2BossHitVisual();
+          else this.callbacks.onBossHitVisual();
+          this.callbacks.onSoundSuccess();
 
-        if (m.hp <= 0) {
-          recordPlayEvent({ type: 'story_event', event: isCh2 ? 'boss2_win' : 'boss1_win' });
-          if (isCh2) {
-            this.phase = 'chapter2_complete';
-            this.pacing.collarLevel = Math.max(3, this.pacing.collarLevel + 1);
-            this.pacing.addSparks(8);
-            this.saveStory();
-            this.callbacks.onCollarEnchanted(this.pacing.collarLevel);
-            this.callbacks.onChapter2BossDefeated();
-            this.callbacks.onStoryUpdated();
-            this.mode = { kind: 'chapter2_victory' };
+          if (m.hp <= 0) {
+            recordPlayEvent({ type: 'story_event', event: isCh2 ? 'boss2_win' : 'boss1_win' });
+            if (isCh2) {
+              this.phase = 'chapter2_complete';
+              this.pacing.collarLevel = Math.max(3, this.pacing.collarLevel + 1);
+              this.pacing.addSparks(8);
+              this.saveStory();
+              this.callbacks.onCollarEnchanted(this.pacing.collarLevel);
+              this.callbacks.onChapter2BossDefeated();
+              this.callbacks.onStoryUpdated();
+              this.mode = { kind: 'chapter2_victory' };
+            } else {
+              this.phase = 'chapter1_complete';
+              this.pacing.collarLevel = Math.max(2, this.pacing.collarLevel + 1);
+              this.pacing.addSparks(5);
+              this.saveStory();
+              this.callbacks.onCollarEnchanted(this.pacing.collarLevel);
+              this.callbacks.onBossDefeated();
+              this.callbacks.onStoryUpdated();
+              this.mode = { kind: 'chapter1_victory' };
+            }
+            this.render();
+            return;
+          }
+          if (m.turnsLeft <= 0) {
+            m.outcome = 'lost-turns';
           } else {
-            this.phase = 'chapter1_complete';
-            this.pacing.collarLevel = Math.max(2, this.pacing.collarLevel + 1);
-            this.pacing.addSparks(5);
-            this.saveStory();
-            this.callbacks.onCollarEnchanted(this.pacing.collarLevel);
-            this.callbacks.onBossDefeated();
-            this.callbacks.onStoryUpdated();
-            this.mode = { kind: 'chapter1_victory' };
+            m.feedback = {
+              kind: 'success',
+              text: `⚡ −${castPower} HP! (${m.hp} HP ${lang === 'de' ? 'übrig' : 'left'})`,
+            };
           }
           this.render();
-          return;
-        }
-        if (m.turnsLeft <= 0) {
-          m.outcome = 'lost-turns';
         } else {
+          m.mistakesLeft -= 1;
+          if (m.mistakesLeft < 0) {
+            m.outcome = 'lost-mistakes';
+            this.render();
+            return;
+          }
           m.feedback = {
-            kind: 'success',
-            text: `⚡ −${power} HP! (${m.hp} HP ${lang === 'de' ? 'übrig' : 'left'})`,
+            kind: 'error',
+            text: `${pick(UI_STRINGS.wrongTryAgain, lang)} ${pick(UI_STRINGS.hintLabel, lang)}: ${pick(riddle.hint, lang)}`,
           };
-        }
-        this.render();
-      } else {
-        m.mistakesLeft -= 1;
-        if (m.mistakesLeft < 0) {
-          m.outcome = 'lost-mistakes';
           this.render();
-          return;
         }
-        m.feedback = {
-          kind: 'error',
-          text: `${pick(UI_STRINGS.wrongTryAgain, lang)} ${pick(UI_STRINGS.hintLabel, lang)}: ${pick(riddle.hint, lang)}`,
-        };
-        this.render();
-      }
-    });
+      },
+      {
+        onEquationModeChange: (nextMode) => {
+          const nextPower = this.pacing.getRelativeBattlePower(
+            spell.id,
+            m.intensity,
+            bossBoost,
+            nextMode === 'direct',
+          );
+          const pillEl = bossDial.querySelector('.intensity-pill');
+          if (pillEl) {
+            pillEl.textContent = this.formatIntensityPillText(m.intensity, nextPower, bossBoost);
+          }
+        },
+      },
+    );
     card.appendChild(this.activeInput.element);
     body.appendChild(card);
     this.panel.appendChild(body);
