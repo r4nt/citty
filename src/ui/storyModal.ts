@@ -32,8 +32,10 @@ import { CosmeticSlot, getCosmeticsBySlot } from '../math/wardrobe';
 import { renderDiagramSVG } from './diagrams';
 import { preventAwkwardMathBreaks } from './lessonFormatter';
 import {
+  isInteractiveMathKind,
   renderBranchingPathsStrip,
   renderCharacterLessonStage,
+  renderCollapsibleTrackPicker,
   renderPracticeModeToggle,
 } from './lessonStage';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
@@ -957,22 +959,16 @@ export class StoryModalUI {
     const wrap = document.createElement('div');
     wrap.className = 'intensity-dial';
 
-    const pos = getTrackLinearStep(spell.id, intensity);
     const downStep = stepInsideTrack(spell.id, intensity, -1);
     const upStep = stepInsideTrack(spell.id, intensity, 1);
     const canDown = downStep.spellId !== spell.id || downStep.intensity !== intensity;
     const canUp = upStep.spellId !== spell.id || upStep.intensity !== intensity;
 
-    const label = document.createElement('span');
-    label.className = 'intensity-label';
-    label.textContent = pos
-      ? `${pos.track.icon} ${pick(pos.track.name, lang)} · ${lang === 'de' ? 'Stufe' : 'Lv.'} ${pos.rungIndex + 1}/${pos.track.spellIds.length} · #${pos.linearIndex + 1}/${pos.totalSteps}`
-      : pick(UI_STRINGS.intensityLabel, lang);
-
     const minus = document.createElement('button');
     minus.type = 'button';
     minus.className = 'dial-btn';
     minus.textContent = '−';
+    minus.title = lang === 'de' ? 'Leichter' : 'Easier';
     minus.disabled = !canDown;
     minus.addEventListener('click', () => {
       if (!canDown) return;
@@ -990,6 +986,7 @@ export class StoryModalUI {
     plus.type = 'button';
     plus.className = 'dial-btn';
     plus.textContent = '+';
+    plus.title = lang === 'de' ? 'Schwerer' : 'Harder';
     plus.disabled = !canUp;
     plus.addEventListener('click', () => {
       if (!canUp) return;
@@ -997,7 +994,7 @@ export class StoryModalUI {
       if (idx >= 0) onStep(idx, upStep.intensity, upStep.changedRung);
     });
 
-    wrap.append(label, minus, pill, plus);
+    wrap.append(minus, pill, plus);
     return wrap;
   }
 
@@ -1504,14 +1501,13 @@ export class StoryModalUI {
     const power = this.pacing.getRelativeBattlePower(spell.id, m.intensity, activeStoryBoost);
     const activeTrackInfo = getTrackForSpellId(spell.id);
     const catPillHtml = activeTrackInfo
-      ? `<span class="spell-category-pill" style="--cat-color:${activeTrackInfo.track.color}">${activeTrackInfo.track.icon} ${pick(activeTrackInfo.track.name, lang)} · ${lang === 'de' ? 'Stufe' : 'Lv.'} ${activeTrackInfo.rungIndex + 1}/${activeTrackInfo.track.spellIds.length}</span>`
+      ? `<span class="spell-category-pill" style="--cat-color:${activeTrackInfo.track.color}">${activeTrackInfo.track.icon} ${pick(activeTrackInfo.track.name, lang)} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}</span>`
       : '';
     const head = document.createElement('div');
-    head.className = 'spell-stage-head';
+    head.className = 'spell-stage-head spell-stage-head-compact';
     head.innerHTML = `
-      <div>
-        ${catPillHtml}
-        <div class="spell-topic">${BRANCH_ICON[spell.branch]} ${pick(spell.topic, lang)} · ${spell.lehrplanRef}</div>
+      <div class="spell-stage-head-main">
+        <div class="spell-stage-meta-row">${catPillHtml}<span class="lp-ref">${spell.lehrplanRef}</span></div>
         <h3 class="spell-name">${pick(spell.name, lang)}</h3>
       </div>
       <div class="spell-power-chip">⚡ ${power}</div>
@@ -1587,12 +1583,10 @@ export class StoryModalUI {
       }
       const riddle = m.riddle;
 
-      const dHead = document.createElement('div');
-      dHead.className = 'dummy-banner';
-      dHead.textContent = `🎯 ${pick(UI_STRINGS.dummyTitle, lang)}`;
-      spellCard.appendChild(dHead);
-
-      spellCard.appendChild(
+      // ONE unified compact toolbar: Power Dial + Pure/Story Toggle + Lesson button
+      const toolbar = document.createElement('div');
+      toolbar.className = 'spell-toolbar';
+      toolbar.appendChild(
         this.renderTrackPowerDial(
           spell,
           m.intensity,
@@ -1609,8 +1603,8 @@ export class StoryModalUI {
                     kind: 'info',
                     text:
                       lang === 'de'
-                        ? `✨ Neue Stufe: „${nextSpell.name.de}“! Klicke auf „📖 Erklärung zeigen“, um die Lektion zu sehen.`
-                        : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Show Lesson” to see the teacher’s explanation first.`,
+                        ? `✨ Neue Stufe: „${nextSpell.name.de}“! Tippe auf „📖 Lektion“, um die Erklärung zu sehen.`
+                        : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Lesson” to see the explanation first.`,
                   }
                 : null;
             this.render();
@@ -1619,26 +1613,8 @@ export class StoryModalUI {
         ),
       );
 
-      const posAtStoryDummy = getTrackLinearStep(spell.id, m.intensity);
-      if (posAtStoryDummy && posAtStoryDummy.linearIndex >= posAtStoryDummy.totalSteps - 1) {
-        const branchBar = renderBranchingPathsStrip(
-          spell.id,
-          this.pacing.learnedSpellIds,
-          (nextGlobalIdx) => {
-            this.callbacks.onSoundClick();
-            m.spellIndex = nextGlobalIdx;
-            m.intensity = 0;
-            m.cardIndex = 0;
-            m.stage = 'lesson';
-            m.feedback = null;
-            this.render();
-          },
-        );
-        if (branchBar) spellCard.appendChild(branchBar);
-      }
-
       if (hasWordProblem(spell.id)) {
-        spellCard.appendChild(
+        toolbar.appendChild(
           renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
             this.callbacks.onSoundClick();
             m.storyMode = nextStory;
@@ -1654,55 +1630,18 @@ export class StoryModalUI {
         );
       }
 
-      const dummyActionsRow = document.createElement('div');
-      dummyActionsRow.className = 'preview-tier-row';
-      dummyActionsRow.style.justifyContent = 'center';
-
       const lessonBtn = document.createElement('button');
       lessonBtn.type = 'button';
-      lessonBtn.className = 'mini-btn';
-      lessonBtn.style.flex = '0 0 auto';
-      lessonBtn.textContent = lang === 'de' ? '📖 Erklärung zeigen' : '📖 Show Lesson';
+      lessonBtn.className = 'mini-btn toolbar-lesson-btn';
+      lessonBtn.textContent = lang === 'de' ? '📖 Lektion' : '📖 Lesson';
       lessonBtn.addEventListener('click', () => {
         m.stage = 'lesson';
         m.cardIndex = 0;
         m.feedback = null;
         this.render();
       });
-      dummyActionsRow.appendChild(lessonBtn);
-
-      const tooHardBtn = document.createElement('button');
-      tooHardBtn.type = 'button';
-      tooHardBtn.className = 'mini-btn';
-      tooHardBtn.style.flex = '0 0 auto';
-      tooHardBtn.textContent = lang === 'de' ? '🐢 Zu schwer · kleinerer Schritt' : '🐢 Too hard · smaller step';
-      tooHardBtn.addEventListener('click', () => {
-        const dec = this.pacing.recordTrial(
-          m.spellIndex,
-          {
-            spellId: spell.id,
-            branch: spell.branch,
-            basePower: spell.basePower,
-            intensity: m.intensity,
-            rating: 'declined',
-            solveSeconds: 0,
-            expectedSeconds: 10,
-            retries: 0,
-          },
-          CURRICULUM_SPELLS,
-        );
-        const easierSpell = CURRICULUM_SPELLS[dec.nextIndex];
-        m.spellIndex = dec.nextIndex;
-        m.intensity = dec.recommendedIntensity;
-        m.riddle = easierSpell.generate(dec.recommendedIntensity);
-        m.startMs = performance.now();
-        m.retries = 0;
-        m.feedback = { kind: 'info', text: pick(dec.reason, lang) };
-        this.callbacks.onStoryUpdated();
-        this.render();
-      });
-      dummyActionsRow.appendChild(tooHardBtn);
-      spellCard.appendChild(dummyActionsRow);
+      toolbar.appendChild(lessonBtn);
+      spellCard.appendChild(toolbar);
 
       if (riddle.diagram) {
         const dBox = document.createElement('div');
@@ -1711,20 +1650,13 @@ export class StoryModalUI {
         spellCard.appendChild(dBox);
       }
 
-      if (riddle.riddleStyle === 'word-problem') {
-        const wpTag = document.createElement('div');
-        wpTag.className = 'word-problem-badge';
-        wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
-        spellCard.appendChild(wpTag);
-      }
-
       const pr = document.createElement('div');
       pr.className =
         riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
       pr.textContent = pick(riddle.prompt, lang);
       spellCard.appendChild(pr);
       const dummyExpr = resolveExpr(riddle.expression, lang);
-      if (dummyExpr.trim().length > 0) {
+      if (dummyExpr.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
         const ex = document.createElement('div');
         ex.className = 'riddle-expression';
         ex.textContent = preventAwkwardMathBreaks(dummyExpr);
@@ -1777,6 +1709,60 @@ export class StoryModalUI {
         }
       });
       spellCard.appendChild(this.activeInput.element);
+
+      // Subtle footer escape hatch + ceiling Next Paths tucked BELOW the math input
+      const storyDummyFoot = document.createElement('div');
+      storyDummyFoot.className = 'dummy-footer-links';
+      const tooHardBtn = document.createElement('button');
+      tooHardBtn.type = 'button';
+      tooHardBtn.className = 'ghost-link-btn';
+      tooHardBtn.textContent =
+        lang === 'de' ? '🐢 Zu schwer · kleinerer Schritt' : '🐢 Too hard · smaller step';
+      tooHardBtn.addEventListener('click', () => {
+        const dec = this.pacing.recordTrial(
+          m.spellIndex,
+          {
+            spellId: spell.id,
+            branch: spell.branch,
+            basePower: spell.basePower,
+            intensity: m.intensity,
+            rating: 'declined',
+            solveSeconds: 0,
+            expectedSeconds: 10,
+            retries: 0,
+          },
+          CURRICULUM_SPELLS,
+        );
+        const easierSpell = CURRICULUM_SPELLS[dec.nextIndex];
+        m.spellIndex = dec.nextIndex;
+        m.intensity = dec.recommendedIntensity;
+        m.riddle = easierSpell.generate(dec.recommendedIntensity);
+        m.startMs = performance.now();
+        m.retries = 0;
+        m.feedback = { kind: 'info', text: pick(dec.reason, lang) };
+        this.callbacks.onStoryUpdated();
+        this.render();
+      });
+      storyDummyFoot.appendChild(tooHardBtn);
+      spellCard.appendChild(storyDummyFoot);
+
+      const posAtStoryDummy = getTrackLinearStep(spell.id, m.intensity);
+      if (posAtStoryDummy && posAtStoryDummy.linearIndex >= posAtStoryDummy.totalSteps - 1) {
+        const branchBar = renderBranchingPathsStrip(
+          spell.id,
+          this.pacing.learnedSpellIds,
+          (nextGlobalIdx) => {
+            this.callbacks.onSoundClick();
+            m.spellIndex = nextGlobalIdx;
+            m.intensity = 0;
+            m.cardIndex = 0;
+            m.stage = 'lesson';
+            m.feedback = null;
+            this.render();
+          },
+        );
+        if (branchBar) spellCard.appendChild(branchBar);
+      }
     } else {
       const hitBox = document.createElement('div');
       hitBox.className = 'dummy-hit-box';
@@ -1939,19 +1925,13 @@ export class StoryModalUI {
       d.innerHTML = renderDiagramSVG(riddle.diagram, lang);
       card.appendChild(d);
     }
-    if (riddle.riddleStyle === 'word-problem') {
-      const wpTag = document.createElement('div');
-      wpTag.className = 'word-problem-badge';
-      wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
-      card.appendChild(wpTag);
-    }
     const pr = document.createElement('div');
     pr.className =
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
     card.appendChild(pr);
     const exprStr = resolveExpr(riddle.expression, lang);
-    if (exprStr.trim().length > 0) {
+    if (exprStr.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
       ex.textContent = preventAwkwardMathBreaks(exprStr);
@@ -2019,29 +1999,27 @@ export class StoryModalUI {
     this.panel.appendChild(body);
   }
 
+  private spellPickerOpen = false;
+
   private renderSpellSelect(
     selectedIdx: number,
     onSelect: (idx: number) => void,
   ): HTMLElement {
-    const lang = getLang();
-    const summaries = this.pacing.getTrackSummaries(CURRICULUM_SPELLS);
-    const activeTrack = getTrackForSpellId(CURRICULUM_SPELLS[selectedIdx]?.id ?? '');
-    const bar = document.createElement('div');
-    bar.className = 'track-dashboard track-dashboard-compact';
-    for (const s of summaries) {
-      const isCur = activeTrack?.track.id === s.track.id;
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = `track-chip ${isCur ? 'active' : ''}`;
-      chip.style.setProperty('--track-color', s.track.color);
-      chip.innerHTML = `
-        <span class="track-chip-top">${s.track.icon} <strong>${pick(s.track.spellName, lang)}</strong></span>
-        <span class="track-chip-meta">${lang === 'de' ? 'St.' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ⚡ ${s.battlePower}</span>
-      `;
-      chip.addEventListener('click', () => onSelect(s.currentSpellIndex));
-      bar.appendChild(chip);
-    }
-    return bar;
+    const activeSpellId = CURRICULUM_SPELLS[selectedIdx]?.id ?? CURRICULUM_SPELLS[0].id;
+    return renderCollapsibleTrackPicker({
+      pacing: this.pacing,
+      activeSpellId,
+      expanded: this.spellPickerOpen,
+      mode: 'spell',
+      onToggleExpanded: (next) => {
+        this.spellPickerOpen = next;
+        this.render();
+      },
+      onSelectTrack: (idx) => {
+        this.spellPickerOpen = false;
+        onSelect(idx);
+      },
+    });
   }
 
   private renderMonster(m: Extract<ModalMode, { kind: 'monster' }>): void {
@@ -2095,7 +2073,9 @@ export class StoryModalUI {
       }),
     );
 
-    body.appendChild(
+    const monsterToolbar = document.createElement('div');
+    monsterToolbar.className = 'spell-toolbar';
+    monsterToolbar.appendChild(
       this.renderTrackPowerDial(
         spell,
         m.intensity,
@@ -2112,7 +2092,7 @@ export class StoryModalUI {
     );
 
     if (hasWordProblem(spell.id)) {
-      body.appendChild(
+      monsterToolbar.appendChild(
         renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
           this.callbacks.onSoundClick();
           m.storyMode = nextStory;
@@ -2122,6 +2102,7 @@ export class StoryModalUI {
         }),
       );
     }
+    body.appendChild(monsterToolbar);
 
     if (power < m.life) {
       const warn = document.createElement('div');
@@ -2144,19 +2125,13 @@ export class StoryModalUI {
       d.innerHTML = renderDiagramSVG(riddle.diagram, lang);
       card.appendChild(d);
     }
-    if (riddle.riddleStyle === 'word-problem') {
-      const wpTag = document.createElement('div');
-      wpTag.className = 'word-problem-badge';
-      wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
-      card.appendChild(wpTag);
-    }
     const pr = document.createElement('div');
     pr.className =
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
     card.appendChild(pr);
     const exprStr = resolveExpr(riddle.expression, lang);
-    if (exprStr.trim().length > 0) {
+    if (exprStr.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
       ex.textContent = preventAwkwardMathBreaks(exprStr);
@@ -2300,7 +2275,9 @@ export class StoryModalUI {
       }),
     );
 
-    body.appendChild(
+    const bossToolbar = document.createElement('div');
+    bossToolbar.className = 'spell-toolbar';
+    bossToolbar.appendChild(
       this.renderTrackPowerDial(
         spell,
         m.intensity,
@@ -2317,7 +2294,7 @@ export class StoryModalUI {
     );
 
     if (hasWordProblem(spell.id)) {
-      body.appendChild(
+      bossToolbar.appendChild(
         renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
           this.callbacks.onSoundClick();
           m.storyMode = nextStory;
@@ -2327,6 +2304,7 @@ export class StoryModalUI {
         }),
       );
     }
+    body.appendChild(bossToolbar);
 
     if (!m.riddle) m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
     const riddle = m.riddle;
@@ -2340,19 +2318,13 @@ export class StoryModalUI {
       d.innerHTML = renderDiagramSVG(riddle.diagram, lang);
       card.appendChild(d);
     }
-    if (riddle.riddleStyle === 'word-problem') {
-      const wpTag = document.createElement('div');
-      wpTag.className = 'word-problem-badge';
-      wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
-      card.appendChild(wpTag);
-    }
     const pr = document.createElement('div');
     pr.className =
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
     card.appendChild(pr);
     const exprStr = resolveExpr(riddle.expression, lang);
-    if (exprStr.trim().length > 0) {
+    if (exprStr.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
       ex.textContent = preventAwkwardMathBreaks(exprStr);
@@ -2615,7 +2587,9 @@ export class StoryModalUI {
       }),
     );
 
-    body.appendChild(
+    const bossToolbar = document.createElement('div');
+    bossToolbar.className = 'spell-toolbar';
+    bossToolbar.appendChild(
       this.renderTrackPowerDial(
         spell,
         m.intensity,
@@ -2632,7 +2606,7 @@ export class StoryModalUI {
     );
 
     if (hasWordProblem(spell.id)) {
-      body.appendChild(
+      bossToolbar.appendChild(
         renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
           this.callbacks.onSoundClick();
           m.storyMode = nextStory;
@@ -2642,6 +2616,7 @@ export class StoryModalUI {
         }),
       );
     }
+    body.appendChild(bossToolbar);
 
     if (!m.riddle) m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
     const riddle = m.riddle;
@@ -2655,19 +2630,13 @@ export class StoryModalUI {
       d.innerHTML = renderDiagramSVG(riddle.diagram, lang);
       card.appendChild(d);
     }
-    if (riddle.riddleStyle === 'word-problem') {
-      const wpTag = document.createElement('div');
-      wpTag.className = 'word-problem-badge';
-      wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
-      card.appendChild(wpTag);
-    }
     const pr = document.createElement('div');
     pr.className =
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
     card.appendChild(pr);
     const exprStr = resolveExpr(riddle.expression, lang);
-    if (exprStr.trim().length > 0) {
+    if (exprStr.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
       ex.textContent = preventAwkwardMathBreaks(exprStr);

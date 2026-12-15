@@ -322,13 +322,25 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     });
     preview.open('adaptive');
     expect(preview.isOpened()).toBe(true);
+    // Decluttered Learn view: 11-track drawer starts collapsed & verbose pace-banner is removed!
+    const grimoireEl = document.getElementById('grimoire-overlay')!;
+    expect(grimoireEl.querySelector('.pace-banner')).toBeNull();
+    expect(grimoireEl.querySelector('.track-picker-trigger')).not.toBeNull();
+    expect(grimoireEl.querySelectorAll('.track-chip').length).toBe(0);
+    // Expanding the track drawer reveals all 11 tracks, and selecting one auto-collapses it!
+    grimoireEl.querySelector<HTMLButtonElement>('.track-picker-trigger')!.click();
+    expect(grimoireEl.querySelectorAll('.track-chip').length).toBe(11);
+    grimoireEl.querySelector<HTMLButtonElement>('.track-chip')!.click();
+    expect(grimoireEl.querySelectorAll('.track-chip').length).toBe(0);
     // Switch tabs cleanly
-    const tabs = document.querySelectorAll<HTMLButtonElement>('.grimoire-tab');
+    const tabs = grimoireEl.querySelectorAll<HTMLButtonElement>('.grimoire-tab');
     expect(tabs.length).toBe(5);
     tabs[3].click(); // All Spells browser
-    expect(document.querySelectorAll('.curriculum-card').length).toBe(CURRICULUM_SPELLS.length);
+    expect(grimoireEl.querySelectorAll('.curriculum-card').length).toBe(CURRICULUM_SPELLS.length);
     tabs[4].click(); // Battle Sandbox
-    expect(document.querySelector('.practice-mode-toggle')).not.toBeNull();
+    expect(grimoireEl.querySelector('.spell-toolbar')).not.toBeNull();
+    expect(grimoireEl.querySelector('.practice-mode-toggle')).not.toBeNull();
+    expect(grimoireEl.querySelector('.word-problem-badge')).toBeNull();
 
     // Open 📊 Local Play Insights panel, verify stats + Download / Copy / Clear buttons!
     document.querySelector<HTMLButtonElement>('.grimoire-insights-btn')!.click();
@@ -372,7 +384,11 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
 
     pacing.learnedSpellIds.add('g1-add-10');
     story.openMonsterBattle('m1', { de: 'Schatten-Wicht', en: 'Shadow Imp' }, 5);
+    expect(document.querySelector('.spell-toolbar')).not.toBeNull();
+    expect(document.querySelector('.track-picker-trigger')).not.toBeNull();
+    expect(document.querySelectorAll('.track-chip').length).toBe(0);
     expect(document.querySelector('.practice-mode-toggle')).not.toBeNull();
+    expect(document.querySelector('.word-problem-badge')).toBeNull();
     // Toggle Story Puzzle (+2 ⚡): power rises from ⚡ 5 -> ⚡ 7!
     const beforePill = document.querySelector('.intensity-pill')!.textContent!;
     expect(beforePill).toContain('⚡ 5');

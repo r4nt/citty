@@ -6,7 +6,8 @@ import {
   getBranchingNextPaths,
   getTrackForSpellId,
 } from '../math/curriculum';
-import type { SpellDef } from '../math/types';
+import type { AdaptivePacingEngine } from '../math/pacing';
+import type { InputKind, SpellDef } from '../math/types';
 import { renderDiagramSVG } from './diagrams';
 import { createEquationSolverWidget } from './equationSolver';
 import {
@@ -16,6 +17,96 @@ import {
   preventAwkwardMathBreaks,
 } from './lessonFormatter';
 import type { StructuredInputWidget } from './mathInput';
+
+/** True for interactive widgets that render the equation/problem themselves (avoid duplicate `.riddle-expression`). */
+export function isInteractiveMathKind(kind: InputKind): boolean {
+  return kind === 'equation' || kind === 'written-div' || kind === 'written-mult';
+}
+
+export interface TrackPickerOptions {
+  pacing: AdaptivePacingEngine;
+  activeSpellId: string;
+  expanded: boolean;
+  mode: 'topic' | 'spell';
+  onToggleExpanded: (next: boolean) => void;
+  onSelectTrack: (spellIndex: number, intensity: -1 | 0 | 1 | 2) => void;
+  trailingEl?: HTMLElement;
+}
+
+/**
+ * Compact 1-line Track Selector pill that expands the 11-track drawer on demand,
+ * keeping Learn, Dummy, and Battle screens calm and above-the-fold on mobile!
+ */
+export function renderCollapsibleTrackPicker(opts: TrackPickerOptions): HTMLElement {
+  const lang = getLang();
+  const wrap = document.createElement('div');
+  wrap.className = 'track-picker-wrap';
+
+  const summaries = opts.pacing.getTrackSummaries(CURRICULUM_SPELLS);
+  const activeTrack = getTrackForSpellId(opts.activeSpellId);
+  const activeSummary = summaries.find((s) => s.track.id === activeTrack?.track.id) ?? summaries[0];
+
+  const bar = document.createElement('div');
+  bar.className = 'track-picker-bar';
+
+  const toggleBtn = document.createElement('button');
+  toggleBtn.type = 'button';
+  toggleBtn.className = `track-picker-trigger ${opts.expanded ? 'open' : ''}`;
+  toggleBtn.style.setProperty('--track-color', activeSummary.track.color);
+  const label =
+    opts.mode === 'spell'
+      ? pick(activeSummary.track.spellName, lang)
+      : pick(activeSummary.track.name, lang);
+  const switchLabel =
+    opts.mode === 'spell'
+      ? lang === 'de'
+        ? 'Zauber'
+        : 'Spell'
+      : lang === 'de'
+        ? 'Thema'
+        : 'Topic';
+  toggleBtn.innerHTML = `
+    <span class="track-picker-current">${activeSummary.track.icon} <strong>${label}</strong> <span class="track-picker-lv">${lang === 'de' ? 'St.' : 'Lv.'} ${activeSummary.progress.rungIndex + 1}/${activeSummary.track.spellIds.length}</span></span>
+    <span class="track-picker-caret">${switchLabel} ${opts.expanded ? '▴' : '▾'}</span>
+  `;
+  toggleBtn.addEventListener('click', () => opts.onToggleExpanded(!opts.expanded));
+  bar.appendChild(toggleBtn);
+
+  if (opts.trailingEl) {
+    bar.appendChild(opts.trailingEl);
+  }
+  wrap.appendChild(bar);
+
+  if (opts.expanded) {
+    const grid = document.createElement('div');
+    grid.className =
+      opts.mode === 'spell' ? 'track-dashboard track-dashboard-compact' : 'track-dashboard';
+    for (const s of summaries) {
+      const isCurrent = activeTrack?.track.id === s.track.id;
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = `track-chip ${isCurrent ? 'active' : ''}`;
+      chip.style.setProperty('--track-color', s.track.color);
+      const chipName = opts.mode === 'spell' ? pick(s.track.spellName, lang) : pick(s.track.name, lang);
+      const meta =
+        opts.mode === 'spell'
+          ? `${lang === 'de' ? 'St.' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ⚡ ${s.battlePower}`
+          : `${lang === 'de' ? 'St.' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ${pick(UI_STRINGS.gradeLabel, lang)} ${s.currentSpell.grade}`;
+      chip.innerHTML = `
+        <span class="track-chip-top">${s.track.icon} <strong>${chipName}</strong></span>
+        <span class="track-chip-meta">${meta}</span>
+      `;
+      chip.addEventListener('click', () => {
+        opts.onToggleExpanded(false);
+        opts.onSelectTrack(s.currentSpellIndex, s.progress.intensity);
+      });
+      grid.appendChild(chip);
+    }
+    wrap.appendChild(grid);
+  }
+
+  return wrap;
+}
 
 export interface CharacterLessonOptions {
   spell: SpellDef;
@@ -61,13 +152,20 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
   const profile = getTeacherProfile(spell.teacherName);
   const trackInfo = getTrackForSpellId(spell.id);
 
-  // 1. Track Ladder Switcher Bar: jump directly to an Easier or Harder Lesson in this track!
+  // 1. Unified compact Lesson Top Bar: ← Easier | Step dots & Track | Harder →
+  let ceilingHarderIdx = -1;
+  const dotsHtml = Array.from({ length: totalCards }, (_, i) => {
+    const cls = i === safeIdx ? 'active' : i < safeIdx ? 'done' : '';
+    return `<span class="lesson-dot ${cls}"></span>`;
+  }).join('');
+
   if (trackInfo) {
     const { track, rungIndex } = trackInfo;
     const easierId = rungIndex > 0 ? track.spellIds[rungIndex - 1] : null;
     const harderId = rungIndex < track.spellIds.length - 1 ? track.spellIds[rungIndex + 1] : null;
     const easierIdx = easierId ? findGlobalSpellIndex(CURRICULUM_SPELLS, easierId) : -1;
     const harderIdx = harderId ? findGlobalSpellIndex(CURRICULUM_SPELLS, harderId) : -1;
+    ceilingHarderIdx = harderIdx;
 
     const navBar = document.createElement('div');
     navBar.className = 'lesson-rung-nav';
@@ -98,7 +196,7 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
     levelBadge.className = 'lesson-rung-center';
     levelBadge.innerHTML = `
       <span class="lesson-rung-cat">${track.icon} ${pick(track.name, lang)}</span>
-      <span class="lesson-rung-meta">${lang === 'de' ? 'Stufe' : 'Lv.'} ${rungIndex + 1}/${track.spellIds.length} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}</span>
+      <div class="lesson-dots-inline">${dotsHtml}<span class="lesson-rung-meta">${safeIdx + 1}/${totalCards}</span></div>
     `;
 
     const harderBtn = document.createElement('button');
@@ -119,40 +217,20 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
         opts.onJumpToRung(harderIdx);
       });
     } else {
-      harderBtn.innerHTML = `<span class="lesson-rung-dir">${lang === 'de' ? 'Max. Stufe' : 'Top Level'} ✓</span>`;
+      harderBtn.innerHTML = `<span class="lesson-rung-dir">${lang === 'de' ? 'Max.' : 'Top'} ✓</span>`;
     }
 
     navBar.append(easierBtn, levelBadge, harderBtn);
     container.appendChild(navBar);
-
-    // At the top rung (track ceiling), offer branching Next Paths from the Skill Graph!
-    if (harderIdx < 0) {
-      const branchBar = renderBranchingPathsStrip(
-        spell.id,
-        opts.learnedSpellIds,
-        (nextIdx) => opts.onJumpToRung(nextIdx),
-      );
-      if (branchBar) container.appendChild(branchBar);
-    }
+  } else {
+    const stepRow = document.createElement('div');
+    stepRow.className = 'lesson-step-row';
+    stepRow.innerHTML = `
+      <div class="lesson-step-badge">${pick(UI_STRINGS.stepOf, lang)} ${safeIdx + 1} / ${totalCards}</div>
+      <div class="lesson-dots">${dotsHtml}</div>
+    `;
+    container.appendChild(stepRow);
   }
-
-  // 2. Step progress dots + card counter
-  const stepRow = document.createElement('div');
-  stepRow.className = 'lesson-step-row';
-
-  const stepBadge = document.createElement('div');
-  stepBadge.className = 'lesson-step-badge';
-  stepBadge.textContent = `${pick(UI_STRINGS.stepOf, lang)} ${safeIdx + 1} / ${totalCards}`;
-
-  const dots = document.createElement('div');
-  dots.className = 'lesson-dots';
-  for (let i = 0; i < totalCards; i++) {
-    const dot = document.createElement('span');
-    dot.className = `lesson-dot ${i === safeIdx ? 'active' : i < safeIdx ? 'done' : ''}`;
-    dots.appendChild(dot);
-  }
-  stepRow.append(stepBadge, dots);
-  container.appendChild(stepRow);
 
   // 3. Teacher Character Dialogue Row (Portrait + Speech Bubble)
   const dialogueRow = document.createElement('div');
@@ -256,14 +334,14 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
     container.appendChild(fb);
   }
 
-  // 7. Lesson Action Footer
+  // 7. Lesson Action Footer (primary CTA prominent, decline tucked cleanly as quiet ghost button)
   const actions = document.createElement('div');
   actions.className = 'lesson-actions';
 
   if (opts.onPickAnother) {
     const backToChoose = document.createElement('button');
     backToChoose.type = 'button';
-    backToChoose.className = 'icon-btn';
+    backToChoose.className = 'ghost-link-btn';
     backToChoose.textContent = lang === 'de' ? '← Andere Wahl' : '← Pick Another';
     backToChoose.addEventListener('click', () => opts.onPickAnother?.());
     actions.appendChild(backToChoose);
@@ -271,7 +349,7 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
 
   const declineBtn = document.createElement('button');
   declineBtn.type = 'button';
-  declineBtn.className = 'icon-btn decline-btn';
+  declineBtn.className = 'ghost-link-btn decline-btn';
   declineBtn.textContent = pick(UI_STRINGS.declineSpell, lang);
   declineBtn.addEventListener('click', () => {
     recordPlayEvent({
@@ -309,6 +387,16 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
   }
 
   container.appendChild(actions);
+
+  // At a track ceiling, place branching Next Paths AFTER the lesson content (on the final card) so it never pushes the teacher down!
+  if (trackInfo && ceilingHarderIdx < 0 && safeIdx === totalCards - 1) {
+    const branchBar = renderBranchingPathsStrip(
+      spell.id,
+      opts.learnedSpellIds,
+      (nextIdx) => opts.onJumpToRung(nextIdx),
+    );
+    if (branchBar) container.appendChild(branchBar);
+  }
 }
 
 /**

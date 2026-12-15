@@ -32,8 +32,10 @@ import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { renderDiagramSVG } from './diagrams';
 import { preventAwkwardMathBreaks } from './lessonFormatter';
 import {
+  isInteractiveMathKind,
   renderBranchingPathsStrip,
   renderCharacterLessonStage,
+  renderCollapsibleTrackPicker,
   renderPracticeModeToggle,
 } from './lessonStage';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
@@ -139,6 +141,8 @@ export class CurriculumPreviewUI {
   private activeTab: PreviewTab = 'adaptive';
   private showInsights = false;
   private insightsToast: string | null = null;
+  private trackPickerOpen = false;
+  private battlePickerOpen = false;
   private browserGradeFilter: number | 'all' = 'all';
   private browserClassFilter: MathTopicClass | 'all' = 'all';
   private browserGroupBy: 'class' | 'grade' = 'class';
@@ -400,23 +404,17 @@ export class CurriculumPreviewUI {
     const wrap = document.createElement('div');
     wrap.className = 'intensity-dial';
 
-    const pos = getTrackLinearStep(spell.id, intensity);
     const downStep = stepInsideTrack(spell.id, intensity, -1);
     const upStep = stepInsideTrack(spell.id, intensity, 1);
     const canStepDown =
       downStep.spellId !== spell.id || downStep.intensity !== intensity;
     const canStepUp = upStep.spellId !== spell.id || upStep.intensity !== intensity;
 
-    const label = document.createElement('span');
-    label.className = 'intensity-label';
-    label.textContent = pos
-      ? `${pos.track.icon} ${pick(pos.track.name, lang)} · ${lang === 'de' ? 'Stufe' : 'Lv.'} ${pos.rungIndex + 1}/${pos.track.spellIds.length} · #${pos.linearIndex + 1}/${pos.totalSteps}`
-      : pick(UI_STRINGS.intensityLabel, lang);
-
     const minus = document.createElement('button');
     minus.type = 'button';
     minus.className = 'dial-btn';
     minus.textContent = '−';
+    minus.title = lang === 'de' ? 'Leichter' : 'Easier';
     minus.disabled = !canStepDown;
     minus.addEventListener('click', () => {
       if (!canStepDown) return;
@@ -434,6 +432,7 @@ export class CurriculumPreviewUI {
     plus.type = 'button';
     plus.className = 'dial-btn';
     plus.textContent = '+';
+    plus.title = lang === 'de' ? 'Schwerer' : 'Harder';
     plus.disabled = !canStepUp;
     plus.addEventListener('click', () => {
       if (!canStepUp) return;
@@ -441,7 +440,7 @@ export class CurriculumPreviewUI {
       if (idx >= 0) onStep(idx, upStep.intensity, upStep.changedRung);
     });
 
-    wrap.append(label, minus, pill, plus);
+    wrap.append(minus, pill, plus);
     return wrap;
   }
 
@@ -449,28 +448,10 @@ export class CurriculumPreviewUI {
     const lang = getLang();
     const spell = CURRICULUM_SPELLS[this.activeSpellIndex];
     const activeTrackInfo = getTrackForSpellId(spell.id);
-    const activeTrackProg = activeTrackInfo
-      ? this.pacing.getTrackProgress(activeTrackInfo.track.id)
-      : null;
 
-    // Adaptive pacing status bar
-    const paceBar = document.createElement('div');
-    paceBar.className = 'pace-banner';
-    const trackPill =
-      activeTrackInfo && activeTrackProg
-        ? `${activeTrackInfo.track.icon} ${pick(activeTrackInfo.track.name, lang)} · ${lang === 'de' ? 'Stufe' : 'Lv.'} ${activeTrackProg.rungIndex + 1}/${activeTrackInfo.track.spellIds.length} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}`
-        : `${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade} · #${this.activeSpellIndex + 1}/${CURRICULUM_SPELLS.length}`;
-    paceBar.innerHTML = `
-      <div class="pace-banner-top">
-        <strong>${pick(UI_STRINGS.pacingStatus, lang)}</strong>
-        <span class="pace-pill">${trackPill}</span>
-      </div>
-      <div class="pace-reason">${pick(this.pacing.lastReason, lang)}</div>
-    `;
-    const btnGroup = document.createElement('div');
-    btnGroup.style.display = 'flex';
-    btnGroup.style.gap = '10px';
-
+    // Compact collapsible 1-line Track Selector (expands 11-track drawer on tap!)
+    const trailingActions = document.createElement('div');
+    trailingActions.className = 'track-picker-links';
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
     resetBtn.className = 'link-btn';
@@ -479,7 +460,7 @@ export class CurriculumPreviewUI {
       this.pacing.reset();
       this.startLesson(0, false, 0);
     });
-    btnGroup.appendChild(resetBtn);
+    trailingActions.appendChild(resetBtn);
 
     if (this.callbacks.onRestartStory) {
       const restartStoryBtn = document.createElement('button');
@@ -491,38 +472,31 @@ export class CurriculumPreviewUI {
         this.close();
         this.callbacks.onRestartStory?.();
       });
-      btnGroup.appendChild(restartStoryBtn);
+      trailingActions.appendChild(restartStoryBtn);
     }
-    paceBar.querySelector('.pace-banner-top')!.appendChild(btnGroup);
-    this.bodyEl.appendChild(paceBar);
 
-    if (this.callbacks.onJumpChapter) {
+    this.bodyEl.appendChild(
+      renderCollapsibleTrackPicker({
+        pacing: this.pacing,
+        activeSpellId: spell.id,
+        expanded: this.trackPickerOpen,
+        mode: 'topic',
+        onToggleExpanded: (next) => {
+          this.trackPickerOpen = next;
+          this.render();
+        },
+        onSelectTrack: (idx, intensity) => {
+          this.startLesson(idx, false, intensity);
+        },
+        trailingEl: trailingActions,
+      }),
+    );
+
+    if (this.callbacks.onJumpChapter && this.trackPickerOpen) {
       this.bodyEl.appendChild(this.renderChapterJumpBar());
     }
 
-    // 9-Track Skill Dashboard: independent adaptive level per math track!
-    const summaries = this.pacing.getTrackSummaries(CURRICULUM_SPELLS);
-    const trackGrid = document.createElement('div');
-    trackGrid.className = 'track-dashboard';
-    for (const s of summaries) {
-      const isCurrent = activeTrackInfo?.track.id === s.track.id;
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = `track-chip ${isCurrent ? 'active' : ''}`;
-      chip.style.setProperty('--track-color', s.track.color);
-      const bestLv = Math.max(s.progress.bestRungIndex, s.progress.rungIndex) + 1;
-      chip.innerHTML = `
-        <span class="track-chip-top">${s.track.icon} <strong>${pick(s.track.name, lang)}</strong></span>
-        <span class="track-chip-meta">${lang === 'de' ? 'Stufe' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ${pick(UI_STRINGS.gradeLabel, lang)} ${s.currentSpell.grade}${s.progress.trials > 0 ? ` · ★${bestLv}` : ''}</span>
-      `;
-      chip.addEventListener('click', () => {
-        this.startLesson(s.currentSpellIndex, false, s.progress.intensity);
-      });
-      trackGrid.appendChild(chip);
-    }
-    this.bodyEl.appendChild(trackGrid);
-
-    // Spell card header
+    // Compact Spell Stage Header (no duplicate teacher line — portrait sits right inside lesson!)
     const spellCard = document.createElement('div');
     spellCard.className = 'spell-stage-card';
     spellCard.style.setProperty('--spell-accent', spell.accentColor);
@@ -535,16 +509,14 @@ export class CurriculumPreviewUI {
       activeStoryBoost,
     );
     const catPillHtml = activeTrackInfo
-      ? `<span class="spell-category-pill" style="--cat-color:${activeTrackInfo.track.color}">${activeTrackInfo.track.icon} ${pick(activeTrackInfo.track.name, lang)} · ${lang === 'de' ? 'Stufe' : 'Lv.'} ${activeTrackInfo.rungIndex + 1}/${activeTrackInfo.track.spellIds.length}</span>`
+      ? `<span class="spell-category-pill" style="--cat-color:${activeTrackInfo.track.color}">${activeTrackInfo.track.icon} ${pick(activeTrackInfo.track.name, lang)} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}</span>`
       : '';
     const head = document.createElement('div');
-    head.className = 'spell-stage-head';
+    head.className = 'spell-stage-head spell-stage-head-compact';
     head.innerHTML = `
-      <div>
-        ${catPillHtml}
-        <div class="spell-topic">${pick(spell.topic, lang)} · <span class="lp-ref">${spell.lehrplanRef}</span></div>
+      <div class="spell-stage-head-main">
+        <div class="spell-stage-meta-row">${catPillHtml}<span class="lp-ref">${spell.lehrplanRef}</span></div>
         <h3 class="spell-name">${pick(spell.name, lang)}</h3>
-        <div class="spell-teacher">${pick(UI_STRINGS.teacherLabel, lang)}: <strong>${pick(spell.teacherName, lang)}</strong> · ${pick(spell.teacherShop, lang)}</div>
       </div>
       <div class="spell-power-chip" title="${lang === 'de' ? 'Kampfkraft relativ zu deiner Stufe in diesem Gebiet' : 'Battle Power relative to your personal level in this track'}">⚡ ${power}</div>
     `;
@@ -607,14 +579,12 @@ export class CurriculumPreviewUI {
       this.riddleStartMs = performance.now();
     }
     const riddle = this.currentRiddle;
-
-    const dummyHead = document.createElement('div');
-    dummyHead.className = 'dummy-banner';
-    dummyHead.textContent = `🎯 ${pick(UI_STRINGS.dummyTitle, lang)}`;
-    container.appendChild(dummyHead);
-
     const dummyStoryBoost = this.isStoryBoosted(spell.id, this.practiceStoryMode);
-    container.appendChild(
+
+    // ONE compact unified toolbar: Power Dial + Pure/Story Toggle + Lesson button
+    const toolbar = document.createElement('div');
+    toolbar.className = 'spell-toolbar';
+    toolbar.appendChild(
       this.renderTrackPowerDial(
         spell,
         this.currentIntensity,
@@ -627,8 +597,8 @@ export class CurriculumPreviewUI {
               kind: 'info',
               text:
                 lang === 'de'
-                  ? `✨ Neue Stufe: „${nextSpell.name.de}“! Klicke auf „📖 Erklärung zeigen“, wenn dein Lehrer es erst erklären soll.`
-                  : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Show Lesson” if you want the teacher to explain it first.`,
+                  ? `✨ Neue Stufe: „${nextSpell.name.de}“! Tippe auf „📖 Lektion“, wenn du die Erklärung sehen möchtest.`
+                  : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Lesson” if you want to see the explanation first.`,
             };
             this.stage = 'dummy';
             this.currentRiddle = this.generateDummyRiddle(nextSpell, nextInt);
@@ -643,61 +613,8 @@ export class CurriculumPreviewUI {
       ),
     );
 
-    const posAtDummy = getTrackLinearStep(spell.id, this.currentIntensity);
-    if (posAtDummy && posAtDummy.linearIndex >= posAtDummy.totalSteps - 1) {
-      const branchBar = renderBranchingPathsStrip(
-        spell.id,
-        this.pacing.learnedSpellIds,
-        (nextGlobalIdx) => {
-          this.callbacks.onSoundClick?.();
-          this.startLesson(nextGlobalIdx, false, 0);
-        },
-      );
-      if (branchBar) container.appendChild(branchBar);
-    }
-
-    const dummyActionsRow = document.createElement('div');
-    dummyActionsRow.className = 'preview-tier-row';
-    dummyActionsRow.style.justifyContent = 'center';
-
-    const lessonShortcut = document.createElement('button');
-    lessonShortcut.type = 'button';
-    lessonShortcut.className = 'mini-btn';
-    lessonShortcut.style.flex = '0 0 auto';
-    lessonShortcut.textContent = lang === 'de' ? '📖 Erklärung zeigen' : '📖 Show Lesson';
-    lessonShortcut.addEventListener('click', () => {
-      this.stage = 'lesson';
-      this.cardIndex = 0;
-      this.render();
-    });
-    dummyActionsRow.appendChild(lessonShortcut);
-
-    const tooHardDummyBtn = document.createElement('button');
-    tooHardDummyBtn.type = 'button';
-    tooHardDummyBtn.className = 'mini-btn';
-    tooHardDummyBtn.style.flex = '0 0 auto';
-    tooHardDummyBtn.textContent = lang === 'de' ? '🐢 Zu schwer · kleinerer Schritt' : '🐢 Too hard · smaller step';
-    tooHardDummyBtn.addEventListener('click', () => {
-      const decision = this.pacing.recordTrial(
-        this.activeSpellIndex,
-        {
-          spellId: spell.id,
-          branch: spell.branch,
-          basePower: spell.basePower,
-          intensity: this.currentIntensity,
-          rating: 'declined',
-          solveSeconds: 0,
-          expectedSeconds: 10,
-          retries: 0,
-        },
-        CURRICULUM_SPELLS,
-      );
-      this.startLesson(decision.nextIndex, true, decision.recommendedIntensity);
-    });
-    dummyActionsRow.appendChild(tooHardDummyBtn);
-
     if (hasWordProblem(spell.id)) {
-      container.appendChild(
+      toolbar.appendChild(
         renderPracticeModeToggle(this.practiceStoryMode, (nextStory) => {
           this.callbacks.onSoundClick?.();
           this.practiceStoryMode = nextStory;
@@ -705,14 +622,18 @@ export class CurriculumPreviewUI {
         }),
       );
     }
-    container.appendChild(dummyActionsRow);
 
-    if (riddle.riddleStyle === 'word-problem') {
-      const wpTag = document.createElement('div');
-      wpTag.className = 'word-problem-badge';
-      wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
-      container.appendChild(wpTag);
-    }
+    const lessonShortcut = document.createElement('button');
+    lessonShortcut.type = 'button';
+    lessonShortcut.className = 'mini-btn toolbar-lesson-btn';
+    lessonShortcut.textContent = lang === 'de' ? '📖 Lektion' : '📖 Lesson';
+    lessonShortcut.addEventListener('click', () => {
+      this.stage = 'lesson';
+      this.cardIndex = 0;
+      this.render();
+    });
+    toolbar.appendChild(lessonShortcut);
+    container.appendChild(toolbar);
 
     if (riddle.diagram) {
       const diagWrap = document.createElement('div');
@@ -728,7 +649,7 @@ export class CurriculumPreviewUI {
     container.appendChild(prompt);
 
     const exprText = resolveExpr(riddle.expression, lang);
-    if (exprText.trim().length > 0) {
+    if (exprText.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
       const expr = document.createElement('div');
       expr.className = 'riddle-expression';
       expr.textContent = preventAwkwardMathBreaks(exprText);
@@ -782,6 +703,47 @@ export class CurriculumPreviewUI {
 
     this.activeInput = createStructuredMathInput(riddle.expected, lang, handleSubmit);
     container.appendChild(this.activeInput.element);
+
+    // Subtle footer escape hatch + ceiling Next Paths placed BELOW the math problem
+    const dummyFoot = document.createElement('div');
+    dummyFoot.className = 'dummy-footer-links';
+    const tooHardDummyBtn = document.createElement('button');
+    tooHardDummyBtn.type = 'button';
+    tooHardDummyBtn.className = 'ghost-link-btn';
+    tooHardDummyBtn.textContent =
+      lang === 'de' ? '🐢 Zu schwer · kleinerer Schritt' : '🐢 Too hard · smaller step';
+    tooHardDummyBtn.addEventListener('click', () => {
+      const decision = this.pacing.recordTrial(
+        this.activeSpellIndex,
+        {
+          spellId: spell.id,
+          branch: spell.branch,
+          basePower: spell.basePower,
+          intensity: this.currentIntensity,
+          rating: 'declined',
+          solveSeconds: 0,
+          expectedSeconds: 10,
+          retries: 0,
+        },
+        CURRICULUM_SPELLS,
+      );
+      this.startLesson(decision.nextIndex, true, decision.recommendedIntensity);
+    });
+    dummyFoot.appendChild(tooHardDummyBtn);
+    container.appendChild(dummyFoot);
+
+    const posAtDummy = getTrackLinearStep(spell.id, this.currentIntensity);
+    if (posAtDummy && posAtDummy.linearIndex >= posAtDummy.totalSteps - 1) {
+      const branchBar = renderBranchingPathsStrip(
+        spell.id,
+        this.pacing.learnedSpellIds,
+        (nextGlobalIdx) => {
+          this.callbacks.onSoundClick?.();
+          this.startLesson(nextGlobalIdx, false, 0);
+        },
+      );
+      if (branchBar) container.appendChild(branchBar);
+    }
   }
 
   private renderRateStage(spell: SpellDef, container: HTMLElement): void {
@@ -1357,36 +1319,34 @@ export class CurriculumPreviewUI {
       return;
     }
 
-    // 9-Track Spellbar + Seamless −/+ Power Dial + Story Puzzle (+2 ⚡) Toggle!
+    // Collapsible 1-line Spell Picker + Unified Power & Story Toolbar!
     const spell = CURRICULUM_SPELLS[this.battleSpellIdx];
     const battleBoost = this.isStoryBoosted(spell.id, this.battleStoryMode);
     const power = this.pacing.getRelativeBattlePower(spell.id, this.battleIntensity, battleBoost);
-    const activeTrack = getTrackForSpellId(spell.id);
-
-    const trackBar = document.createElement('div');
-    trackBar.className = 'track-dashboard track-dashboard-compact';
-    for (const s of this.pacing.getTrackSummaries(CURRICULUM_SPELLS)) {
-      const isCur = activeTrack?.track.id === s.track.id;
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = `track-chip ${isCur ? 'active' : ''}`;
-      chip.style.setProperty('--track-color', s.track.color);
-      chip.innerHTML = `
-        <span class="track-chip-top">${s.track.icon} <strong>${pick(s.track.spellName, lang)}</strong></span>
-        <span class="track-chip-meta">${lang === 'de' ? 'St.' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ⚡ ${s.battlePower}</span>
-      `;
-      chip.addEventListener('click', () => {
-        this.battleSpellIdx = s.currentSpellIndex;
-        this.battleIntensity = s.progress.intensity;
-        this.battleRiddle = null;
-        this.battleFeedback = null;
-        this.render();
-      });
-      trackBar.appendChild(chip);
-    }
-    this.bodyEl.appendChild(trackBar);
 
     this.bodyEl.appendChild(
+      renderCollapsibleTrackPicker({
+        pacing: this.pacing,
+        activeSpellId: spell.id,
+        expanded: this.battlePickerOpen,
+        mode: 'spell',
+        onToggleExpanded: (next) => {
+          this.battlePickerOpen = next;
+          this.render();
+        },
+        onSelectTrack: (idx, intensity) => {
+          this.battleSpellIdx = idx;
+          this.battleIntensity = intensity;
+          this.battleRiddle = null;
+          this.battleFeedback = null;
+          this.render();
+        },
+      }),
+    );
+
+    const battleToolbar = document.createElement('div');
+    battleToolbar.className = 'spell-toolbar';
+    battleToolbar.appendChild(
       this.renderTrackPowerDial(
         spell,
         this.battleIntensity,
@@ -1402,7 +1362,7 @@ export class CurriculumPreviewUI {
     );
 
     if (hasWordProblem(spell.id)) {
-      this.bodyEl.appendChild(
+      battleToolbar.appendChild(
         renderPracticeModeToggle(this.battleStoryMode, (nextStory) => {
           this.callbacks.onSoundClick?.();
           this.battleStoryMode = nextStory;
@@ -1412,6 +1372,7 @@ export class CurriculumPreviewUI {
         }),
       );
     }
+    this.bodyEl.appendChild(battleToolbar);
 
     // Gate check for regular monsters!
     if (this.battleMode === 'monster') {
@@ -1445,20 +1406,13 @@ export class CurriculumPreviewUI {
       riddleCard.appendChild(diag);
     }
 
-    if (riddle.riddleStyle === 'word-problem') {
-      const wpTag = document.createElement('div');
-      wpTag.className = 'word-problem-badge';
-      wpTag.textContent = pick(UI_STRINGS.wordProblemBadge, lang);
-      riddleCard.appendChild(wpTag);
-    }
-
     const pr = document.createElement('div');
     pr.className =
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     pr.textContent = pick(riddle.prompt, lang);
     riddleCard.appendChild(pr);
     const battleExprText = resolveExpr(riddle.expression, lang);
-    if (battleExprText.trim().length > 0) {
+    if (battleExprText.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
       ex.textContent = preventAwkwardMathBreaks(battleExprText);

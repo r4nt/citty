@@ -967,17 +967,6 @@ export function createEquationSolverWidget(
       body.textContent = pick(coach.instruction, lang);
       coachCard.appendChild(body);
       wrap.appendChild(coachCard);
-    } else if (!submitted) {
-      const phaseBadge = document.createElement('div');
-      phaseBadge.className = 'eq-phase-banner';
-      phaseBadge.textContent = spec.requireWriteFirst
-        ? lang === 'de'
-          ? '⚖️ Schritt 2 von 2: Löse deine Gleichung — wähle eine Umformung & klicke Kacheln zum Kürzen!'
-          : '⚖️ Step 2 of 2: Solve your equation — apply to both sides & click tiles to cancel/combine!'
-        : lang === 'de'
-          ? '⚖️ Löse Schritt für Schritt: Erst beide Seiten umformen, dann Kacheln anklicken zum Kürzen!'
-          : '⚖️ Solve step by step: Apply an operation to both sides, then click tiles to cancel or combine!';
-      wrap.appendChild(phaseBadge);
     }
 
     // Visual Balance Scale with clickable Term Tiles!
