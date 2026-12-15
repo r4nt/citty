@@ -769,4 +769,89 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     dDiv.dispose();
     dMult.dispose();
   });
+
+  it('switches Equation Solver between Step-by-Step and Just x = ? mode, persists preference, handles wrong/correct mental math & hides toggle in Teacher Demo', () => {
+    let ans: StructuredUserAnswer | null = null;
+    const w = createEquationSolverWidget(
+      {
+        left: [
+          { kind: 'x', coeff: 3 },
+          { kind: 'const', value: -5 },
+        ],
+        right: [{ kind: 'const', value: 25 }],
+        targetX: 10,
+      },
+      'en',
+      (a) => {
+        ans = a;
+      },
+    );
+    document.body.appendChild(w.element);
+
+    // Starts in Step-by-Step mode with toggle visible
+    expect(w.element.querySelector('.eq-scale-board')).not.toBeNull();
+    const directToggle = w.element.querySelector<HTMLButtonElement>('[data-eq-mode="direct"]')!;
+    expect(directToggle).not.toBeNull();
+    directToggle.click();
+
+    // Now in "Just x = ?" mode showing equation + direct keypad
+    expect(w.element.querySelector('.eq-direct-equation')?.textContent).toContain('3x');
+    expect(w.element.querySelector('.eq-scale-board')).toBeNull();
+
+    // Empty submit gives friendly error
+    w.element.querySelector<HTMLButtonElement>('.eq-direct-submit-btn')!.click();
+    expect(w.element.querySelector('.math-feedback.error')).not.toBeNull();
+
+    // Wrong guess (7) shows error + Switch to Step-by-Step nudge button, and stays visible until replaced!
+    const tapKey = (k: string) => {
+      [...w.element.querySelectorAll<HTMLButtonElement>('.eq-digit-key')]
+        .find((b) => b.textContent?.trim() === k)!
+        .click();
+    };
+    tapKey('7');
+    w.element.querySelector<HTMLButtonElement>('.eq-direct-submit-btn')!.click();
+    expect(w.element.querySelector('.math-feedback.error')).not.toBeNull();
+    expect(w.element.querySelector('.eq-direct-slot')?.textContent).toBe('7');
+    expect(w.element.querySelector('.eq-direct-nudge-btn')).not.toBeNull();
+
+    // Typing '1' then '0' automatically replaces wrong '7' -> '10', Enter submits!
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }));
+    expect(w.element.querySelector('.eq-direct-slot')?.textContent).toBe('1');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '0', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(ans).toEqual({ solvedEquationX: 10 });
+    w.dispose();
+
+    // Preference persisted in localStorage: next equation opens directly in "Just x = ?" mode!
+    const w2 = createEquationSolverWidget(
+      {
+        left: [{ kind: 'x', coeff: 2 }],
+        right: [{ kind: 'const', value: 14 }],
+        targetX: 7,
+      },
+      'de',
+      () => {},
+    );
+    document.body.appendChild(w2.element);
+    expect(w2.element.querySelector('.eq-direct-panel')).not.toBeNull();
+    // Can switch back to Step-by-Step in 1 tap!
+    w2.element.querySelector<HTMLButtonElement>('[data-eq-mode="steps"]')!.click();
+    expect(w2.element.querySelector('.eq-scale-board')).not.toBeNull();
+    w2.dispose();
+
+    // Teacher Demo always stays Step-by-Step and never shows the mode toggle!
+    const demo = createEquationSolverWidget(
+      {
+        left: [{ kind: 'x', coeff: 2 }],
+        right: [{ kind: 'const', value: 14 }],
+        targetX: 7,
+      },
+      'en',
+      () => {},
+      { mode: 'teacher-demo', teacherName: 'Griselda' },
+    );
+    expect(demo.element.querySelector('.eq-mode-toggle')).toBeNull();
+    expect(demo.element.querySelector('.eq-scale-board')).not.toBeNull();
+    demo.dispose();
+  });
 });

@@ -18,6 +18,7 @@ import {
   parseRatInput,
   rat,
   ratIsZero,
+  ratToNum,
   TileResolutionChallenge,
   TileResolutionInput,
   undoEquationStep,
@@ -26,6 +27,31 @@ import {
 import type { EquationSpec } from '../math/types';
 import type { StructuredUserAnswer } from '../math/validator';
 import type { StructuredInputWidget } from './mathInput';
+
+export type EquationSolveMode = 'steps' | 'direct';
+
+const EQ_SOLVE_MODE_STORAGE_KEY = 'citty_eq_solve_mode_v1';
+
+function readSavedEquationMode(): EquationSolveMode {
+  try {
+    if (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') {
+      return localStorage.getItem(EQ_SOLVE_MODE_STORAGE_KEY) === 'direct' ? 'direct' : 'steps';
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'steps';
+}
+
+function saveEquationMode(mode: EquationSolveMode): void {
+  try {
+    if (typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+      localStorage.setItem(EQ_SOLVE_MODE_STORAGE_KEY, mode);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export interface EquationSolverOptions {
   /** 'teacher-demo' embeds a live interactive teacher walkthrough with exact step guidance + "Show me this click". */
@@ -53,6 +79,9 @@ export function createEquationSolverWidget(
   const teacherLabel = options?.teacherName ?? (lang === 'de' ? 'Lehrer-Anleitung' : 'Teacher Guide');
 
   let stage: 'write' | 'solve' = !isTeacherDemo && spec.requireWriteFirst ? 'write' : 'solve';
+  let solveMode: EquationSolveMode = isTeacherDemo ? 'steps' : readSavedEquationMode();
+  let directText = '';
+  let directClearOnNext = false;
   let writeText = '';
   let state: EquationState = createEquationState(spec);
   let selectedTile: { side: EqSide; id: string } | null = null;
@@ -82,7 +111,7 @@ export function createEquationSolverWidget(
   };
 
   const getCoachStep = (): GuidedCoachStep | null => {
-    if (!guidedOn || submitted || stage !== 'solve') return null;
+    if (!guidedOn || submitted || stage !== 'solve' || solveMode === 'direct') return null;
     return getGuidedCoachStep(
       state,
       {
@@ -224,6 +253,112 @@ export function createEquationSolverWidget(
       render();
     }
     onSubmit({ solvedEquationX: spec.targetX });
+  };
+
+  const switchSolveMode = (next: EquationSolveMode) => {
+    if (isTeacherDemo || submitted || solveMode === next) return;
+    solveMode = next;
+    saveEquationMode(next);
+    clearPendingChallenge();
+    selectedTile = null;
+    feedback = null;
+    directClearOnNext = false;
+    recordPlayEvent({
+      type: 'widget_event',
+      widget: 'equation',
+      action: 'mode_switch',
+      detail: next,
+    });
+    render();
+  };
+
+  const appendDirectChar = (ch: string) => {
+    if (directClearOnNext) {
+      directText = '';
+      directClearOnNext = false;
+    }
+    if (ch === '±') {
+      directText = directText.startsWith('-') ? directText.slice(1) : `-${directText}`;
+    } else if (ch === '/') {
+      if (
+        directText.length > 0 &&
+        directText !== '-' &&
+        !directText.includes('/') &&
+        !directText.includes('.') &&
+        !directText.includes(',') &&
+        directText.length < 8
+      ) {
+        directText += '/';
+      }
+    } else if (ch === '.' || ch === ',') {
+      if (
+        !directText.includes('/') &&
+        !directText.includes('.') &&
+        !directText.includes(',') &&
+        directText.length < 8
+      ) {
+        directText =
+          directText === '' || directText === '-' ? `${directText}0${ch}` : `${directText}${ch}`;
+      }
+    } else if (directText.length < 8) {
+      directText += ch;
+    }
+  };
+
+  const handleDirectSubmit = () => {
+    if (submitted) return;
+    const raw = directText.trim();
+    if (!raw) {
+      feedback = {
+        kind: 'error',
+        text:
+          lang === 'de'
+            ? 'Gib zuerst deine Lösung für x ein!'
+            : 'Enter your solution for x first!',
+      };
+      render();
+      return;
+    }
+    const parsed = parseRatInput(raw);
+    if (!parsed) {
+      directClearOnNext = true;
+      recordPlayEvent({
+        type: 'widget_event',
+        widget: 'equation',
+        action: 'direct_error',
+        detail: 'invalid',
+      });
+      feedback = {
+        kind: 'error',
+        text:
+          lang === 'de'
+            ? 'Bitte gib eine gültige Zahl ein (z.B. 5 oder −3)!'
+            : 'Please enter a valid number (e.g. 5 or −3)!',
+      };
+      render();
+      return;
+    }
+    if (Math.abs(ratToNum(parsed.rat) - spec.targetX) < 1e-6) {
+      submitted = true;
+      recordPlayEvent({ type: 'widget_event', widget: 'equation', action: 'direct_ok' });
+      onSubmit({ solvedEquationX: spec.targetX });
+    } else {
+      directClearOnNext = true;
+      recordPlayEvent({
+        type: 'widget_event',
+        widget: 'equation',
+        action: 'direct_error',
+        detail: 'wrong-value',
+      });
+      feedback = {
+        kind: 'error',
+        text:
+          lang === 'de'
+            ? 'Noch nicht ganz! Prüfe im Kopf nochmal — oder wechsle zu ⚖️ Schritt für Schritt, um die Waage zu nutzen!'
+            : 'Not quite yet! Double-check in your head — or switch to ⚖️ Step-by-Step to solve it on the balance scale!',
+      };
+      render();
+    }
   };
 
   const triggerSolvedIfDone = () => {
@@ -431,6 +566,43 @@ export function createEquationSolverWidget(
         e.stopPropagation();
         writeText += e.key.toLowerCase();
         render();
+      }
+      return;
+    }
+
+    // Direct "Just x = ?" mental-math keyboard handling!
+    if (solveMode === 'direct') {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        handleDirectSubmit();
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        e.stopPropagation();
+        directClearOnNext = false;
+        directText = directText.slice(0, -1);
+        render();
+      } else if (e.key === '-') {
+        e.preventDefault();
+        e.stopPropagation();
+        appendDirectChar('±');
+        render();
+      } else if (e.key === '/' || e.key === '.' || e.key === ',') {
+        e.preventDefault();
+        e.stopPropagation();
+        appendDirectChar(e.key);
+        render();
+      } else if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        e.stopPropagation();
+        appendDirectChar(e.key);
+        render();
+      } else if (
+        ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyM', 'KeyR', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(
+          e.code,
+        )
+      ) {
+        e.stopPropagation();
       }
       return;
     }
@@ -660,6 +832,108 @@ export function createEquationSolverWidget(
   };
 
   const renderSolveStage = () => {
+    // Mode switcher: Algorithmic Balance Scale ("Step-by-Step") <-> Mental Math ("Just x = ?")!
+    if (!isTeacherDemo && !submitted) {
+      const modeBar = document.createElement('div');
+      modeBar.className = 'eq-mode-toggle';
+      modeBar.setAttribute('role', 'group');
+
+      const stepsBtn = document.createElement('button');
+      stepsBtn.type = 'button';
+      stepsBtn.dataset.eqMode = 'steps';
+      stepsBtn.className = `eq-mode-pill ${solveMode === 'steps' ? 'active' : ''}`;
+      stepsBtn.textContent = lang === 'de' ? '⚖️ Schritt für Schritt' : '⚖️ Step-by-Step';
+      stepsBtn.addEventListener('click', () => switchSolveMode('steps'));
+
+      const directBtn = document.createElement('button');
+      directBtn.type = 'button';
+      directBtn.dataset.eqMode = 'direct';
+      directBtn.className = `eq-mode-pill ${solveMode === 'direct' ? 'active active-direct' : ''}`;
+      directBtn.textContent = lang === 'de' ? '⚡ Direkt x = ?' : '⚡ Just x = ?';
+      directBtn.addEventListener('click', () => switchSolveMode('direct'));
+
+      modeBar.append(stepsBtn, directBtn);
+      wrap.appendChild(modeBar);
+    }
+
+    if (solveMode === 'direct' && !isTeacherDemo) {
+      const lhsStr = state.left.map((t, i) => formatTile(t, i === 0)).join(' ');
+      const rhsStr = state.right.map((t, i) => formatTile(t, i === 0)).join(' ');
+
+      const eqPreview = document.createElement('div');
+      eqPreview.className = 'eq-direct-equation';
+      eqPreview.textContent = `${lhsStr} = ${rhsStr}`;
+      wrap.appendChild(eqPreview);
+
+      if (feedback) {
+        const fb = document.createElement('div');
+        fb.className = `math-feedback ${feedback.kind}`;
+        fb.textContent = feedback.text;
+        wrap.appendChild(fb);
+      }
+
+      if (submitted) return;
+
+      const entryCard = document.createElement('div');
+      entryCard.className = 'eq-direct-panel';
+
+      const entryRow = document.createElement('div');
+      entryRow.className = 'eq-direct-row';
+
+      const xLbl = document.createElement('span');
+      xLbl.className = 'eq-direct-xlabel';
+      xLbl.textContent = 'x =';
+
+      const valBox = document.createElement('div');
+      valBox.className = `eq-resolve-slot active eq-direct-slot ${directText === '' ? 'placeholder' : ''}`;
+      valBox.textContent = directText || '?';
+
+      const checkBtn = document.createElement('button');
+      checkBtn.type = 'button';
+      checkBtn.className = 'primary-btn eq-direct-submit-btn';
+      checkBtn.textContent = lang === 'de' ? '✓ x prüfen' : '✓ Check x';
+      checkBtn.addEventListener('click', handleDirectSubmit);
+
+      entryRow.append(xLbl, valBox, checkBtn);
+      entryCard.appendChild(entryRow);
+
+      const digitRow = document.createElement('div');
+      digitRow.className = 'eq-digit-strip';
+      const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '/', '±', '⌫'];
+      for (const d of digits) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `eq-digit-key ${d === '⌫' ? 'action span-2' : d === '/' ? 'frac' : ''}`;
+        btn.textContent = d;
+        btn.addEventListener('click', () => {
+          if (d === '⌫') {
+            directClearOnNext = false;
+            directText = directText.slice(0, -1);
+          } else {
+            appendDirectChar(d);
+          }
+          render();
+        });
+        digitRow.appendChild(btn);
+      }
+      entryCard.appendChild(digitRow);
+
+      if (feedback?.kind === 'error') {
+        const nudgeBtn = document.createElement('button');
+        nudgeBtn.type = 'button';
+        nudgeBtn.className = 'mini-btn eq-direct-nudge-btn';
+        nudgeBtn.textContent =
+          lang === 'de'
+            ? '⚖️ Lieber Schritt für Schritt auf der Waage lösen'
+            : '⚖️ Switch to Step-by-Step Balance Scale';
+        nudgeBtn.addEventListener('click', () => switchSolveMode('steps'));
+        entryCard.appendChild(nudgeBtn);
+      }
+
+      wrap.appendChild(entryCard);
+      return;
+    }
+
     const coach = getCoachStep();
 
     if (coach) {
@@ -1124,6 +1398,9 @@ export function createEquationSolverWidget(
     clear: () => {
       if (stage === 'write') {
         writeText = '';
+      } else if (solveMode === 'direct') {
+        directText = '';
+        directClearOnNext = false;
       } else {
         activeOp = null;
         opValueText = '';

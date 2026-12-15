@@ -1846,6 +1846,105 @@ body,
   margin-top: 6px;
 }
 
+.eq-mode-toggle {
+  display: inline-flex;
+  align-self: center;
+  padding: 3px;
+  gap: 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(164, 194, 255, 0.24);
+}
+
+.eq-mode-pill {
+  appearance: none;
+  padding: 5px 13px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.eq-mode-pill:hover:not(.active) {
+  color: #f8fafc;
+}
+
+.eq-mode-pill.active {
+  background: rgba(139, 92, 246, 0.3);
+  color: #f3e8ff;
+  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.65);
+}
+
+.eq-mode-pill.active-direct {
+  background: rgba(16, 185, 129, 0.26);
+  color: #a7f3d0;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.65);
+}
+
+.eq-direct-equation {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 4vw, 1.75rem);
+  color: #fef08a;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: radial-gradient(circle at 50% 0%, rgba(34, 48, 86, 0.85), rgba(11, 16, 32, 0.96));
+  border: 2px solid rgba(52, 211, 153, 0.42);
+  letter-spacing: 0.03em;
+  text-wrap: balance;
+}
+
+.eq-direct-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.eq-direct-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.eq-direct-xlabel {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: #c4b5fd;
+  white-space: nowrap;
+}
+
+.eq-direct-slot {
+  min-width: 82px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.eq-direct-submit-btn {
+  height: 44px;
+  padding: 0 20px;
+  font-size: 1rem;
+}
+
+.eq-direct-nudge-btn {
+  align-self: center;
+  padding: 7px 14px;
+  border-color: rgba(167, 139, 250, 0.55);
+  color: #e9d5ff;
+}
+
 .eq-phase-banner {
   font-size: 0.84rem;
   font-weight: 800;

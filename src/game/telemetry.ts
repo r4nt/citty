@@ -64,7 +64,10 @@ export type PlayEventPayload =
         | 'guide_toggle'
         | 'demo_step'
         | 'write_error'
-        | 'write_ok';
+        | 'write_ok'
+        | 'mode_switch'
+        | 'direct_ok'
+        | 'direct_error';
       detail?: string;
     }
   | {
@@ -333,7 +336,7 @@ export function summarizePlayLog(events: readonly PlayEvent[]): PlayLogSummary {
     } else if (ev.type === 'widget_event') {
       if (ev.action === 'hint') hintsUsed++;
       else if (ev.action === 'undo') undosUsed++;
-      else if (ev.action === 'error' || ev.action === 'write_error') widgetErrors++;
+      else if (ev.action === 'error' || ev.action === 'write_error' || ev.action === 'direct_error') widgetErrors++;
 
       const detail = ev.detail ?? '';
       const key = `${ev.widget}:${ev.action}${detail ? `:${detail}` : ''}`;
