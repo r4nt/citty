@@ -6,6 +6,7 @@ import { CittyGame, InteractableTarget } from './game/game';
 import type { CodeLockId, ShardId } from './game/creatures';
 import { TouchControls } from './game/touch';
 import { getLang, onLangChange, pick, toggleLang, UI_STRINGS } from './i18n/strings';
+import { CURRICULUM_SPELLS } from './math/curriculum';
 import { CurriculumPreviewUI } from './ui/curriculumPreview';
 import { StoryModalUI } from './ui/storyModal';
 
@@ -245,7 +246,7 @@ async function bootstrap(): Promise<void> {
       questBanner.classList.remove('clickable');
     }
 
-    game.scaleMonstersForPower(story.getRecommendedMonsterPower());
+    game.scaleMonstersForTracks(grimoire.pacing.getTrackPowerMap(CURRICULUM_SPELLS));
     syncCompassObjective();
   };
 
@@ -290,7 +291,7 @@ async function bootstrap(): Promise<void> {
     onChapter2Started() {
       if (cityReady) {
         game.activateChapter2(story.brokenCodeLocks, false, true);
-        game.scaleMonstersForPower(story.getRecommendedMonsterPower());
+        game.scaleMonstersForTracks(grimoire.pacing.getTrackPowerMap(CURRICULUM_SPELLS));
       }
       syncQuestBanner();
     },
@@ -393,7 +394,12 @@ async function bootstrap(): Promise<void> {
         );
       }
     } else if (target.kind === 'monster' && target.monsterId && target.monsterName) {
-      story.openMonsterBattle(target.monsterId, target.monsterName, target.monsterLife ?? 3);
+      story.openMonsterBattle(
+        target.monsterId,
+        target.monsterName,
+        target.monsterLife ?? 3,
+        target.monsterArchetype,
+      );
     } else if (target.kind === 'miniboss' && target.shardId && target.monsterName) {
       story.openMiniBossBattle(target.shardId, target.monsterName);
     } else if (target.kind === 'codelock' && target.lockId && target.monsterName) {

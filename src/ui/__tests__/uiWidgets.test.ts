@@ -74,7 +74,7 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     });
     const pills = toggle.querySelectorAll<HTMLButtonElement>('.practice-mode-pill');
     expect(pills.length).toBe(2);
-    expect(pills[1].textContent).toContain('+2 ⚡');
+    expect(pills[1].textContent).toContain('+30% ⚡');
     pills[1].click();
     expect(toggledTo).toBe(true);
 
@@ -389,18 +389,26 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(document.querySelectorAll('.track-chip').length).toBe(0);
     expect(document.querySelector('.practice-mode-toggle')).not.toBeNull();
     expect(document.querySelector('.word-problem-badge')).toBeNull();
-    // Toggle Story Puzzle (+2 ⚡): power rises from ⚡ 5 -> ⚡ 7!
+    // Toggle Story Puzzle (+30% ⚡): power rises from ⚡ 5 -> ⚡ 8 (with Weakness 💥)!
     const beforePill = document.querySelector('.intensity-pill')!.textContent!;
     expect(beforePill).toContain('⚡ 5');
     document.querySelectorAll<HTMLButtonElement>('.practice-mode-pill')[1].click();
     const afterPill = document.querySelector('.intensity-pill')!.textContent!;
-    expect(afterPill).toContain('⚡ 7');
+    expect(afterPill).toContain('⚡ 8');
 
-    // Open Teacher Lesson & verify category pill renders
+    // Open Teacher Lesson & verify "🔄 Different Spells" deals fresh spells + category pill renders
     const eqIdx = findGlobalSpellIndex(CURRICULUM_SPELLS, 'g7-equations');
     expect(eqIdx).toBeGreaterThan(0);
     story.openTeacher({ de: 'Mortimer', en: 'Mortimer' }, { de: 'Haus', en: 'Cottage' });
-    expect(document.querySelectorAll('.spell-choice-card').length).toBeGreaterThan(0);
+    const firstChoices = [...document.querySelectorAll<HTMLButtonElement>('.spell-choice-card')].map(
+      (c) => c.textContent,
+    );
+    expect(firstChoices.length).toBeGreaterThan(0);
+    document.querySelector<HTMLButtonElement>('.teacher-shuffle-btn')!.click();
+    const nextChoices = [...document.querySelectorAll<HTMLButtonElement>('.spell-choice-card')].map(
+      (c) => c.textContent,
+    );
+    expect(nextChoices).not.toEqual(firstChoices);
     document.querySelector<HTMLButtonElement>('.spell-choice-card')!.click();
     expect(document.querySelector('.spell-category-pill')).not.toBeNull();
     story.close();
@@ -804,11 +812,11 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     );
     document.body.appendChild(w.element);
 
-    // Starts in Step-by-Step mode with toggle visible showing the −2 ⚡ trade-off on direct mode
+    // Starts in Step-by-Step mode with toggle visible showing the −30% ⚡ trade-off on direct mode
     expect(w.element.querySelector('.eq-scale-board')).not.toBeNull();
     const directToggle = w.element.querySelector<HTMLButtonElement>('[data-eq-mode="direct"]')!;
     expect(directToggle).not.toBeNull();
-    expect(directToggle.textContent).toContain('−2 ⚡');
+    expect(directToggle.textContent).toContain('−30% ⚡');
     directToggle.click();
 
     // Now in "Just x = ?" mode showing equation + direct keypad
@@ -872,7 +880,7 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     demo.dispose();
   });
 
-  it('reduces Algebra spell power live in Just x = ? mode and offers 1-tap Step-by-Step recovery in Monster Battle', () => {
+  it('reduces Algebra spell power live in Just x = ? mode, enforces Monster Immunity Gates & adapts Boss Shields', () => {
     const pacing = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
     pacing.reset();
     const eqIdx = findGlobalSpellIndex(CURRICULUM_SPELLS, 'g7-equations');
@@ -905,45 +913,64 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
       onSoundClick: vi.fn(),
     });
 
-    // 1. In a 5 HP Monster Battle, Step-by-Step deals ⚡ 5 (passes gate), switching to Just x = ? drops to ⚡ 3 (< 5 HP)!
-    story.openMonsterBattle('m-eq', { de: 'Waagen-Geist', en: 'Scale Ghost' }, 5);
-    // Pick Balance Beam (Algebra) track in the collapsible spell picker
+    // 1. Against a 70 HP neutral monster, Step-by-Step deals ⚡ 74 (passes gate), switching to Just x = ? drops to ⚡ 52 (< 70 HP)!
+    story.openMonsterBattle('m-eq', { de: 'Waagen-Geist', en: 'Scale Ghost' }, 70);
     document.querySelector<HTMLButtonElement>('.track-picker-trigger')!.click();
     const algebraChip = [...document.querySelectorAll<HTMLButtonElement>('.track-chip')].find(
       (b) => b.textContent?.includes('⚖️'),
     )!;
     algebraChip.click();
 
-    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 5');
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 74');
     expect(document.querySelector('.eq-scale-board')).not.toBeNull();
 
-    // Switch to "Just x = ? (−2 ⚡)": power drops to ⚡ 3 < ⚡ 5, triggering gate + 1-tap recovery button!
+    // Switch to "Just x = ? (−30% ⚡)": power drops to ⚡ 52 < ❤️ 70, triggering gate + 1-tap recovery button!
     document.querySelector<HTMLButtonElement>('[data-eq-mode="direct"]')!.click();
-    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 3');
-    expect(document.querySelector('.math-feedback.error')?.textContent).toContain('⚡ 3 < ⚡ 5');
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 52');
+    expect(document.querySelector('.math-feedback.error')?.textContent).toContain('⚡ 52 < ❤️ 70');
     const recoverBtn = document.querySelector<HTMLButtonElement>('.eq-switch-steps-btn')!;
     expect(recoverBtn).not.toBeNull();
 
-    // Clicking the recovery button restores Step-by-Step mode (⚡ 5) and re-opens the balance scale!
+    // Clicking the recovery button restores Step-by-Step mode (⚡ 74) and re-opens the balance scale!
     recoverBtn.click();
-    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 5');
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 74');
     expect(document.querySelector('.eq-scale-board')).not.toBeNull();
     story.close();
 
-    // 2. In a 3 HP Monster Battle, toggling between Step-by-Step (⚡ 5) and Direct (⚡ 3) updates power live in-place!
-    story.openMonsterBattle('m-slime', { de: 'Schleim', en: 'Slime' }, 3);
+    // 2. Monster Immunity Gate: Harbor Mist Crab is 🛡️ IMMUNE to Algebra (⚖️) and 💥 WEAK to Division (➗)!
+    story.openMonsterBattle('m-dock-crab', { de: 'Nebelkrabbe', en: 'Mist Crab' }, 12, 'crab');
+    expect(document.querySelector('.affinity-strip')).not.toBeNull();
+    // Try forcing Algebra onto the Crab -> Immunity Shield Gate blocks it with 1-tap weak spell switches!
     document.querySelector<HTMLButtonElement>('.track-picker-trigger')!.click();
     [...document.querySelectorAll<HTMLButtonElement>('.track-chip')]
       .find((b) => b.textContent?.includes('⚖️'))!
       .click();
-    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 5');
+    expect(document.querySelector('.immune-gate-card')).not.toBeNull();
+    expect(document.querySelector('.eq-scale-board')).toBeNull();
+    // Clicking the 1-tap 💥 switch button jumps to a weak spell and removes the gate!
+    document.querySelector<HTMLButtonElement>('.immune-switch-btn')!.click();
+    expect(document.querySelector('.immune-gate-card')).toBeNull();
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('💥');
+    story.close();
+
+    // 3. In a 40 HP neutral battle, toggling between Step-by-Step (⚡ 74) and Direct (⚡ 52) updates power live in-place!
+    story.openMonsterBattle('m-neutral', { de: 'Geist', en: 'Ghost' }, 40);
+    document.querySelector<HTMLButtonElement>('.track-picker-trigger')!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.track-chip')]
+      .find((b) => b.textContent?.includes('⚖️'))!
+      .click();
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 74');
     document.querySelector<HTMLButtonElement>('[data-eq-mode="direct"]')!.click();
-    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 3');
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 52');
     expect(document.querySelector('.eq-direct-panel')).not.toBeNull();
-    // Switch back to Step-by-Step so preference ends cleanly
     document.querySelector<HTMLButtonElement>('[data-eq-mode="steps"]')!.click();
-    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 5');
+    expect(document.querySelector('.intensity-pill')?.textContent).toContain('⚡ 74');
     expect(eqIdx).toBeGreaterThan(0);
+    story.close();
+
+    // 4. Mini-Boss Adapting Shield: shows glowing 💥 Weakness (2×) right at start!
+    story.openMiniBossBattle('docks', { de: 'Riesenkrabbe', en: 'Giant Crab' });
+    expect(document.querySelector('.affinity-pill-weak')?.textContent).toContain('2×');
     story.close();
   });
 });

@@ -24,7 +24,7 @@ import {
   undoEquationStep,
   verifyAndResolveChallenge,
 } from '../math/equationEngine';
-import { DIRECT_EQUATION_POWER_PENALTY } from '../math/scaling';
+import { DIRECT_EQUATION_PENALTY_PCT } from '../math/scaling';
 import type { EquationSpec, ExpectedAnswer } from '../math/types';
 import type { StructuredUserAnswer } from '../math/validator';
 import type { StructuredInputWidget } from './mathInput';
@@ -861,10 +861,11 @@ export function createEquationSolverWidget(
       directBtn.type = 'button';
       directBtn.dataset.eqMode = 'direct';
       directBtn.className = `eq-mode-pill ${solveMode === 'direct' ? 'active active-direct' : ''}`;
+      const pct = Math.round(DIRECT_EQUATION_PENALTY_PCT * 100);
       directBtn.textContent =
         lang === 'de'
-          ? `⚡ Direkt x = ? (−${DIRECT_EQUATION_POWER_PENALTY} ⚡)`
-          : `⚡ Just x = ? (−${DIRECT_EQUATION_POWER_PENALTY} ⚡)`;
+          ? `⚡ Direkt x = ? (−${pct}% ⚡)`
+          : `⚡ Just x = ? (−${pct}% ⚡)`;
       directBtn.addEventListener('click', () => switchSolveMode('direct'));
 
       modeBar.append(stepsBtn, directBtn);

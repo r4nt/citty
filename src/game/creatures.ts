@@ -1,4 +1,12 @@
 import * as THREE from 'three';
+import { SKILL_TRACKS } from '../math/curriculum/tracks';
+import { getMonsterAffinity } from '../math/scaling';
+
+function getPrimaryWeakIcon(archetype: string): string {
+  const aff = getMonsterAffinity(archetype);
+  const firstTrack = SKILL_TRACKS.find((t) => t.id === aff.weakTracks[0]);
+  return firstTrack?.icon ?? '✨';
+}
 
 function makeBox(w: number, h: number, d: number, mat: THREE.Material): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -10,7 +18,7 @@ function makeBox(w: number, h: number, d: number, mat: THREE.Material): THREE.Me
 /** Creates a crisp floating power/name badge sprite above a 3D character. */
 export function makeFloatingBadge(text: string, colorHex: string): THREE.Sprite {
   const canvas = document.createElement('canvas');
-  canvas.width = 256;
+  canvas.width = 288;
   canvas.height = 72;
   const ctx = canvas.getContext('2d')!;
 
@@ -18,21 +26,21 @@ export function makeFloatingBadge(text: string, colorHex: string): THREE.Sprite 
   ctx.strokeStyle = colorHex;
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.roundRect(10, 10, 236, 52, 26);
+  ctx.roundRect(10, 10, 268, 52, 26);
   ctx.fill();
   ctx.stroke();
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 28px system-ui, sans-serif';
+  ctx.font = 'bold 26px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, 128, 37);
+  ctx.fillText(text, 144, 37);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
   const sprite = new THREE.Sprite(mat);
-  sprite.scale.set(2.3, 0.65, 1);
+  sprite.scale.set(2.6, 0.65, 1);
   return sprite;
 }
 
@@ -404,7 +412,7 @@ export class SpookyMonster {
     this.root.add(this.visual);
     this.buildVisual(spec.archetype);
 
-    this.badge = makeFloatingBadge(`⚡ ${this.life}`, '#c578ff');
+    this.badge = makeFloatingBadge(`❤️ ${this.life} · 💥${getPrimaryWeakIcon(this.archetype)}`, '#c578ff');
     this.badge.position.set(0, spec.archetype === 'bat' ? 2.5 : 1.9, 0);
     this.root.add(this.badge);
   }
@@ -413,7 +421,7 @@ export class SpookyMonster {
     if (this.life === newLife) return;
     this.life = newLife;
     this.root.remove(this.badge);
-    this.badge = makeFloatingBadge(`⚡ ${this.life}`, '#c578ff');
+    this.badge = makeFloatingBadge(`❤️ ${this.life} · 💥${getPrimaryWeakIcon(this.archetype)}`, '#c578ff');
     this.badge.position.set(0, this.archetype === 'bat' ? 2.5 : 1.9, 0);
     this.root.add(this.badge);
   }

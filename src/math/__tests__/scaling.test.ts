@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { CURRICULUM_SPELLS } from '../curriculum';
+import { CURRICULUM_SPELLS, type SkillTrackId } from '../curriculum';
+import { AdaptivePacingEngine } from '../pacing';
 import {
   computeChapter2BossConfig,
+  computeDiverseBossConfig,
   computeEndbossConfig,
   computeMiniBossConfig,
+  computeScaledSpellPower,
+  computeThemedMonsterLife,
   getBestLearnedBasePower,
+  getMonsterAffinity,
+  getSpellAffinity,
+  pickNextBossWeakness,
   scaleMonsterLife,
 } from '../scaling';
 import { computeSpellPower } from '../types';
@@ -63,6 +70,121 @@ describe('Monster, Mini-Boss & Endboss Scaling Invariants', () => {
       ).toBeGreaterThanOrEqual(boss2.maxHp);
       expect(boss2.maxHp).toBeGreaterThanOrEqual(mini.maxHp);
       expect(chargedPower).toBeLessThan(boss2.maxHp);
+    }
+  });
+
+  it('scales spell power genuinely with Story (+30%), Direct Algebra (−30%), Weakness (1.5x/2x) & Immunity (0)', () => {
+    // Grade 1 (base 3) vs Grade 4 (base 22) vs Grade 7 (base 74)
+    expect(computeScaledSpellPower(3, 0)).toBe(3);
+    expect(computeScaledSpellPower(22, 0)).toBe(22);
+    expect(computeScaledSpellPower(74, 0)).toBe(74);
+    expect(computeScaledSpellPower(74, 2)).toBe(148);
+
+    // Story bonus (+30%, min +2)
+    expect(computeScaledSpellPower(3, 0, { isStoryPuzzle: true })).toBe(5);
+    expect(computeScaledSpellPower(74, 0, { isStoryPuzzle: true })).toBe(96);
+
+    // Direct Algebra shortcut (−30%, min −2, always < Step-by-Step!)
+    expect(computeScaledSpellPower(74, 0, { isDirectEquation: true })).toBe(52);
+    expect(computeScaledSpellPower(16, 0, { isDirectEquation: true })).toBe(11);
+    expect(computeScaledSpellPower(3, 0, { isDirectEquation: true })).toBe(1);
+
+    // Weakness multipliers (1.5x roaming monsters, 2x bosses) & Immunity (0)
+    expect(computeScaledSpellPower(22, 0, { affinity: 'weak', isBoss: false })).toBe(33);
+    expect(computeScaledSpellPower(22, 0, { affinity: 'weak', isBoss: true })).toBe(44);
+    expect(computeScaledSpellPower(74, 0, { affinity: 'immune' })).toBe(0);
+    expect(computeScaledSpellPower(74, 2, { affinity: 'immune', isStoryPuzzle: true })).toBe(0);
+  });
+
+  it('gives roaming monsters themed HP + immunities so high Algebra cannot steamroll Division Crabs', () => {
+    // Asymmetric child profile: Grade 7 Algebra (74), Grade 6 Fractions (46), Grade 4 Division (22), Grade 3 Add/Sub (14)
+    const trackPowers = new Map<SkillTrackId, number>([
+      ['algebra', 74],
+      ['fractions', 46],
+      ['div', 22],
+      ['mult', 20],
+      ['add-sub', 14],
+      ['measures', 15],
+      ['area-vol', 15],
+      ['number-sense', 36],
+      ['decimals-pct', 48],
+      ['angles-geom', 18],
+      ['data', 34],
+    ]);
+
+    const crabAff = getMonsterAffinity('crab');
+    expect(getSpellAffinity('g7-equations', crabAff)).toBe('immune');
+    expect(getSpellAffinity('g4-big-div', crabAff)).toBe('weak');
+    const crabHp = computeThemedMonsterLife('crab', 1.0, 3, trackPowers);
+    // Division (22 × 1.5 = 33) cleanly beats the Crab, while Algebra is blocked (0)!
+    expect(computeScaledSpellPower(22, 0, { affinity: 'weak' })).toBeGreaterThanOrEqual(crabHp);
+    expect(computeScaledSpellPower(74, 0, { affinity: 'immune' })).toBe(0);
+
+    // Cursed Pumpkin scales up to big Grade 7 numbers where Algebra shines!
+    const pumpkinAff = getMonsterAffinity('pumpkin');
+    expect(getSpellAffinity('g7-equations', pumpkinAff)).toBe('weak');
+    const pumpkinHp = computeThemedMonsterLife('pumpkin', 1.15, 4, trackPowers);
+    expect(pumpkinHp).toBeGreaterThan(35);
+    expect(computeScaledSpellPower(74, 0, { affinity: 'weak' })).toBeGreaterThanOrEqual(pumpkinHp);
+  });
+
+  it('scales diverse Bosses with Adapting Shields & guarantees winnability across Grade 1 to Grade 7 profiles', () => {
+    const profiles: { name: string; powers: number[] }[] = [
+      { name: 'Grade 1 starter', powers: [3, 4] },
+      { name: 'Grade 4 balanced', powers: [22, 21, 20, 18, 16] },
+      { name: 'Asymmetric G7 Algebra + G4 Rest', powers: [74, 46, 22, 16, 15] },
+      { name: 'Full Grade 7', powers: [74, 72, 68, 66, 64] },
+    ];
+
+    for (const p of profiles) {
+      const mini = computeDiverseBossConfig('miniboss', p.powers);
+      const boss1 = computeDiverseBossConfig('boss1', p.powers);
+      const boss2 = computeDiverseBossConfig('boss2', p.powers);
+
+      // Boss HP genuinely grows from Mini-Boss -> Ch.1 -> Ch.2
+      expect(boss1.maxHp, `${p.name} boss1 >= mini`).toBeGreaterThanOrEqual(mini.maxHp);
+      expect(boss2.maxHp, `${p.name} boss2 >= boss1`).toBeGreaterThanOrEqual(boss1.maxHp);
+
+      // Simulate Adapting Boss Shield: each turn uses a DIFFERENT track, hitting 2x weakness on at least half the turns!
+      const p0 = p.powers[0];
+      const p1 = p.powers[1] ?? Math.max(3, Math.round(p0 * 0.72));
+      const p2 = p.powers[2] ?? Math.max(3, Math.round(p1 * 0.72));
+      const p3 = p.powers[3] ?? Math.max(3, Math.round(p2 * 0.72));
+      const p4 = p.powers[4] ?? Math.max(3, Math.round(p3 * 0.72));
+
+      // Mini-Boss (2 turns, 2 distinct tracks with Turn 2 hitting 2x weakness)
+      expect(p0 + p1 * 2, `${p.name} miniboss winnable`).toBeGreaterThanOrEqual(mini.maxHp);
+      // Boss 1 (4 turns, 4 distinct tracks with 2x weakness)
+      expect(p0 + p1 * 2 + p2 * 2 + p3 * 2, `${p.name} boss1 winnable`).toBeGreaterThanOrEqual(
+        boss1.maxHp,
+      );
+      // Boss 2 (5 turns, 5 distinct tracks with 2x weakness)
+      expect(
+        p0 + p1 * 2 + p2 * 2 + p3 * 2 + p4 * 2,
+        `${p.name} boss2 winnable`,
+      ).toBeGreaterThanOrEqual(boss2.maxHp);
+    }
+
+    // Adapting shield weakness picker NEVER picks a shielded track!
+    const shielded: SkillTrackId[] = ['algebra', 'fractions', 'div'];
+    for (let i = 0; i < 20; i++) {
+      const next = pickNextBossWeakness(shielded, ['algebra', 'fractions', 'div', 'area-vol', 'mult']);
+      expect(shielded).not.toContain(next);
+    }
+
+    // Teacher "Different Spells" exclusion deals 4 fresh spells instead of repeating!
+    const pacing = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
+    pacing.reset();
+    const batch1 = pacing.getSpellChoices(CURRICULUM_SPELLS);
+    const batch2 = pacing.getSpellChoices(
+      CURRICULUM_SPELLS,
+      undefined,
+      new Set(batch1.map((o) => o.spell.id)),
+    );
+    expect(batch1.length).toBe(4);
+    expect(batch2.length).toBe(4);
+    for (const o of batch2) {
+      expect(batch1.map((x) => x.spell.id)).not.toContain(o.spell.id);
     }
   });
 });

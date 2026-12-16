@@ -1,5 +1,5 @@
-import { getTrackForSpellId } from './curriculum/tracks';
-import type { IntensityLevel, SpellDef } from './types';
+import { getTrackForSpellId, SKILL_TRACKS, SkillTrackId } from './curriculum/tracks';
+import { computeSpellPower, IntensityLevel, SpellDef } from './types';
 
 export interface BossScaleConfig {
   maxHp: number;
@@ -12,21 +12,229 @@ export interface TrackEstimateRef {
   intensity: IntensityLevel;
 }
 
-/**
- * Relative Sweet-Spot Battle Power (3..9) normalized to the child's personal skill estimate
- * in THAT spell's category/track!
- * - Comfortable sweet spot in ANY track (e.g. Grade 7 Algebra OR Grade 4 Written Division) = ⚡ 5!
- * - Stepping down (-1 / -2 steps) = ⚡ 4 / ⚡ 3
- * - Stretching up (+1 / +2 / +3+ steps) = ⚡ 6 / ⚡ 7 / ⚡ 9 (triggers Overkill + bonus Sparks!)
- *
- * Solves BOTH RPG traps: high Algebra skill never locks out Written Division in combat,
- * while permanent Track Mastery Ranks (Lv. 1..N / Grade 1..7) show true growth without rubber-banding!
- */
-/** Extra battle power awarded when casting a spell as a Story Puzzle (Sachaufgabe)! */
-export const STORY_PUZZLE_POWER_BONUS = 2;
+export type SpellAffinityKind = 'weak' | 'neutral' | 'immune';
 
-/** Power reduction when using the Algebra "Just x = ?" shortcut instead of Step-by-Step! */
+export interface MonsterAffinityProfile {
+  /** Tracks that deal Super Effective bonus damage (1.5x roaming monsters, 2x bosses). */
+  weakTracks: readonly SkillTrackId[];
+  /** Tracks completely blocked by this monster's magic immunity shield (0 damage). */
+  immuneTracks: readonly SkillTrackId[];
+}
+
+/** Proportional Story Puzzle bonus (+30%, min +2 ⚡) so rewards grow naturally with big spell power! */
+export const STORY_PUZZLE_POWER_BONUS = 2;
+export const STORY_PUZZLE_POWER_PCT = 0.3;
+
+/** Proportional Algebra "Just x = ?" shortcut reduction (−30%, min −2 ⚡) vs Step-by-Step! */
 export const DIRECT_EQUATION_POWER_PENALTY = 2;
+export const DIRECT_EQUATION_PENALTY_PCT = 0.3;
+
+export const MONSTER_WEAKNESS_MULT = 1.5;
+export const BOSS_WEAKNESS_MULT = 2.0;
+
+/**
+ * Pokémon-style math affinities per roaming monster archetype.
+ * Prevents spamming one high-level track (e.g. Grade 7 Algebra) on every monster,
+ * while giving every math category monsters where it shines with huge Overkill hits!
+ */
+export const MONSTER_ARCHETYPE_AFFINITIES: Record<string, MonsterAffinityProfile> = {
+  slime: {
+    weakTracks: ['add-sub', 'measures'],
+    immuneTracks: ['algebra', 'fractions'],
+  },
+  bat: {
+    weakTracks: ['mult', 'angles-geom'],
+    immuneTracks: ['algebra', 'add-sub'],
+  },
+  lantern: {
+    weakTracks: ['area-vol', 'measures'],
+    immuneTracks: ['algebra', 'number-sense'],
+  },
+  rat: {
+    weakTracks: ['div', 'mult'],
+    immuneTracks: ['algebra', 'angles-geom'],
+  },
+  crab: {
+    weakTracks: ['div', 'fractions'],
+    immuneTracks: ['algebra', 'add-sub'],
+  },
+  spider: {
+    weakTracks: ['fractions', 'decimals-pct'],
+    immuneTracks: ['algebra', 'add-sub', 'mult'],
+  },
+  imp: {
+    weakTracks: ['number-sense', 'data'],
+    immuneTracks: ['add-sub', 'measures'],
+  },
+  pumpkin: {
+    weakTracks: ['algebra', 'number-sense', 'data'],
+    immuneTracks: ['add-sub', 'mult', 'area-vol'],
+  },
+  gargoyle: {
+    weakTracks: ['area-vol', 'angles-geom', 'algebra'],
+    immuneTracks: ['add-sub', 'measures'],
+  },
+};
+
+const DEFAULT_AFFINITY: MonsterAffinityProfile = {
+  weakTracks: ['add-sub', 'div'],
+  immuneTracks: [],
+};
+
+export function getMonsterAffinity(archetypeOrId: string): MonsterAffinityProfile {
+  if (MONSTER_ARCHETYPE_AFFINITIES[archetypeOrId]) {
+    return MONSTER_ARCHETYPE_AFFINITIES[archetypeOrId];
+  }
+  const lower = archetypeOrId.toLowerCase();
+  for (const key of Object.keys(MONSTER_ARCHETYPE_AFFINITIES)) {
+    if (lower.includes(key)) return MONSTER_ARCHETYPE_AFFINITIES[key];
+  }
+  return DEFAULT_AFFINITY;
+}
+
+export function getSpellAffinity(
+  spellId: string,
+  affinity: MonsterAffinityProfile | null | undefined,
+): SpellAffinityKind {
+  if (!affinity) return 'neutral';
+  const info = getTrackForSpellId(spellId);
+  if (!info) return 'neutral';
+  if (affinity.immuneTracks.includes(info.track.id)) return 'immune';
+  if (affinity.weakTracks.includes(info.track.id)) return 'weak';
+  return 'neutral';
+}
+
+export interface ScaledPowerOptions {
+  isStoryPuzzle?: boolean;
+  isDirectEquation?: boolean;
+  affinity?: SpellAffinityKind;
+  isBoss?: boolean;
+}
+
+/**
+ * True RPG-scaling Spell Power (Grade 1: ⚡ 3..10 → Grade 7: ⚡ 62..148+):
+ * - Scales up genuinely from curriculum `basePower` × intensity multiplier
+ * - Story Puzzle adds +30% (min +2 ⚡)
+ * - Algebra "Just x = ?" mental-math shortcut subtracts 30% (min −2 ⚡)
+ * - Immunity returns 0 (blocked by 🛡️ Shield!)
+ * - Weakness multiplies damage (1.5× vs roaming monsters, 2× vs bosses!)
+ */
+export function computeScaledSpellPower(
+  basePower: number,
+  intensity: IntensityLevel,
+  opts: ScaledPowerOptions = {},
+): number {
+  if (opts.affinity === 'immune') return 0;
+  let power = computeSpellPower(basePower, intensity);
+  if (opts.isStoryPuzzle) {
+    power += Math.max(STORY_PUZZLE_POWER_BONUS, Math.round(power * STORY_PUZZLE_POWER_PCT));
+  }
+  if (opts.isDirectEquation) {
+    const penalty = Math.max(
+      DIRECT_EQUATION_POWER_PENALTY,
+      Math.round(power * DIRECT_EQUATION_PENALTY_PCT),
+    );
+    power = Math.max(1, power - penalty);
+  }
+  if (opts.affinity === 'weak') {
+    const mult = opts.isBoss ? BOSS_WEAKNESS_MULT : MONSTER_WEAKNESS_MULT;
+    power = Math.max(power + 2, Math.round(power * mult));
+  }
+  return Math.max(1, power);
+}
+
+/**
+ * Scales a roaming monster's HP to the player's power in THAT monster's weak (themed) tracks!
+ * Result:
+ *  - Division-themed Harbor Crabs match the child's Division level (never locked out by Grade 7 Algebra!)
+ *  - Algebra-themed Graveyard Pumpkins scale up to epic 75–100+ HP numbers!
+ *  - Starter Slimes stay welcoming for Grade 1 while growing as Add/Sub & Measures grow!
+ */
+export function computeThemedMonsterLife(
+  archetypeOrId: string,
+  powerScale: number,
+  baseLife: number,
+  trackPowers: ReadonlyMap<SkillTrackId, number>,
+): number {
+  const affinity = getMonsterAffinity(archetypeOrId);
+  const weakVals = affinity.weakTracks
+    .map((tid) => trackPowers.get(tid))
+    .filter((v): v is number => typeof v === 'number' && v > 0);
+  const refPower =
+    weakVals.length > 0
+      ? Math.min(...weakVals) * 0.65 + (weakVals.reduce((a, b) => a + b, 0) / weakVals.length) * 0.35
+      : baseLife;
+  return Math.max(baseLife, Math.round(refPower * powerScale));
+}
+
+/**
+ * Scales Boss HP from the player's diverse track powers (not 4× a single maxed-out track),
+ * so bosses grow huge (15 → 180 → 350+ HP) while staying cleanly winnable with Adapting Shields!
+ */
+export function computeDiverseBossConfig(
+  kind: 'miniboss' | 'boss1' | 'boss2',
+  learnedTrackPowers: readonly number[],
+  fallbackBasePower = 4,
+): BossScaleConfig {
+  const sorted = [...learnedTrackPowers].filter((n) => n > 0).sort((a, b) => b - a);
+  const top = sorted[0] ?? Math.max(3, fallbackBasePower);
+  const needCount = kind === 'miniboss' ? 2 : kind === 'boss1' ? 4 : 5;
+  const slots: number[] = [];
+  for (let i = 0; i < needCount; i++) {
+    if (i < sorted.length) {
+      slots.push(sorted[i]);
+    } else {
+      const prev = slots[slots.length - 1] ?? top;
+      slots.push(Math.max(3, Math.round(prev * 0.72)));
+    }
+  }
+  const sum = slots.reduce((a, b) => a + b, 0);
+  if (kind === 'miniboss') {
+    return {
+      maxHp: Math.max(8, Math.round(slots[0] + slots[1] * 1.1)),
+      maxTurns: 2,
+      maxMistakes: 2,
+    };
+  }
+  if (kind === 'boss1') {
+    return {
+      maxHp: Math.max(15, Math.round(sum * 1.1)),
+      maxTurns: 4,
+      maxMistakes: 2,
+    };
+  }
+  return {
+    maxHp: Math.max(22, Math.round(sum * 1.2)),
+    maxTurns: 5,
+    maxMistakes: 2,
+  };
+}
+
+/**
+ * Picks the boss's next glowing 💥 Weakness track (2× damage!),
+ * guaranteed never to be in `shieldedTracks` and preferring tracks in the player's comfortable range.
+ */
+export function pickNextBossWeakness(
+  shieldedTracks: readonly SkillTrackId[],
+  preferredTracks: readonly SkillTrackId[],
+  prevWeak?: SkillTrackId | null,
+): SkillTrackId {
+  const shielded = new Set(shieldedTracks);
+  const prefCandidates = preferredTracks.filter((id) => !shielded.has(id) && id !== prevWeak);
+  if (prefCandidates.length > 0) {
+    return prefCandidates[Math.floor(Math.random() * prefCandidates.length)];
+  }
+  const prefAny = preferredTracks.filter((id) => !shielded.has(id));
+  if (prefAny.length > 0) return prefAny[0];
+
+  const allUnshielded = SKILL_TRACKS.map((t) => t.id).filter(
+    (id) => !shielded.has(id) && id !== prevWeak,
+  );
+  if (allUnshielded.length > 0) {
+    return allUnshielded[Math.floor(Math.random() * allUnshielded.length)];
+  }
+  return SKILL_TRACKS.find((t) => !shielded.has(t.id))?.id ?? 'add-sub';
+}
 
 export function computeRelativeBattlePower(
   spellId: string,

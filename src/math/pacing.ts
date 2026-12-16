@@ -7,7 +7,11 @@ import {
   SkillTrackDef,
   SkillTrackId,
 } from './curriculum/tracks';
-import { computeRelativeBattlePower } from './scaling';
+import {
+  computeRelativeBattlePower,
+  computeScaledSpellPower,
+  ScaledPowerOptions,
+} from './scaling';
 import type { IntensityLevel, MathBranch, SkullRating, SpellDef } from './types';
 import type { CosmeticSlot } from './wardrobe';
 
@@ -265,7 +269,63 @@ export class AdaptivePacingEngine {
     return computeRelativeBattlePower(spellId, intensity, prog, isStoryPuzzle, isDirectEquation);
   }
 
-  /** Returns all 9 Skill-Ladder Tracks with their current adaptive rung, Mastery Rank, and Battle Power. */
+  /**
+   * Computes true RPG-scaling Spell Power (Grade 1: ⚡ 3..10 → Grade 7: ⚡ 62..148+),
+   * factoring in Story Puzzle (+30%), Algebra Direct shortcut (−30%), and monster Immunity/Weakness!
+   */
+  getScaledSpellPower(
+    spell: Pick<SpellDef, 'basePower'>,
+    intensity: IntensityLevel,
+    opts?: ScaledPowerOptions,
+  ): number {
+    return computeScaledSpellPower(spell.basePower, intensity, opts);
+  }
+
+  /** Map of current standard spell power per Skill Track (used for themed monster & boss HP scaling). */
+  getTrackPowerMap(allSpells: readonly SpellDef[]): Map<SkillTrackId, number> {
+    const map = new Map<SkillTrackId, number>();
+    for (const s of this.getTrackSummaries(allSpells)) {
+      map.set(s.track.id, s.battlePower);
+    }
+    return map;
+  }
+
+  /** Powers of tracks the player has actually learned or progressed in (for diverse Boss HP scaling). */
+  getLearnedTrackPowers(allSpells: readonly SpellDef[]): number[] {
+    const summaries = this.getTrackSummaries(allSpells);
+    const active: number[] = [];
+    for (const s of summaries) {
+      const hasLearnedInTrack = s.track.spellIds.some((id) => this.learnedSpellIds.has(id));
+      if (hasLearnedInTrack || s.progress.trials > 0 || s.progress.rungIndex > 0) {
+        active.push(s.battlePower);
+      }
+    }
+    if (active.length === 0) {
+      // Fallback: starter tracks so bosses never start at 0
+      return [3, 4];
+    }
+    return active.sort((a, b) => b - a);
+  }
+
+  /**
+   * Tracks suitable for Boss 💥 Weakness rotation:
+   * prefers tracks the player has learned or whose entry spell is within comfortable reach!
+   */
+  getBossEligibleTracks(allSpells: readonly SpellDef[]): SkillTrackId[] {
+    const summaries = this.getTrackSummaries(allSpells);
+    const learnedPowers = this.getLearnedTrackPowers(allSpells);
+    const maxLearned = learnedPowers[0] ?? 5;
+    const cap = Math.max(16, Math.round(maxLearned * 1.25));
+    const eligible = summaries
+      .filter((s) => {
+        const hasLearned = s.track.spellIds.some((id) => this.learnedSpellIds.has(id));
+        return hasLearned || s.progress.trials > 0 || s.currentSpell.basePower <= cap;
+      })
+      .map((s) => s.track.id);
+    return eligible.length > 0 ? eligible : summaries.map((s) => s.track.id);
+  }
+
+  /** Returns all 11 Skill-Ladder Tracks with their current adaptive rung, Mastery Rank, and true scaled Battle Power. */
   getTrackSummaries(allSpells: readonly SpellDef[]): TrackSpellSummary[] {
     const out: TrackSpellSummary[] = [];
     for (const track of SKILL_TRACKS) {
@@ -280,7 +340,7 @@ export class AdaptivePacingEngine {
         progress: prog,
         currentSpell: spell,
         currentSpellIndex: idx,
-        battlePower: computeRelativeBattlePower(spell.id, prog.intensity, prog),
+        battlePower: computeScaledSpellPower(spell.basePower, prog.intensity),
       });
     }
     return out;
@@ -353,6 +413,7 @@ export class AdaptivePacingEngine {
   getSpellChoices(
     allSpells: readonly SpellDef[],
     preferredBranch?: MathBranch,
+    excludeIds?: ReadonlySet<string>,
   ): SpellChoiceOffer[] {
     const graph = computeSkillGraphState(allSpells, this.learnedSpellIds, this.spellRatings);
 
@@ -378,9 +439,20 @@ export class AdaptivePacingEngine {
 
     if (candidates.length === 0) return [];
 
+    // Respect "🔄 Different Spells" exclusions when enough fresh candidates remain
+    if (excludeIds && excludeIds.size > 0) {
+      const fresh = candidates.filter(({ spell }) => !excludeIds.has(spell.id));
+      if (fresh.length > 0) {
+        candidates = fresh;
+      }
+    }
+
     const sorted = [...candidates].sort((a, b) => a.spell.basePower - b.spell.basePower);
+    const minP = sorted[0].spell.basePower;
+    const maxP = sorted[sorted.length - 1].spell.basePower;
     const used = new Set<number>();
     const usedBranches = new Set<MathBranch>();
+    const usedTracks = new Set<string>();
 
     const pickBest = (
       goalPower: number,
@@ -390,6 +462,7 @@ export class AdaptivePacingEngine {
       let bestScore = Infinity;
       for (const item of sorted) {
         if (used.has(item.spellIndex)) continue;
+        const trackId = getTrackForSpellId(item.spell.id)?.track.id ?? item.spell.branch;
         let score = Math.abs(item.spell.basePower - goalPower) + 0.5;
         if (opts.preferBranch && item.spell.branch === opts.preferBranch) score *= 0.65;
         if (opts.preferFrontier && item.status === 'frontier') score *= 0.72;
@@ -399,8 +472,10 @@ export class AdaptivePacingEngine {
         ) {
           score *= 0.75;
         }
-        if (opts.diversify && usedBranches.has(item.spell.branch)) {
-          score *= 1.45;
+        if (opts.diversify && usedTracks.has(trackId)) {
+          score *= 1.85;
+        } else if (opts.diversify && usedBranches.has(item.spell.branch)) {
+          score *= 1.35;
         }
         if (score < bestScore) {
           bestScore = score;
@@ -410,15 +485,20 @@ export class AdaptivePacingEngine {
       if (best) {
         used.add(best.spellIndex);
         usedBranches.add(best.spell.branch);
+        const tid = getTrackForSpellId(best.spell.id)?.track.id ?? best.spell.branch;
+        usedTracks.add(tid);
       }
       return best;
     };
 
     const p = this.targetPower;
+    const clampGoal = (v: number) => Math.max(minP, Math.min(maxP, Math.round(v)));
     const offers: SpellChoiceOffer[] = [];
 
     // 1. Gentle / Orthogonal Foundation (~0.55x targetPower, frontier-friendly!)
-    const gentle = pickBest(Math.max(3, Math.round(p * 0.55)), {
+    const gentleGoal =
+      p >= maxP * 0.75 ? clampGoal(minP + (maxP - minP) * 0.15) : clampGoal(Math.max(3, p * 0.55));
+    const gentle = pickBest(gentleGoal, {
       preferFrontier: true,
       preferBranch: preferredBranch,
     });
@@ -430,8 +510,10 @@ export class AdaptivePacingEngine {
       });
     }
 
-    // 2. Steady Frontier Match (~1.15x targetPower, orthogonal branch!)
-    const match = pickBest(Math.max(4, Math.round(p * 1.15)), {
+    // 2. Steady Frontier Match (~1.15x targetPower, orthogonal track!)
+    const matchGoal =
+      p >= maxP * 0.75 ? clampGoal(minP + (maxP - minP) * 0.45) : clampGoal(Math.max(4, p * 1.15));
+    const match = pickBest(matchGoal, {
       preferFrontier: true,
       preferBranch: preferredBranch,
       diversify: true,
@@ -445,7 +527,9 @@ export class AdaptivePacingEngine {
     }
 
     // 3. Bold Leap (~2.1x targetPower, favoring orthogonal logic/fractions!)
-    const bold = pickBest(Math.max(12, Math.round(p * 2.1)), {
+    const boldGoal =
+      p >= maxP * 0.75 ? clampGoal(minP + (maxP - minP) * 0.75) : clampGoal(Math.max(12, p * 2.1));
+    const bold = pickBest(boldGoal, {
       preferLogicOrFrac: true,
       diversify: true,
     });
@@ -458,7 +542,9 @@ export class AdaptivePacingEngine {
     }
 
     // 4. Master Challenge (~3.8x targetPower, high-power logic/fractions/geometry!)
-    const arcane = pickBest(Math.max(32, Math.round(p * 3.8)), {
+    const arcaneGoal =
+      p >= maxP * 0.75 ? maxP : clampGoal(Math.max(32, p * 3.8));
+    const arcane = pickBest(arcaneGoal, {
       preferLogicOrFrac: true,
       diversify: true,
     });

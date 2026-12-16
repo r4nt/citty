@@ -5,8 +5,17 @@ import {
   findGlobalSpellIndex,
   getBranchingNextPaths,
   getTrackForSpellId,
+  SKILL_TRACKS,
+  SkillTrackId,
 } from '../math/curriculum';
 import type { AdaptivePacingEngine } from '../math/pacing';
+import {
+  BOSS_WEAKNESS_MULT,
+  computeScaledSpellPower,
+  getSpellAffinity,
+  MONSTER_WEAKNESS_MULT,
+  MonsterAffinityProfile,
+} from '../math/scaling';
 import type { InputKind, SpellDef } from '../math/types';
 import { renderDiagramSVG } from './diagrams';
 import { createEquationSolverWidget } from './equationSolver';
@@ -31,6 +40,9 @@ export interface TrackPickerOptions {
   onToggleExpanded: (next: boolean) => void;
   onSelectTrack: (spellIndex: number, intensity: -1 | 0 | 1 | 2) => void;
   trailingEl?: HTMLElement;
+  /** Optional active battle affinity so chips highlight 💥 Weak and dim 🛡️ Immune tracks! */
+  affinity?: MonsterAffinityProfile;
+  isBoss?: boolean;
 }
 
 /**
@@ -45,6 +57,13 @@ export function renderCollapsibleTrackPicker(opts: TrackPickerOptions): HTMLElem
   const summaries = opts.pacing.getTrackSummaries(CURRICULUM_SPELLS);
   const activeTrack = getTrackForSpellId(opts.activeSpellId);
   const activeSummary = summaries.find((s) => s.track.id === activeTrack?.track.id) ?? summaries[0];
+  const activeAff = getSpellAffinity(opts.activeSpellId, opts.affinity);
+  const activeAffBadge =
+    activeAff === 'weak'
+      ? ` <span class="track-aff-badge weak">💥 ${opts.isBoss ? '2×' : '1.5×'}</span>`
+      : activeAff === 'immune'
+        ? ` <span class="track-aff-badge immune">🛡️ ${lang === 'de' ? 'Immun' : 'Immune'}</span>`
+        : '';
 
   const bar = document.createElement('div');
   bar.className = 'track-picker-bar';
@@ -66,7 +85,7 @@ export function renderCollapsibleTrackPicker(opts: TrackPickerOptions): HTMLElem
         ? 'Thema'
         : 'Topic';
   toggleBtn.innerHTML = `
-    <span class="track-picker-current">${activeSummary.track.icon} <strong>${label}</strong> <span class="track-picker-lv">${lang === 'de' ? 'St.' : 'Lv.'} ${activeSummary.progress.rungIndex + 1}/${activeSummary.track.spellIds.length}</span></span>
+    <span class="track-picker-current">${activeSummary.track.icon} <strong>${label}</strong> <span class="track-picker-lv">${lang === 'de' ? 'St.' : 'Lv.'} ${activeSummary.progress.rungIndex + 1}/${activeSummary.track.spellIds.length}</span>${activeAffBadge}</span>
     <span class="track-picker-caret">${switchLabel} ${opts.expanded ? '▴' : '▾'}</span>
   `;
   toggleBtn.addEventListener('click', () => opts.onToggleExpanded(!opts.expanded));
@@ -83,15 +102,34 @@ export function renderCollapsibleTrackPicker(opts: TrackPickerOptions): HTMLElem
       opts.mode === 'spell' ? 'track-dashboard track-dashboard-compact' : 'track-dashboard';
     for (const s of summaries) {
       const isCurrent = activeTrack?.track.id === s.track.id;
+      const chipAff = opts.affinity
+        ? opts.affinity.immuneTracks.includes(s.track.id)
+          ? 'immune'
+          : opts.affinity.weakTracks.includes(s.track.id)
+            ? 'weak'
+            : 'neutral'
+        : 'neutral';
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = `track-chip ${isCurrent ? 'active' : ''}`;
+      chip.className = `track-chip ${isCurrent ? 'active' : ''} ${chipAff === 'weak' ? 'track-chip-weak' : chipAff === 'immune' ? 'track-chip-immune' : ''}`;
       chip.style.setProperty('--track-color', s.track.color);
       const chipName = opts.mode === 'spell' ? pick(s.track.spellName, lang) : pick(s.track.name, lang);
-      const meta =
-        opts.mode === 'spell'
-          ? `${lang === 'de' ? 'St.' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ⚡ ${s.battlePower}`
-          : `${lang === 'de' ? 'St.' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ${pick(UI_STRINGS.gradeLabel, lang)} ${s.currentSpell.grade}`;
+      let meta: string;
+      if (opts.mode === 'spell') {
+        if (chipAff === 'immune') {
+          meta = `🛡️ ${lang === 'de' ? 'Immun' : 'Immune'}`;
+        } else if (chipAff === 'weak') {
+          const weakPower = computeScaledSpellPower(s.currentSpell.basePower, s.progress.intensity, {
+            affinity: 'weak',
+            isBoss: opts.isBoss,
+          });
+          meta = `💥 ⚡ ${weakPower} (${opts.isBoss ? '2×' : '1.5×'})`;
+        } else {
+          meta = `${lang === 'de' ? 'St.' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ⚡ ${s.battlePower}`;
+        }
+      } else {
+        meta = `${lang === 'de' ? 'St.' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ${pick(UI_STRINGS.gradeLabel, lang)} ${s.currentSpell.grade}`;
+      }
       chip.innerHTML = `
         <span class="track-chip-top">${s.track.icon} <strong>${chipName}</strong></span>
         <span class="track-chip-meta">${meta}</span>
@@ -106,6 +144,118 @@ export function renderCollapsibleTrackPicker(opts: TrackPickerOptions): HTMLElem
   }
 
   return wrap;
+}
+
+/**
+ * Compact 1-line Monster/Boss Affinity Strip showing 💥 Weaknesses & 🛡️ Immunities/Shields!
+ */
+export function renderBattleAffinityStrip(
+  affinity: MonsterAffinityProfile,
+  isBoss = false,
+): HTMLElement {
+  const lang = getLang();
+  const strip = document.createElement('div');
+  strip.className = 'affinity-strip';
+
+  const trackLabel = (id: SkillTrackId) => {
+    const t = SKILL_TRACKS.find((x) => x.id === id);
+    return t ? `${t.icon} ${pick(t.spellName, lang)}` : id;
+  };
+
+  if (affinity.weakTracks.length > 0) {
+    const mult = isBoss ? BOSS_WEAKNESS_MULT : MONSTER_WEAKNESS_MULT;
+    const multTxt = lang === 'de' ? `${String(mult).replace('.', ',')}×` : `${mult}×`;
+    const weakEl = document.createElement('span');
+    weakEl.className = 'affinity-pill affinity-pill-weak';
+    weakEl.textContent = `💥 ${lang === 'de' ? 'Schwach' : 'Weak'} (${multTxt}): ${affinity.weakTracks.map(trackLabel).join(', ')}`;
+    strip.appendChild(weakEl);
+  }
+
+  if (affinity.immuneTracks.length > 0) {
+    const immEl = document.createElement('span');
+    immEl.className = 'affinity-pill affinity-pill-immune';
+    const label = isBoss
+      ? lang === 'de'
+        ? 'Schild'
+        : 'Shielded'
+      : lang === 'de'
+        ? 'Immun'
+        : 'Immune';
+    immEl.textContent = `🛡️ ${label}: ${affinity.immuneTracks.map(trackLabel).join(', ')}`;
+    strip.appendChild(immEl);
+  }
+
+  return strip;
+}
+
+/**
+ * Shown when the player selects a spell that the current monster/boss is 🛡️ IMMUNE to,
+ * offering 1-tap quick switches to 💥 Weak (or unshielded) spells!
+ */
+export function renderImmuneGate(opts: {
+  enemyName: string;
+  spellId: string;
+  affinity: MonsterAffinityProfile;
+  pacing: AdaptivePacingEngine;
+  isBoss?: boolean;
+  onSelectTrack: (spellIndex: number, intensity: -1 | 0 | 1 | 2) => void;
+}): HTMLElement {
+  const lang = getLang();
+  const box = document.createElement('div');
+  box.className = 'immune-gate-card';
+
+  const activeTrack = getTrackForSpellId(opts.spellId);
+  const activeName = activeTrack
+    ? `${activeTrack.track.icon} ${pick(activeTrack.track.spellName, lang)}`
+    : '';
+
+  const title = document.createElement('div');
+  title.className = 'immune-gate-title';
+  title.textContent = opts.isBoss
+    ? lang === 'de'
+      ? `🛡️ ${opts.enemyName} hat einen Schild gegen ${activeName} gebildet!`
+      : `🛡️ ${opts.enemyName} raised a shield against ${activeName}!`
+    : lang === 'de'
+      ? `🛡️ ${opts.enemyName} ist immun gegen ${activeName}!`
+      : `🛡️ ${opts.enemyName} is immune to ${activeName}!`;
+  box.appendChild(title);
+
+  const sub = document.createElement('div');
+  sub.className = 'immune-gate-sub';
+  sub.textContent =
+    lang === 'de'
+      ? 'Wechsle zu einem Zauber, der durch den Schild bricht:'
+      : 'Switch to a spell that breaks through the shield:';
+  box.appendChild(sub);
+
+  const summaries = opts.pacing.getTrackSummaries(CURRICULUM_SPELLS);
+  const weakOptions = summaries.filter(
+    (s) =>
+      opts.affinity.weakTracks.includes(s.track.id) &&
+      !opts.affinity.immuneTracks.includes(s.track.id),
+  );
+  const fallbackOptions =
+    weakOptions.length > 0
+      ? weakOptions
+      : summaries.filter((s) => !opts.affinity.immuneTracks.includes(s.track.id)).slice(0, 3);
+
+  const row = document.createElement('div');
+  row.className = 'immune-switch-row';
+  for (const s of fallbackOptions) {
+    const isWeak = opts.affinity.weakTracks.includes(s.track.id);
+    const dmg = computeScaledSpellPower(s.currentSpell.basePower, s.progress.intensity, {
+      affinity: isWeak ? 'weak' : 'neutral',
+      isBoss: opts.isBoss,
+    });
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'primary-btn immune-switch-btn';
+    btn.textContent = `${isWeak ? '💥 ' : ''}${s.track.icon} ${pick(s.track.spellName, lang)} (⚡ ${dmg})`;
+    btn.addEventListener('click', () => opts.onSelectTrack(s.currentSpellIndex, s.progress.intensity));
+    row.appendChild(btn);
+  }
+  box.appendChild(row);
+  return box;
 }
 
 export interface CharacterLessonOptions {
@@ -423,7 +573,7 @@ export function renderPracticeModeToggle(
   const storyBtn = document.createElement('button');
   storyBtn.type = 'button';
   storyBtn.className = `practice-mode-pill ${storyMode ? 'active active-story' : ''}`;
-  storyBtn.textContent = lang === 'de' ? '📖 Textaufgabe (+2 ⚡)' : '📖 Story Puzzle (+2 ⚡)';
+  storyBtn.textContent = lang === 'de' ? '📖 Textaufgabe (+30% ⚡)' : '📖 Story Puzzle (+30% ⚡)';
   storyBtn.addEventListener('click', () => {
     if (!storyMode) onChange(true);
   });

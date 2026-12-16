@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { BiText } from '../i18n/strings';
-import { scaleRelativeMonsterLife } from '../math/scaling';
+import { SKILL_TRACKS, type SkillTrackId } from '../math/curriculum/tracks';
+import { computeThemedMonsterLife, getMonsterAffinity } from '../math/scaling';
 import type { MathBranch } from '../math/types';
 import { AssetLibrary } from './assets';
 import { SoundFX } from './audio';
@@ -30,6 +31,7 @@ export interface InteractableTarget {
   npcAction?: OutdoorNpcAction;
   npcDialogue?: BiText;
   monsterId?: string;
+  monsterArchetype?: string;
   monsterName?: BiText;
   monsterLife?: number;
   shardId?: ShardId;
@@ -546,11 +548,11 @@ export class CittyGame {
     }
   }
 
-  scaleMonstersForPower(_bestLearnedBasePower: number): void {
+  scaleMonstersForTracks(trackPowers: ReadonlyMap<SkillTrackId, number>): void {
     if (!this.city) return;
     for (const m of this.city.monsters) {
       if (m.defeated) continue;
-      m.setLife(scaleRelativeMonsterLife(m.powerScale));
+      m.setLife(computeThemedMonsterLife(m.archetype, m.powerScale, m.baseLife, trackPowers));
     }
   }
 
@@ -1086,15 +1088,18 @@ export class CittyGame {
       const d = pos.distanceTo(m.root.position);
       if (d < bestDist) {
         bestDist = d;
+        const weakId = getMonsterAffinity(m.archetype).weakTracks[0];
+        const weakIcon = SKILL_TRACKS.find((t) => t.id === weakId)?.icon ?? '✨';
         best = {
           id: m.id,
           kind: 'monster',
           icon: '⚔️',
           label: {
-            de: `${m.name.de} bekämpfen (⚡ ${m.life})`,
-            en: `Battle ${m.name.en} (⚡ ${m.life})`,
+            de: `${m.name.de} bekämpfen (❤️ ${m.life} · 💥${weakIcon})`,
+            en: `Battle ${m.name.en} (❤️ ${m.life} · 💥${weakIcon})`,
           },
           monsterId: m.id,
+          monsterArchetype: m.archetype,
           monsterName: m.name,
           monsterLife: m.life,
         };

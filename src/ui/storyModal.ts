@@ -9,16 +9,20 @@ import {
   getTrackForSpellId,
   getTrackLinearStep,
   hasWordProblem,
+  SKILL_TRACKS,
+  SkillTrackId,
   stepInsideTrack,
 } from '../math/curriculum';
 import { AdaptivePacingEngine } from '../math/pacing';
 import {
-  DIRECT_EQUATION_POWER_PENALTY,
+  computeDiverseBossConfig,
   getBestLearnedBasePower,
+  getMonsterAffinity,
   getRecommendedMonsterPower,
-  RELATIVE_CH1_BOSS_CONFIG,
-  RELATIVE_CH2_BOSS_CONFIG,
-  RELATIVE_MINI_BOSS_CONFIG,
+  getSpellAffinity,
+  MonsterAffinityProfile,
+  pickNextBossWeakness,
+  SpellAffinityKind,
 } from '../math/scaling';
 import {
   IntensityLevel,
@@ -38,9 +42,11 @@ import {
 import { preventAwkwardMathBreaks } from './lessonFormatter';
 import {
   isInteractiveMathKind,
+  renderBattleAffinityStrip,
   renderBranchingPathsStrip,
   renderCharacterLessonStage,
   renderCollapsibleTrackPicker,
+  renderImmuneGate,
   renderPracticeModeToggle,
 } from './lessonStage';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
@@ -124,6 +130,8 @@ type ModalMode =
       retries: number;
       lastSolveSec: number;
       lastPower: number;
+      seenChoiceIds?: string[];
+      topicPickerOpen?: boolean;
       feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
     }
   | {
@@ -131,6 +139,7 @@ type ModalMode =
       monsterId: string;
       monsterName: BiText;
       life: number;
+      affinity: MonsterAffinityProfile;
       spellIndex: number;
       intensity: IntensityLevel;
       storyMode?: boolean;
@@ -146,6 +155,8 @@ type ModalMode =
       hp: number;
       turnsLeft: number;
       mistakesLeft: number;
+      shieldedTracks: SkillTrackId[];
+      weakTrack: SkillTrackId;
       spellIndex: number;
       intensity: IntensityLevel;
       storyMode?: boolean;
@@ -178,6 +189,8 @@ type ModalMode =
       hp: number;
       turnsLeft: number;
       mistakesLeft: number;
+      shieldedTracks: SkillTrackId[];
+      weakTrack: SkillTrackId;
       spellIndex: number;
       intensity: IntensityLevel;
       storyMode?: boolean;
@@ -533,15 +546,27 @@ export class StoryModalUI {
   }
 
   getBossConfig(): { maxHp: number; maxTurns: number; maxMistakes: number } {
-    return RELATIVE_CH1_BOSS_CONFIG;
+    return computeDiverseBossConfig(
+      'boss1',
+      this.pacing.getLearnedTrackPowers(CURRICULUM_SPELLS),
+      this.getBestLearnedBasePower(),
+    );
   }
 
   getChapter2BossConfig(): { maxHp: number; maxTurns: number; maxMistakes: number } {
-    return RELATIVE_CH2_BOSS_CONFIG;
+    return computeDiverseBossConfig(
+      'boss2',
+      this.pacing.getLearnedTrackPowers(CURRICULUM_SPELLS),
+      this.getBestLearnedBasePower(),
+    );
   }
 
   getMiniBossConfig(): { maxHp: number; maxTurns: number; maxMistakes: number } {
-    return RELATIVE_MINI_BOSS_CONFIG;
+    return computeDiverseBossConfig(
+      'miniboss',
+      this.pacing.getLearnedTrackPowers(CURRICULUM_SPELLS),
+      this.getBestLearnedBasePower(),
+    );
   }
 
   getRecommendedMonsterPower(): number {
@@ -656,13 +681,19 @@ export class StoryModalUI {
     });
   }
 
-  openMonsterBattle(monsterId: string, monsterName: BiText, life: number): void {
+  openMonsterBattle(
+    monsterId: string,
+    monsterName: BiText,
+    life: number,
+    monsterArchetype?: string,
+  ): void {
     const learned = this.getLearnedSpellIndices();
     if (learned.length === 0) {
       this.openMode({ kind: 'prologue', step: 2 });
       return;
     }
-    const bestIdx = this.pickStrongestLearnedIndex(learned);
+    const affinity = getMonsterAffinity(monsterArchetype ?? monsterId);
+    const bestIdx = this.pickBestSpellIndexForAffinity(learned, affinity, false);
     const spell = CURRICULUM_SPELLS[bestIdx];
     const savedIntensity = this.pacing.getIntensity(spell.id);
     const intensity: IntensityLevel = savedIntensity < 0 ? 0 : savedIntensity;
@@ -671,6 +702,7 @@ export class StoryModalUI {
       monsterId,
       monsterName,
       life,
+      affinity,
       spellIndex: bestIdx,
       intensity,
       riddle: spell.generate(intensity),
@@ -686,7 +718,13 @@ export class StoryModalUI {
       return;
     }
     const cfg = this.getMiniBossConfig();
-    const bestIdx = this.pickStrongestLearnedIndex(learned);
+    const eligible = this.pacing.getBossEligibleTracks(CURRICULUM_SPELLS);
+    const weakTrack = pickNextBossWeakness([], eligible);
+    const bestIdx = this.pickBestSpellIndexForAffinity(
+      learned,
+      { weakTracks: [weakTrack], immuneTracks: [] },
+      true,
+    );
     const spell = CURRICULUM_SPELLS[bestIdx];
     const savedIntensity = this.pacing.getIntensity(spell.id);
     const intensity: IntensityLevel = savedIntensity < 0 ? 0 : savedIntensity;
@@ -698,6 +736,8 @@ export class StoryModalUI {
       hp: cfg.maxHp,
       turnsLeft: cfg.maxTurns,
       mistakesLeft: cfg.maxMistakes,
+      shieldedTracks: [],
+      weakTrack,
       spellIndex: bestIdx,
       intensity,
       riddle: spell.generate(intensity),
@@ -801,7 +841,13 @@ export class StoryModalUI {
     }
 
     const cfg = this.getBossConfig();
-    const bestIdx = this.pickStrongestLearnedIndex(learned);
+    const eligible = this.pacing.getBossEligibleTracks(CURRICULUM_SPELLS);
+    const weakTrack = pickNextBossWeakness([], eligible);
+    const bestIdx = this.pickBestSpellIndexForAffinity(
+      learned,
+      { weakTracks: [weakTrack], immuneTracks: [] },
+      true,
+    );
     const spell = CURRICULUM_SPELLS[bestIdx];
     const savedIntensity = this.pacing.getIntensity(spell.id);
     const intensity: IntensityLevel = savedIntensity < 0 ? 0 : savedIntensity;
@@ -812,6 +858,8 @@ export class StoryModalUI {
       hp: cfg.maxHp,
       turnsLeft: cfg.maxTurns,
       mistakesLeft: cfg.maxMistakes,
+      shieldedTracks: [],
+      weakTrack,
       spellIndex: bestIdx,
       intensity,
       riddle: spell.generate(intensity),
@@ -841,7 +889,13 @@ export class StoryModalUI {
     }
 
     const cfg = this.getChapter2BossConfig();
-    const bestIdx = this.pickStrongestLearnedIndex(learned);
+    const eligible = this.pacing.getBossEligibleTracks(CURRICULUM_SPELLS);
+    const weakTrack = pickNextBossWeakness([], eligible);
+    const bestIdx = this.pickBestSpellIndexForAffinity(
+      learned,
+      { weakTracks: [weakTrack], immuneTracks: [] },
+      true,
+    );
     const spell = CURRICULUM_SPELLS[bestIdx];
     const savedIntensity = this.pacing.getIntensity(spell.id);
     const intensity: IntensityLevel = savedIntensity < 0 ? 0 : savedIntensity;
@@ -852,6 +906,8 @@ export class StoryModalUI {
       hp: cfg.maxHp,
       turnsLeft: cfg.maxTurns,
       mistakesLeft: cfg.maxMistakes,
+      shieldedTracks: [],
+      weakTrack,
       spellIndex: bestIdx,
       intensity,
       riddle: spell.generate(intensity),
@@ -860,18 +916,48 @@ export class StoryModalUI {
     });
   }
 
-  private pickStrongestLearnedIndex(learned: number[]): number {
-    let bestIdx = learned[learned.length - 1];
-    let bestP = 0;
+  private pickBestSpellIndexForAffinity(
+    learned: number[],
+    affinity: MonsterAffinityProfile,
+    isBoss: boolean,
+  ): number {
+    let bestIdx = -1;
+    let bestP = -1;
     for (const idx of learned) {
       const s = CURRICULUM_SPELLS[idx];
-      const p = this.pacing.getRelativeBattlePower(s.id, this.pacing.getIntensity(s.id));
-      if (p >= bestP) {
+      const aff = getSpellAffinity(s.id, affinity);
+      if (aff === 'immune') continue;
+      const p = this.pacing.getScaledSpellPower(s, this.pacing.getIntensity(s.id), {
+        affinity: aff,
+        isBoss,
+      });
+      if (p > bestP) {
         bestP = p;
         bestIdx = idx;
       }
     }
-    return bestIdx;
+    if (bestIdx >= 0) return bestIdx;
+    // All learned spells are immune: auto-pick the first weak (or unshielded) track summary!
+    const summaries = this.pacing.getTrackSummaries(CURRICULUM_SPELLS);
+    const weakSummary = summaries.find(
+      (s) => affinity.weakTracks.includes(s.track.id) && !affinity.immuneTracks.includes(s.track.id),
+    );
+    if (weakSummary) return weakSummary.currentSpellIndex;
+    const anyAllowed = summaries.find((s) => !affinity.immuneTracks.includes(s.track.id));
+    return anyAllowed?.currentSpellIndex ?? learned[learned.length - 1];
+  }
+
+  private getTrackCurrentSpellIndex(trackId: SkillTrackId): { spellIndex: number; intensity: IntensityLevel } {
+    const summary = this.pacing
+      .getTrackSummaries(CURRICULUM_SPELLS)
+      .find((s) => s.track.id === trackId);
+    if (summary) {
+      return {
+        spellIndex: summary.currentSpellIndex,
+        intensity: summary.progress.intensity < 0 ? 0 : summary.progress.intensity,
+      };
+    }
+    return { spellIndex: 0, intensity: 0 };
   }
 
   private openMode(mode: ModalMode): void {
@@ -958,10 +1044,15 @@ export class StoryModalUI {
     intensity: IntensityLevel,
     power: number,
     storyBoost: boolean,
+    affinity: SpellAffinityKind = 'neutral',
   ): string {
     const lang = getLang();
     const nameKey = String(intensity) as '-1' | '0' | '1' | '2';
-    return `${pick(UI_STRINGS.intensityNames[nameKey], lang)} · ⚡ ${power}${storyBoost ? ' 📖' : ''}`;
+    if (affinity === 'immune') {
+      return `${pick(UI_STRINGS.intensityNames[nameKey], lang)} · 🛡️ ${lang === 'de' ? 'Immun' : 'Immune'}`;
+    }
+    const weakMark = affinity === 'weak' ? '💥 ' : '';
+    return `${pick(UI_STRINGS.intensityNames[nameKey], lang)} · ${weakMark}⚡ ${power}${storyBoost ? ' 📖' : ''}`;
   }
 
   private renderTrackPowerDial(
@@ -970,6 +1061,8 @@ export class StoryModalUI {
     onStep: (nextSpellIdx: number, nextIntensity: IntensityLevel, changedRung: boolean) => void,
     storyBoost = false,
     directEquation = false,
+    affinity: SpellAffinityKind = 'neutral',
+    isBoss = false,
   ): HTMLElement {
     const lang = getLang();
     const wrap = document.createElement('div');
@@ -994,13 +1087,13 @@ export class StoryModalUI {
 
     const pill = document.createElement('span');
     pill.className = 'intensity-pill';
-    const power = this.pacing.getRelativeBattlePower(
-      spell.id,
-      intensity,
-      storyBoost,
-      directEquation,
-    );
-    pill.textContent = this.formatIntensityPillText(intensity, power, storyBoost);
+    const power = this.pacing.getScaledSpellPower(spell, intensity, {
+      isStoryPuzzle: storyBoost,
+      isDirectEquation: directEquation,
+      affinity,
+      isBoss,
+    });
+    pill.textContent = this.formatIntensityPillText(intensity, power, storyBoost, affinity);
 
     const plus = document.createElement('button');
     plus.type = 'button';
@@ -1419,17 +1512,56 @@ export class StoryModalUI {
         body.appendChild(ch2Banner);
       }
 
-      const offers = this.pacing.getSpellChoices(CURRICULUM_SPELLS, m.preferredBranch);
-      const intro = document.createElement('div');
-      intro.className = 'pace-banner';
-      intro.innerHTML = `
-        <div class="pace-banner-top">
-          <strong>${pick(UI_STRINGS.chooseSpellPrompt, lang)}</strong>
-          <span class="pace-pill">${lang === 'de' ? 'Ziel-Kraft' : 'Target'} ⚡ ${this.pacing.targetPower}</span>
-        </div>
-        <div class="pace-reason">${pick(this.pacing.lastReason, lang)}</div>
-      `;
-      body.appendChild(intro);
+      const seenSet = m.seenChoiceIds ? new Set(m.seenChoiceIds) : undefined;
+      let offers = this.pacing.getSpellChoices(CURRICULUM_SPELLS, m.preferredBranch, seenSet);
+      // If excluding seen IDs returned fewer than 4 and we had exclusions, wrap cleanly on next shuffle
+      if (offers.length === 0 && seenSet && seenSet.size > 0) {
+        m.seenChoiceIds = [];
+        offers = this.pacing.getSpellChoices(CURRICULUM_SPELLS, m.preferredBranch);
+      }
+
+      // Collapsible 1-line Topic Picker + "🔄 Different Spells" button so players can browse ANY track or re-roll!
+      const shuffleBtn = document.createElement('button');
+      shuffleBtn.type = 'button';
+      shuffleBtn.className = 'mini-btn teacher-shuffle-btn';
+      shuffleBtn.textContent = lang === 'de' ? '🔄 Andere Zauber' : '🔄 Different Spells';
+      shuffleBtn.addEventListener('click', () => {
+        this.callbacks.onSoundClick();
+        const prev = m.seenChoiceIds ?? [];
+        const nextSeen = [...prev, ...offers.map((o) => o.spell.id)];
+        // If we've cycled through nearly all unlearned spells, start fresh!
+        const nextOffers = this.pacing.getSpellChoices(
+          CURRICULUM_SPELLS,
+          m.preferredBranch,
+          new Set(nextSeen),
+        );
+        m.seenChoiceIds = nextOffers.length > 0 ? nextSeen : [];
+        this.render();
+      });
+
+      body.appendChild(
+        renderCollapsibleTrackPicker({
+          pacing: this.pacing,
+          activeSpellId: spell.id,
+          expanded: Boolean(m.topicPickerOpen),
+          mode: 'topic',
+          trailingEl: shuffleBtn,
+          onToggleExpanded: (next) => {
+            m.topicPickerOpen = next;
+            this.render();
+          },
+          onSelectTrack: (idx, nextInt) => {
+            this.callbacks.onSoundClick();
+            m.topicPickerOpen = false;
+            m.spellIndex = idx;
+            m.intensity = nextInt;
+            m.cardIndex = 0;
+            m.stage = 'lesson';
+            m.feedback = null;
+            this.render();
+          },
+        }),
+      );
 
       if (offers.length > 0) {
         const grid = document.createElement('div');
@@ -1488,7 +1620,7 @@ export class StoryModalUI {
         list.className = 'practice-list';
         for (const idx of learned) {
           const s = CURRICULUM_SPELLS[idx];
-          const p = this.pacing.getRelativeBattlePower(s.id, this.pacing.getIntensity(s.id));
+          const p = this.pacing.getScaledSpellPower(s, this.pacing.getIntensity(s.id));
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'mini-btn';
@@ -1524,12 +1656,10 @@ export class StoryModalUI {
     const activeStoryBoost = m.stage === 'dummy' && this.isStoryBoosted(spell.id, m.storyMode);
     const activeDirectEq =
       m.stage === 'dummy' && isDirectEquationModeActive(m.riddle?.expected);
-    const power = this.pacing.getRelativeBattlePower(
-      spell.id,
-      m.intensity,
-      activeStoryBoost,
-      activeDirectEq,
-    );
+    const power = this.pacing.getScaledSpellPower(spell, m.intensity, {
+      isStoryPuzzle: activeStoryBoost,
+      isDirectEquation: activeDirectEq,
+    });
     const activeTrackInfo = getTrackForSpellId(spell.id);
     const catPillHtml = activeTrackInfo
       ? `<span class="spell-category-pill" style="--cat-color:${activeTrackInfo.track.color}">${activeTrackInfo.track.icon} ${pick(activeTrackInfo.track.name, lang)} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}</span>`
@@ -1723,12 +1853,10 @@ export class StoryModalUI {
               ans.equationSolveMode === 'direct' ||
               (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
             m.lastSolveSec = Math.max(0.5, (performance.now() - m.startMs) / 1000);
-            m.lastPower = this.pacing.getRelativeBattlePower(
-              spell.id,
-              m.intensity,
-              riddle.riddleStyle === 'word-problem',
-              usedDirect,
-            );
+            m.lastPower = this.pacing.getScaledSpellPower(spell, m.intensity, {
+              isStoryPuzzle: riddle.riddleStyle === 'word-problem',
+              isDirectEquation: usedDirect,
+            });
             m.feedback =
               res.note === 'unsimplified'
                 ? { kind: 'info', text: pick(UI_STRINGS.simplifyHint, lang) }
@@ -1748,12 +1876,10 @@ export class StoryModalUI {
         },
         {
           onEquationModeChange: (nextMode) => {
-            const nextPower = this.pacing.getRelativeBattlePower(
-              spell.id,
-              m.intensity,
-              activeStoryBoost,
-              nextMode === 'direct',
-            );
+            const nextPower = this.pacing.getScaledSpellPower(spell, m.intensity, {
+              isStoryPuzzle: activeStoryBoost,
+              isDirectEquation: nextMode === 'direct',
+            });
             const pillEl = dummyDial.querySelector('.intensity-pill');
             if (pillEl) {
               pillEl.textContent = this.formatIntensityPillText(
@@ -2063,6 +2189,8 @@ export class StoryModalUI {
   private renderSpellSelect(
     selectedIdx: number,
     onSelect: (idx: number) => void,
+    affinity?: MonsterAffinityProfile,
+    isBoss = false,
   ): HTMLElement {
     const activeSpellId = CURRICULUM_SPELLS[selectedIdx]?.id ?? CURRICULUM_SPELLS[0].id;
     return renderCollapsibleTrackPicker({
@@ -2070,6 +2198,8 @@ export class StoryModalUI {
       activeSpellId,
       expanded: this.spellPickerOpen,
       mode: 'spell',
+      affinity,
+      isBoss,
       onToggleExpanded: (next) => {
         this.spellPickerOpen = next;
         this.render();
@@ -2081,6 +2211,32 @@ export class StoryModalUI {
     });
   }
 
+  private adaptBossShieldAfterHit(
+    m: Extract<ModalMode, { kind: 'miniboss' | 'boss' }>,
+    usedSpellId: string,
+    castPower: number,
+    lang: 'de' | 'en',
+  ): string {
+    const usedTrack = getTrackForSpellId(usedSpellId)?.track;
+    if (usedTrack && !m.shieldedTracks.includes(usedTrack.id)) {
+      m.shieldedTracks.push(usedTrack.id);
+    }
+    const eligible = this.pacing.getBossEligibleTracks(CURRICULUM_SPELLS);
+    m.weakTrack = pickNextBossWeakness(m.shieldedTracks, eligible, m.weakTrack);
+    const nextSlot = this.getTrackCurrentSpellIndex(m.weakTrack);
+    m.spellIndex = nextSlot.spellIndex;
+    m.intensity = nextSlot.intensity;
+
+    const nextWeakTrack = SKILL_TRACKS.find((t) => t.id === m.weakTrack);
+    const shieldedLabel = usedTrack ? `${usedTrack.icon} ${pick(usedTrack.spellName, lang)}` : '';
+    const nextWeakLabel = nextWeakTrack
+      ? `${nextWeakTrack.icon} ${pick(nextWeakTrack.spellName, lang)}`
+      : '';
+    return lang === 'de'
+      ? `⚡ −${castPower} HP! (${m.hp} übrig) · 🛡️ Schild gegen ${shieldedLabel}! Neue Schwäche: 💥 ${nextWeakLabel} (2×)!`
+      : `⚡ −${castPower} HP! (${m.hp} left) · 🛡️ Adapted shield vs ${shieldedLabel}! New weakness: 💥 ${nextWeakLabel} (2×)!`;
+  }
+
   private renderMonster(m: Extract<ModalMode, { kind: 'monster' }>): void {
     const lang = getLang();
     this.panel.appendChild(this.buildHeader(`⚔️ ${pick(m.monsterName, lang)}`, true));
@@ -2088,16 +2244,18 @@ export class StoryModalUI {
     const body = document.createElement('div');
     body.className = 'grimoire-body';
 
+    const overkillThreshold = Math.max(m.life + 2, Math.round(m.life * 1.25));
     const enemyBox = document.createElement('div');
     enemyBox.className = 'battle-enemy-box';
     enemyBox.innerHTML = `
       <div class="enemy-icon">👾</div>
-      <div>
+      <div style="flex:1">
         <div class="enemy-name">${pick(m.monsterName, lang)}</div>
-        <div class="enemy-stats">${pick(UI_STRINGS.monsterLife, lang)}: <strong>⚡ ${m.life}</strong> · ${lang === 'de' ? `Überkraft ab ⚡ ${m.life + 2}` : `Overkill at ⚡ ${m.life + 2}+`}</div>
+        <div class="enemy-stats">${pick(UI_STRINGS.monsterLife, lang)}: <strong>❤️ ${m.life}</strong> · ${lang === 'de' ? `Überkraft ab ⚡ ${overkillThreshold}` : `Overkill at ⚡ ${overkillThreshold}+`}</div>
       </div>
     `;
     body.appendChild(enemyBox);
+    body.appendChild(renderBattleAffinityStrip(m.affinity, false));
 
     if (m.outcome !== 'playing') {
       const out = document.createElement('div');
@@ -2121,23 +2279,29 @@ export class StoryModalUI {
     const spell: SpellDef = CURRICULUM_SPELLS[m.spellIndex];
     if (!m.riddle) m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
     const riddle = m.riddle;
+    const monsterAff = getSpellAffinity(spell.id, m.affinity);
     const monsterBoost = this.isStoryBoosted(spell.id, m.storyMode);
     const monsterDirectEq = isDirectEquationModeActive(riddle.expected);
-    const power = this.pacing.getRelativeBattlePower(
-      spell.id,
-      m.intensity,
-      monsterBoost,
-      monsterDirectEq,
-    );
+    const power = this.pacing.getScaledSpellPower(spell, m.intensity, {
+      isStoryPuzzle: monsterBoost,
+      isDirectEquation: monsterDirectEq,
+      affinity: monsterAff,
+      isBoss: false,
+    });
 
     body.appendChild(
-      this.renderSpellSelect(m.spellIndex, (idx) => {
-        m.spellIndex = idx;
-        m.intensity = this.pacing.getIntensity(CURRICULUM_SPELLS[idx].id);
-        m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
-        m.feedback = null;
-        this.render();
-      }),
+      this.renderSpellSelect(
+        m.spellIndex,
+        (idx) => {
+          m.spellIndex = idx;
+          m.intensity = this.pacing.getIntensity(CURRICULUM_SPELLS[idx].id);
+          m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
+          m.feedback = null;
+          this.render();
+        },
+        m.affinity,
+        false,
+      ),
     );
 
     const monsterToolbar = document.createElement('div');
@@ -2155,6 +2319,8 @@ export class StoryModalUI {
       },
       monsterBoost,
       monsterDirectEq,
+      monsterAff,
+      false,
     );
     monsterToolbar.appendChild(monsterDial);
 
@@ -2171,10 +2337,32 @@ export class StoryModalUI {
     }
     body.appendChild(monsterToolbar);
 
+    if (monsterAff === 'immune') {
+      body.appendChild(
+        renderImmuneGate({
+          enemyName: pick(m.monsterName, lang),
+          spellId: spell.id,
+          affinity: m.affinity,
+          pacing: this.pacing,
+          isBoss: false,
+          onSelectTrack: (idx, nextInt) => {
+            this.callbacks.onSoundClick();
+            m.spellIndex = idx;
+            m.intensity = nextInt < 0 ? 0 : nextInt;
+            m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
+            m.feedback = null;
+            this.render();
+          },
+        }),
+      );
+      this.panel.appendChild(body);
+      return;
+    }
+
     if (power < m.life) {
       const warn = document.createElement('div');
       warn.className = 'math-feedback error';
-      warn.textContent = `⚡ ${power} < ⚡ ${m.life} — ${pick(UI_STRINGS.tooWeak, lang)}`;
+      warn.textContent = `⚡ ${power} < ❤️ ${m.life} — ${pick(UI_STRINGS.tooWeak, lang)}`;
       body.appendChild(warn);
       if (monsterDirectEq) {
         const switchBtn = document.createElement('button');
@@ -2182,8 +2370,8 @@ export class StoryModalUI {
         switchBtn.className = 'primary-btn eq-switch-steps-btn';
         switchBtn.textContent =
           lang === 'de'
-            ? `⚖️ Zu Schritt-für-Schritt wechseln (+${DIRECT_EQUATION_POWER_PENALTY} ⚡)`
-            : `⚖️ Switch to Step-by-Step (+${DIRECT_EQUATION_POWER_PENALTY} ⚡)`;
+            ? '⚖️ Zu Schritt-für-Schritt wechseln (volle Kraft!)'
+            : '⚖️ Switch to Step-by-Step (full power!)';
         switchBtn.addEventListener('click', () => {
           this.callbacks.onSoundClick();
           setSavedEquationSolveMode('steps');
@@ -2245,13 +2433,13 @@ export class StoryModalUI {
           const usedDirect =
             ans.equationSolveMode === 'direct' ||
             (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
-          const castPower = this.pacing.getRelativeBattlePower(
-            spell.id,
-            m.intensity,
-            riddle.riddleStyle === 'word-problem',
-            usedDirect,
-          );
-          const overkill = castPower >= m.life + 2;
+          const castPower = this.pacing.getScaledSpellPower(spell, m.intensity, {
+            isStoryPuzzle: riddle.riddleStyle === 'word-problem',
+            isDirectEquation: usedDirect,
+            affinity: monsterAff,
+            isBoss: false,
+          });
+          const overkill = castPower >= overkillThreshold;
           this.pacing.addSparks(overkill ? 3 : 1);
           this.defeatedMonsterCount += 1;
           if (this.currentChapter === 2) {
@@ -2278,12 +2466,12 @@ export class StoryModalUI {
       },
       {
         onEquationModeChange: (nextMode) => {
-          const nextPower = this.pacing.getRelativeBattlePower(
-            spell.id,
-            m.intensity,
-            monsterBoost,
-            nextMode === 'direct',
-          );
+          const nextPower = this.pacing.getScaledSpellPower(spell, m.intensity, {
+            isStoryPuzzle: monsterBoost,
+            isDirectEquation: nextMode === 'direct',
+            affinity: monsterAff,
+            isBoss: false,
+          });
           if (nextPower < m.life) {
             this.render();
             return;
@@ -2294,6 +2482,7 @@ export class StoryModalUI {
               m.intensity,
               nextPower,
               monsterBoost,
+              monsterAff,
             );
           }
         },
@@ -2375,20 +2564,32 @@ export class StoryModalUI {
       return;
     }
 
+    const bossAffinity: MonsterAffinityProfile = {
+      weakTracks: [m.weakTrack],
+      immuneTracks: m.shieldedTracks,
+    };
+    body.appendChild(renderBattleAffinityStrip(bossAffinity, true));
+
     const spell = CURRICULUM_SPELLS[m.spellIndex];
     if (!m.riddle) m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
     const riddle = m.riddle;
+    const bossAff = getSpellAffinity(spell.id, bossAffinity);
     const bossBoost = this.isStoryBoosted(spell.id, m.storyMode);
     const bossDirectEq = isDirectEquationModeActive(riddle.expected);
 
     body.appendChild(
-      this.renderSpellSelect(m.spellIndex, (idx) => {
-        m.spellIndex = idx;
-        m.intensity = this.pacing.getIntensity(CURRICULUM_SPELLS[idx].id);
-        m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
-        m.feedback = null;
-        this.render();
-      }),
+      this.renderSpellSelect(
+        m.spellIndex,
+        (idx) => {
+          m.spellIndex = idx;
+          m.intensity = this.pacing.getIntensity(CURRICULUM_SPELLS[idx].id);
+          m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
+          m.feedback = null;
+          this.render();
+        },
+        bossAffinity,
+        true,
+      ),
     );
 
     const bossToolbar = document.createElement('div');
@@ -2406,6 +2607,8 @@ export class StoryModalUI {
       },
       bossBoost,
       bossDirectEq,
+      bossAff,
+      true,
     );
     bossToolbar.appendChild(bossDial);
 
@@ -2421,6 +2624,28 @@ export class StoryModalUI {
       );
     }
     body.appendChild(bossToolbar);
+
+    if (bossAff === 'immune') {
+      body.appendChild(
+        renderImmuneGate({
+          enemyName: pick(m.bossName, lang),
+          spellId: spell.id,
+          affinity: bossAffinity,
+          pacing: this.pacing,
+          isBoss: true,
+          onSelectTrack: (idx, nextInt) => {
+            this.callbacks.onSoundClick();
+            m.spellIndex = idx;
+            m.intensity = nextInt < 0 ? 0 : nextInt;
+            m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
+            m.feedback = null;
+            this.render();
+          },
+        }),
+      );
+      this.panel.appendChild(body);
+      return;
+    }
 
     const card = document.createElement('div');
     card.className = 'spell-stage-card';
@@ -2472,12 +2697,12 @@ export class StoryModalUI {
           const usedDirect =
             ans.equationSolveMode === 'direct' ||
             (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
-          const castPower = this.pacing.getRelativeBattlePower(
-            spell.id,
-            m.intensity,
-            riddle.riddleStyle === 'word-problem',
-            usedDirect,
-          );
+          const castPower = this.pacing.getScaledSpellPower(spell, m.intensity, {
+            isStoryPuzzle: riddle.riddleStyle === 'word-problem',
+            isDirectEquation: usedDirect,
+            affinity: bossAff,
+            isBoss: true,
+          });
           m.hp = Math.max(0, m.hp - castPower);
           m.turnsLeft -= 1;
           m.riddle = null;
@@ -2498,7 +2723,7 @@ export class StoryModalUI {
           } else {
             m.feedback = {
               kind: 'success',
-              text: `⚡ −${castPower} HP! (${m.hp} HP ${lang === 'de' ? 'übrig' : 'left'})`,
+              text: this.adaptBossShieldAfterHit(m, spell.id, castPower, lang),
             };
           }
           this.render();
@@ -2518,15 +2743,20 @@ export class StoryModalUI {
       },
       {
         onEquationModeChange: (nextMode) => {
-          const nextPower = this.pacing.getRelativeBattlePower(
-            spell.id,
-            m.intensity,
-            bossBoost,
-            nextMode === 'direct',
-          );
+          const nextPower = this.pacing.getScaledSpellPower(spell, m.intensity, {
+            isStoryPuzzle: bossBoost,
+            isDirectEquation: nextMode === 'direct',
+            affinity: bossAff,
+            isBoss: true,
+          });
           const pillEl = bossDial.querySelector('.intensity-pill');
           if (pillEl) {
-            pillEl.textContent = this.formatIntensityPillText(m.intensity, nextPower, bossBoost);
+            pillEl.textContent = this.formatIntensityPillText(
+              m.intensity,
+              nextPower,
+              bossBoost,
+              bossAff,
+            );
           }
         },
       },
@@ -2713,20 +2943,32 @@ export class StoryModalUI {
       return;
     }
 
+    const bossAffinity: MonsterAffinityProfile = {
+      weakTracks: [m.weakTrack],
+      immuneTracks: m.shieldedTracks,
+    };
+    body.appendChild(renderBattleAffinityStrip(bossAffinity, true));
+
     const spell = CURRICULUM_SPELLS[m.spellIndex];
     if (!m.riddle) m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
     const riddle = m.riddle;
+    const bossAff = getSpellAffinity(spell.id, bossAffinity);
     const bossBoost = this.isStoryBoosted(spell.id, m.storyMode);
     const bossDirectEq = isDirectEquationModeActive(riddle.expected);
 
     body.appendChild(
-      this.renderSpellSelect(m.spellIndex, (idx) => {
-        m.spellIndex = idx;
-        m.intensity = this.pacing.getIntensity(CURRICULUM_SPELLS[idx].id);
-        m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
-        m.feedback = null;
-        this.render();
-      }),
+      this.renderSpellSelect(
+        m.spellIndex,
+        (idx) => {
+          m.spellIndex = idx;
+          m.intensity = this.pacing.getIntensity(CURRICULUM_SPELLS[idx].id);
+          m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
+          m.feedback = null;
+          this.render();
+        },
+        bossAffinity,
+        true,
+      ),
     );
 
     const bossToolbar = document.createElement('div');
@@ -2744,6 +2986,8 @@ export class StoryModalUI {
       },
       bossBoost,
       bossDirectEq,
+      bossAff,
+      true,
     );
     bossToolbar.appendChild(bossDial);
 
@@ -2759,6 +3003,35 @@ export class StoryModalUI {
       );
     }
     body.appendChild(bossToolbar);
+
+    if (bossAff === 'immune') {
+      const bossDisplayName = isCh2
+        ? lang === 'de'
+          ? 'Schattenmagier Umbra'
+          : 'Lord Umbra'
+        : lang === 'de'
+          ? 'Dornenschatten'
+          : 'Bramble Shade';
+      body.appendChild(
+        renderImmuneGate({
+          enemyName: bossDisplayName,
+          spellId: spell.id,
+          affinity: bossAffinity,
+          pacing: this.pacing,
+          isBoss: true,
+          onSelectTrack: (idx, nextInt) => {
+            this.callbacks.onSoundClick();
+            m.spellIndex = idx;
+            m.intensity = nextInt < 0 ? 0 : nextInt;
+            m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
+            m.feedback = null;
+            this.render();
+          },
+        }),
+      );
+      this.panel.appendChild(body);
+      return;
+    }
 
     const card = document.createElement('div');
     card.className = 'spell-stage-card';
@@ -2810,12 +3083,12 @@ export class StoryModalUI {
           const usedDirect =
             ans.equationSolveMode === 'direct' ||
             (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
-          const castPower = this.pacing.getRelativeBattlePower(
-            spell.id,
-            m.intensity,
-            riddle.riddleStyle === 'word-problem',
-            usedDirect,
-          );
+          const castPower = this.pacing.getScaledSpellPower(spell, m.intensity, {
+            isStoryPuzzle: riddle.riddleStyle === 'word-problem',
+            isDirectEquation: usedDirect,
+            affinity: bossAff,
+            isBoss: true,
+          });
           m.hp = Math.max(0, m.hp - castPower);
           m.turnsLeft -= 1;
           m.riddle = null;
@@ -2852,7 +3125,7 @@ export class StoryModalUI {
           } else {
             m.feedback = {
               kind: 'success',
-              text: `⚡ −${castPower} HP! (${m.hp} HP ${lang === 'de' ? 'übrig' : 'left'})`,
+              text: this.adaptBossShieldAfterHit(m, spell.id, castPower, lang),
             };
           }
           this.render();
@@ -2872,15 +3145,20 @@ export class StoryModalUI {
       },
       {
         onEquationModeChange: (nextMode) => {
-          const nextPower = this.pacing.getRelativeBattlePower(
-            spell.id,
-            m.intensity,
-            bossBoost,
-            nextMode === 'direct',
-          );
+          const nextPower = this.pacing.getScaledSpellPower(spell, m.intensity, {
+            isStoryPuzzle: bossBoost,
+            isDirectEquation: nextMode === 'direct',
+            affinity: bossAff,
+            isBoss: true,
+          });
           const pillEl = bossDial.querySelector('.intensity-pill');
           if (pillEl) {
-            pillEl.textContent = this.formatIntensityPillText(m.intensity, nextPower, bossBoost);
+            pillEl.textContent = this.formatIntensityPillText(
+              m.intensity,
+              nextPower,
+              bossBoost,
+              bossAff,
+            );
           }
         },
       },
