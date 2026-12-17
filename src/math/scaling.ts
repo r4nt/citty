@@ -236,6 +236,176 @@ export function pickNextBossWeakness(
   return SKILL_TRACKS.find((t) => !shielded.has(t.id))?.id ?? 'add-sub';
 }
 
+export interface AutoBattleSpellCandidate {
+  spell: SpellDef;
+  spellIndex: number;
+  savedIntensity: IntensityLevel;
+}
+
+export interface AutoBattleSpellPick {
+  spellIndex: number;
+  intensity: IntensityLevel;
+}
+
+/**
+ * Auto-adjusts a spell's intensity (starting from `Math.max(0, savedIntensity)` up to `+2` Overload)
+ * for maximum impact:
+ * - On roaming monsters: dials up to trigger Overkill (`>= overkillTarget`) when reachable,
+ *   or at minimum to defeat the monster (`>= targetPower`).
+ * - On bosses: dials up to hit or exceed the per-turn damage pace (`targetPower`).
+ */
+export function autoAdjustIntensityForTarget(
+  spell: Pick<SpellDef, 'basePower'>,
+  savedIntensity: IntensityLevel,
+  targetPower: number,
+  opts: {
+    overkillTarget?: number;
+    affinity?: SpellAffinityKind;
+    isBoss?: boolean;
+  } = {},
+): { intensity: IntensityLevel; power: number; meetsTarget: boolean; meetsOverkill: boolean } {
+  const startInt = (savedIntensity < 0 ? 0 : savedIntensity) as IntensityLevel;
+  const levels = ([0, 1, 2] as const).filter((lv) => lv >= startInt);
+  const overkillGoal = opts.overkillTarget ?? targetPower;
+
+  // 1. Prefer the lowest intensity >= startInt that achieves Overkill (maximum impact without needless Overload!)
+  for (const lv of levels) {
+    const p = computeScaledSpellPower(spell.basePower, lv, {
+      affinity: opts.affinity,
+      isBoss: opts.isBoss,
+    });
+    if (p >= overkillGoal) {
+      return { intensity: lv, power: p, meetsTarget: p >= targetPower, meetsOverkill: true };
+    }
+  }
+
+  // 2. Otherwise pick the highest intensity (2) if it beats targetPower, or lowest that beats targetPower
+  //    (Wait: if +2 still can't overkill, +2 gives the closest to maximum impact; for monsters, if +1 beats
+  //     and +2 still doesn't overkill, +1 avoids unnecessary overload while still defeating cleanly!)
+  for (const lv of levels) {
+    const p = computeScaledSpellPower(spell.basePower, lv, {
+      affinity: opts.affinity,
+      isBoss: opts.isBoss,
+    });
+    if (p >= targetPower) {
+      return { intensity: lv, power: p, meetsTarget: true, meetsOverkill: false };
+    }
+  }
+
+  // 3. Even at +2 Overload it's under targetPower — return max intensity (2) for best possible impact!
+  const maxP = computeScaledSpellPower(spell.basePower, 2, {
+    affinity: opts.affinity,
+    isBoss: opts.isBoss,
+  });
+  return {
+    intensity: 2,
+    power: maxP,
+    meetsTarget: maxP >= targetPower,
+    meetsOverkill: maxP >= overkillGoal,
+  };
+}
+
+/**
+ * Picks a RANDOM viable learned spell (deduplicated per Skill Track so every learned math area
+ * gets equal representation) and auto-adjusts its intensity for maximum impact!
+ * - Skips 🛡️ Immune spells.
+ * - Prefers 💥 Weak learned tracks that can defeat/pace the enemy; otherwise picks randomly among
+ *   ALL viable non-immune learned tracks (auto-adjusted up to +2 so lower-tier tracks can shine too!).
+ * - Avoids immediately repeating `lastSpellId` whenever 2+ viable tracks exist.
+ */
+export function pickAutoAdjustedBattleSpell(opts: {
+  learnedCandidates: readonly AutoBattleSpellCandidate[];
+  fallbackCandidates: readonly AutoBattleSpellCandidate[];
+  affinity: MonsterAffinityProfile;
+  targetPower: number;
+  overkillTarget?: number;
+  isBoss: boolean;
+  lastSpellId?: string | null;
+  rng?: () => number;
+}): AutoBattleSpellPick {
+  const rng = opts.rng ?? Math.random;
+
+  // Keep the player's strongest learned spell per non-immune Skill Track
+  const bestPerTrack = new Map<
+    string,
+    AutoBattleSpellCandidate & {
+      aff: SpellAffinityKind;
+      adj: ReturnType<typeof autoAdjustIntensityForTarget>;
+    }
+  >();
+
+  for (const c of opts.learnedCandidates) {
+    const aff = getSpellAffinity(c.spell.id, opts.affinity);
+    if (aff === 'immune') continue;
+    const trackKey = getTrackForSpellId(c.spell.id)?.track.id ?? c.spell.id;
+    const adj = autoAdjustIntensityForTarget(c.spell, c.savedIntensity, opts.targetPower, {
+      overkillTarget: opts.overkillTarget,
+      affinity: aff,
+      isBoss: opts.isBoss,
+    });
+    const prev = bestPerTrack.get(trackKey);
+    if (!prev || c.spell.basePower > prev.spell.basePower) {
+      bestPerTrack.set(trackKey, { ...c, aff, adj });
+    }
+  }
+
+  const learnedList = Array.from(bestPerTrack.values());
+
+  const chooseRandom = <T extends { spell: SpellDef; spellIndex: number; adj: { intensity: IntensityLevel } }>(
+    pool: T[],
+  ): AutoBattleSpellPick => {
+    const nonRepeat =
+      opts.lastSpellId && pool.length > 1
+        ? pool.filter((x) => x.spell.id !== opts.lastSpellId)
+        : pool;
+    const finalPool = nonRepeat.length > 0 ? nonRepeat : pool;
+    const picked = finalPool[Math.floor(rng() * finalPool.length) % finalPool.length];
+    return { spellIndex: picked.spellIndex, intensity: picked.adj.intensity };
+  };
+
+  if (learnedList.length > 0) {
+    // Tier 1: Learned spells hitting 💥 Weakness that meet targetPower!
+    const weakViable = learnedList.filter((x) => x.aff === 'weak' && x.adj.meetsTarget);
+    if (weakViable.length > 0) return chooseRandom(weakViable);
+
+    // Tier 2: ANY non-immune learned spell that meets targetPower (auto-adjusted for maximum impact!)
+    const anyViable = learnedList.filter((x) => x.adj.meetsTarget);
+    if (anyViable.length > 0) return chooseRandom(anyViable);
+
+    // Tier 3: On bosses, prefer weak learned spells even if below average per-turn pace (2x boost helps!)
+    const weakAny = learnedList.filter((x) => x.aff === 'weak');
+    if (weakAny.length > 0) return chooseRandom(weakAny);
+
+    // Tier 4: Otherwise pick among the strongest non-immune learned spells
+    const maxPower = Math.max(...learnedList.map((x) => x.adj.power));
+    const topLearned = learnedList.filter((x) => x.adj.power >= Math.round(maxPower * 0.8));
+    return chooseRandom(topLearned);
+  }
+
+  // Fallback if EVERY learned spell is 🛡️ Immune to this enemy: pick a 💥 Weak (or unshielded) track!
+  const nonImmuneFallback = opts.fallbackCandidates
+    .map((c) => {
+      const aff = getSpellAffinity(c.spell.id, opts.affinity);
+      return {
+        ...c,
+        aff,
+        adj: autoAdjustIntensityForTarget(c.spell, c.savedIntensity, opts.targetPower, {
+          overkillTarget: opts.overkillTarget,
+          affinity: aff,
+          isBoss: opts.isBoss,
+        }),
+      };
+    })
+    .filter((c) => c.aff !== 'immune');
+
+  const weakFallback = nonImmuneFallback.filter((c) => c.aff === 'weak');
+  if (weakFallback.length > 0) return chooseRandom(weakFallback);
+  if (nonImmuneFallback.length > 0) return chooseRandom(nonImmuneFallback);
+
+  const first = opts.learnedCandidates[0] ?? opts.fallbackCandidates[0];
+  return { spellIndex: first?.spellIndex ?? 0, intensity: 0 };
+}
+
 export function computeRelativeBattlePower(
   spellId: string,
   intensity: IntensityLevel,

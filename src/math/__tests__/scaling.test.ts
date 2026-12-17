@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CURRICULUM_SPELLS, type SkillTrackId } from '../curriculum';
 import { AdaptivePacingEngine } from '../pacing';
 import {
+  autoAdjustIntensityForTarget,
   computeChapter2BossConfig,
   computeDiverseBossConfig,
   computeEndbossConfig,
@@ -11,6 +12,7 @@ import {
   getBestLearnedBasePower,
   getMonsterAffinity,
   getSpellAffinity,
+  pickAutoAdjustedBattleSpell,
   pickNextBossWeakness,
   scaleMonsterLife,
 } from '../scaling';
@@ -186,5 +188,77 @@ describe('Monster, Mini-Boss & Endboss Scaling Invariants', () => {
     for (const o of batch2) {
       expect(batch1.map((x) => x.spell.id)).not.toContain(o.spell.id);
     }
+  });
+
+  it('picks a random viable learned spell per battle and auto-adjusts intensity for maximum impact', () => {
+    const byId = (id: string) => {
+      const idx = CURRICULUM_SPELLS.findIndex((s) => s.id === id);
+      return { spell: CURRICULUM_SPELLS[idx], spellIndex: idx, savedIntensity: 0 as const };
+    };
+
+    const divCand = byId('g4-big-div'); // basePower 22
+    const fracCand = byId('g6-fractions'); // basePower 46
+    const eqCand = byId('g7-equations'); // basePower 74
+
+    // 1. Intensity auto-adjustment: base 22 (neutral) vs 30 HP monster -> auto-adjusts to +1 (32) or +2 (44 overkill)!
+    const adj = autoAdjustIntensityForTarget(divCand.spell, 0, 30, {
+      overkillTarget: 38,
+      affinity: 'neutral',
+      isBoss: false,
+    });
+    expect(adj.intensity).toBe(2); // +2 hits 44 >= 38 Overkill!
+    expect(adj.meetsOverkill).toBe(true);
+
+    // When standard intensity already hits Overkill (e.g. 46 × 1.5 = 69 >= 35), keep intensity 0 (no needless Overload!)
+    const adjFrac = autoAdjustIntensityForTarget(fracCand.spell, 0, 24, {
+      overkillTarget: 30,
+      affinity: 'weak',
+      isBoss: false,
+    });
+    expect(adjFrac.intensity).toBe(0);
+    expect(adjFrac.meetsOverkill).toBe(true);
+
+    // 2. Against Mist Crab (Immune: algebra, Weak: div & fractions):
+    //    - NEVER picks immune Algebra
+    //    - Randomly rotates between viable weak learned spells (div & fractions) and avoids repeating lastSpellId!
+    const crabAff = getMonsterAffinity('crab');
+    const firstPick = pickAutoAdjustedBattleSpell({
+      learnedCandidates: [divCand, fracCand, eqCand],
+      fallbackCandidates: [],
+      affinity: crabAff,
+      targetPower: 24,
+      overkillTarget: 30,
+      isBoss: false,
+      lastSpellId: null,
+      rng: () => 0.0,
+    });
+    expect(CURRICULUM_SPELLS[firstPick.spellIndex].id).not.toBe('g7-equations');
+
+    const secondPick = pickAutoAdjustedBattleSpell({
+      learnedCandidates: [divCand, fracCand, eqCand],
+      fallbackCandidates: [],
+      affinity: crabAff,
+      targetPower: 24,
+      overkillTarget: 30,
+      isBoss: false,
+      lastSpellId: CURRICULUM_SPELLS[firstPick.spellIndex].id,
+      rng: () => 0.0,
+    });
+    expect(secondPick.spellIndex).not.toBe(firstPick.spellIndex);
+    expect(CURRICULUM_SPELLS[secondPick.spellIndex].id).not.toBe('g7-equations');
+
+    // 3. Against a 36 HP Bone Imp (no weak learned tracks here): Division (base 22) is auto-adjusted to +2 (44 >= 36)!
+    const impAff = getMonsterAffinity('imp');
+    const divOnlyPick = pickAutoAdjustedBattleSpell({
+      learnedCandidates: [divCand],
+      fallbackCandidates: [],
+      affinity: impAff,
+      targetPower: 36,
+      overkillTarget: 45,
+      isBoss: false,
+      rng: () => 0.0,
+    });
+    expect(divOnlyPick.spellIndex).toBe(divCand.spellIndex);
+    expect(divOnlyPick.intensity).toBe(2);
   });
 });

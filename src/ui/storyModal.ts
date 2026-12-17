@@ -15,12 +15,14 @@ import {
 } from '../math/curriculum';
 import { AdaptivePacingEngine } from '../math/pacing';
 import {
+  autoAdjustIntensityForTarget,
   computeDiverseBossConfig,
   getBestLearnedBasePower,
   getMonsterAffinity,
   getRecommendedMonsterPower,
   getSpellAffinity,
   MonsterAffinityProfile,
+  pickAutoAdjustedBattleSpell,
   pickNextBossWeakness,
   SpellAffinityKind,
 } from '../math/scaling';
@@ -681,6 +683,8 @@ export class StoryModalUI {
     });
   }
 
+  private lastBattleSpellId: string | null = null;
+
   openMonsterBattle(
     monsterId: string,
     monsterName: BiText,
@@ -693,19 +697,19 @@ export class StoryModalUI {
       return;
     }
     const affinity = getMonsterAffinity(monsterArchetype ?? monsterId);
-    const bestIdx = this.pickBestSpellIndexForAffinity(learned, affinity, false);
-    const spell = CURRICULUM_SPELLS[bestIdx];
-    const savedIntensity = this.pacing.getIntensity(spell.id);
-    const intensity: IntensityLevel = savedIntensity < 0 ? 0 : savedIntensity;
+    const overkillThreshold = Math.max(life + 2, Math.round(life * 1.25));
+    const pick = this.pickRandomAutoAdjustedSpell(learned, affinity, life, overkillThreshold, false);
+    const spell = CURRICULUM_SPELLS[pick.spellIndex];
+    this.lastBattleSpellId = spell.id;
     this.openMode({
       kind: 'monster',
       monsterId,
       monsterName,
       life,
       affinity,
-      spellIndex: bestIdx,
-      intensity,
-      riddle: spell.generate(intensity),
+      spellIndex: pick.spellIndex,
+      intensity: pick.intensity,
+      riddle: spell.generate(pick.intensity),
       outcome: 'playing',
       feedback: null,
     });
@@ -720,14 +724,16 @@ export class StoryModalUI {
     const cfg = this.getMiniBossConfig();
     const eligible = this.pacing.getBossEligibleTracks(CURRICULUM_SPELLS);
     const weakTrack = pickNextBossWeakness([], eligible);
-    const bestIdx = this.pickBestSpellIndexForAffinity(
+    const paceTarget = Math.ceil(cfg.maxHp / Math.max(1, cfg.maxTurns));
+    const pick = this.pickRandomAutoAdjustedSpell(
       learned,
       { weakTracks: [weakTrack], immuneTracks: [] },
+      paceTarget,
+      paceTarget,
       true,
     );
-    const spell = CURRICULUM_SPELLS[bestIdx];
-    const savedIntensity = this.pacing.getIntensity(spell.id);
-    const intensity: IntensityLevel = savedIntensity < 0 ? 0 : savedIntensity;
+    const spell = CURRICULUM_SPELLS[pick.spellIndex];
+    this.lastBattleSpellId = spell.id;
     this.openMode({
       kind: 'miniboss',
       shardId,
@@ -738,9 +744,9 @@ export class StoryModalUI {
       mistakesLeft: cfg.maxMistakes,
       shieldedTracks: [],
       weakTrack,
-      spellIndex: bestIdx,
-      intensity,
-      riddle: spell.generate(intensity),
+      spellIndex: pick.spellIndex,
+      intensity: pick.intensity,
+      riddle: spell.generate(pick.intensity),
       outcome: 'playing',
       feedback: null,
     });
@@ -843,14 +849,16 @@ export class StoryModalUI {
     const cfg = this.getBossConfig();
     const eligible = this.pacing.getBossEligibleTracks(CURRICULUM_SPELLS);
     const weakTrack = pickNextBossWeakness([], eligible);
-    const bestIdx = this.pickBestSpellIndexForAffinity(
+    const paceTarget = Math.ceil(cfg.maxHp / Math.max(1, cfg.maxTurns));
+    const pick = this.pickRandomAutoAdjustedSpell(
       learned,
       { weakTracks: [weakTrack], immuneTracks: [] },
+      paceTarget,
+      paceTarget,
       true,
     );
-    const spell = CURRICULUM_SPELLS[bestIdx];
-    const savedIntensity = this.pacing.getIntensity(spell.id);
-    const intensity: IntensityLevel = savedIntensity < 0 ? 0 : savedIntensity;
+    const spell = CURRICULUM_SPELLS[pick.spellIndex];
+    this.lastBattleSpellId = spell.id;
     this.openMode({
       kind: 'boss',
       chapter: 1,
@@ -860,9 +868,9 @@ export class StoryModalUI {
       mistakesLeft: cfg.maxMistakes,
       shieldedTracks: [],
       weakTrack,
-      spellIndex: bestIdx,
-      intensity,
-      riddle: spell.generate(intensity),
+      spellIndex: pick.spellIndex,
+      intensity: pick.intensity,
+      riddle: spell.generate(pick.intensity),
       outcome: 'playing',
       feedback: null,
     });
@@ -891,14 +899,16 @@ export class StoryModalUI {
     const cfg = this.getChapter2BossConfig();
     const eligible = this.pacing.getBossEligibleTracks(CURRICULUM_SPELLS);
     const weakTrack = pickNextBossWeakness([], eligible);
-    const bestIdx = this.pickBestSpellIndexForAffinity(
+    const paceTarget = Math.ceil(cfg.maxHp / Math.max(1, cfg.maxTurns));
+    const pick = this.pickRandomAutoAdjustedSpell(
       learned,
       { weakTracks: [weakTrack], immuneTracks: [] },
+      paceTarget,
+      paceTarget,
       true,
     );
-    const spell = CURRICULUM_SPELLS[bestIdx];
-    const savedIntensity = this.pacing.getIntensity(spell.id);
-    const intensity: IntensityLevel = savedIntensity < 0 ? 0 : savedIntensity;
+    const spell = CURRICULUM_SPELLS[pick.spellIndex];
+    this.lastBattleSpellId = spell.id;
     this.openMode({
       kind: 'boss',
       chapter: 2,
@@ -908,43 +918,39 @@ export class StoryModalUI {
       mistakesLeft: cfg.maxMistakes,
       shieldedTracks: [],
       weakTrack,
-      spellIndex: bestIdx,
-      intensity,
-      riddle: spell.generate(intensity),
+      spellIndex: pick.spellIndex,
+      intensity: pick.intensity,
+      riddle: spell.generate(pick.intensity),
       outcome: 'playing',
       feedback: null,
     });
   }
 
-  private pickBestSpellIndexForAffinity(
+  private pickRandomAutoAdjustedSpell(
     learned: number[],
     affinity: MonsterAffinityProfile,
+    targetPower: number,
+    overkillTarget: number,
     isBoss: boolean,
-  ): number {
-    let bestIdx = -1;
-    let bestP = -1;
-    for (const idx of learned) {
-      const s = CURRICULUM_SPELLS[idx];
-      const aff = getSpellAffinity(s.id, affinity);
-      if (aff === 'immune') continue;
-      const p = this.pacing.getScaledSpellPower(s, this.pacing.getIntensity(s.id), {
-        affinity: aff,
-        isBoss,
-      });
-      if (p > bestP) {
-        bestP = p;
-        bestIdx = idx;
-      }
-    }
-    if (bestIdx >= 0) return bestIdx;
-    // All learned spells are immune: auto-pick the first weak (or unshielded) track summary!
-    const summaries = this.pacing.getTrackSummaries(CURRICULUM_SPELLS);
-    const weakSummary = summaries.find(
-      (s) => affinity.weakTracks.includes(s.track.id) && !affinity.immuneTracks.includes(s.track.id),
-    );
-    if (weakSummary) return weakSummary.currentSpellIndex;
-    const anyAllowed = summaries.find((s) => !affinity.immuneTracks.includes(s.track.id));
-    return anyAllowed?.currentSpellIndex ?? learned[learned.length - 1];
+  ): { spellIndex: number; intensity: IntensityLevel } {
+    const learnedCandidates = learned.map((spellIndex) => {
+      const spell = CURRICULUM_SPELLS[spellIndex];
+      return { spell, spellIndex, savedIntensity: this.pacing.getIntensity(spell.id) };
+    });
+    const fallbackCandidates = this.pacing.getTrackSummaries(CURRICULUM_SPELLS).map((s) => ({
+      spell: s.currentSpell,
+      spellIndex: s.currentSpellIndex,
+      savedIntensity: s.progress.intensity,
+    }));
+    return pickAutoAdjustedBattleSpell({
+      learnedCandidates,
+      fallbackCandidates,
+      affinity,
+      targetPower,
+      overkillTarget,
+      isBoss,
+      lastSpellId: this.lastBattleSpellId,
+    });
   }
 
   private getTrackCurrentSpellIndex(trackId: SkillTrackId): { spellIndex: number; intensity: IntensityLevel } {
@@ -2224,8 +2230,14 @@ export class StoryModalUI {
     const eligible = this.pacing.getBossEligibleTracks(CURRICULUM_SPELLS);
     m.weakTrack = pickNextBossWeakness(m.shieldedTracks, eligible, m.weakTrack);
     const nextSlot = this.getTrackCurrentSpellIndex(m.weakTrack);
+    const nextSpell = CURRICULUM_SPELLS[nextSlot.spellIndex];
+    const paceTarget = Math.ceil(m.hp / Math.max(1, m.turnsLeft));
+    const adj = autoAdjustIntensityForTarget(nextSpell, nextSlot.intensity, paceTarget, {
+      affinity: 'weak',
+      isBoss: true,
+    });
     m.spellIndex = nextSlot.spellIndex;
-    m.intensity = nextSlot.intensity;
+    m.intensity = adj.intensity;
 
     const nextWeakTrack = SKILL_TRACKS.find((t) => t.id === m.weakTrack);
     const shieldedLabel = usedTrack ? `${usedTrack.icon} ${pick(usedTrack.spellName, lang)}` : '';

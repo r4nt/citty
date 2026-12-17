@@ -389,12 +389,12 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(document.querySelectorAll('.track-chip').length).toBe(0);
     expect(document.querySelector('.practice-mode-toggle')).not.toBeNull();
     expect(document.querySelector('.word-problem-badge')).toBeNull();
-    // Toggle Story Puzzle (+30% ⚡): power rises from ⚡ 5 -> ⚡ 8 (with Weakness 💥)!
+    // Auto-adjusted for maximum impact (Overkill 💥 ⚡ 9), and Story Puzzle (+30% ⚡) boosts it to ⚡ 12!
     const beforePill = document.querySelector('.intensity-pill')!.textContent!;
-    expect(beforePill).toContain('⚡ 5');
+    expect(beforePill).toContain('⚡ 9');
     document.querySelectorAll<HTMLButtonElement>('.practice-mode-pill')[1].click();
     const afterPill = document.querySelector('.intensity-pill')!.textContent!;
-    expect(afterPill).toContain('⚡ 8');
+    expect(afterPill).toContain('⚡ 12');
 
     // Open Teacher Lesson & verify "🔄 Different Spells" deals fresh spells + category pill renders
     const eqIdx = findGlobalSpellIndex(CURRICULUM_SPELLS, 'g7-equations');
