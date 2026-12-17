@@ -240,6 +240,20 @@ describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
       }
     }
 
+    // 7b. g5-int-mult-div mixes BOTH positive and negative results across ALL intensities (never stuck on − · −!)
+    const g5Int = byId.get('g5-int-mult-div')!;
+    for (const lvl of [-1, 0, 1, 2] as const) {
+      let sawPos = false;
+      let sawNeg = false;
+      for (let i = 0; i < 50; i++) {
+        const val = g5Int.generate(lvl).expected.numberValue!;
+        if (val > 0) sawPos = true;
+        if (val < 0) sawNeg = true;
+      }
+      expect(sawPos, `g5-int-mult-div intensity ${lvl} should produce positive results`).toBe(true);
+      expect(sawNeg, `g5-int-mult-div intensity ${lvl} should produce negative results`).toBe(true);
+    }
+
     // 8. Zero German words leaked into ANY English riddle expression across all 59 spells × 4 intensities!
     const germanLeakRe =
       /\b(von|Fliesen|Quersumme|Spiegel|Würfel|Quader|Dreieck|Scheitelwinkel|Z-Winkel|Daten|Spannweite|Modalwert|Sortiert|Differenz|Gesamt|für|Hälfte|ist durch|teilbar)\b/;

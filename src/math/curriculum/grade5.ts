@@ -172,66 +172,125 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
       },
     },
     generate(intensity: IntensityLevel) {
-      if (intensity === -1) {
-        const a = -randInt(2, 6);
-        const b = randInt(2, 6);
+      const fmtFactor = (n: number) => (n < 0 ? `(−${Math.abs(n)})` : `${n}`);
+      const signHint = (sameSign: boolean, op: 'mul' | 'div') =>
+        sameSign
+          ? {
+              de:
+                op === 'mul'
+                  ? '1. Zahlen ohne Vorzeichen malnehmen. 2. Gleiche Vorzeichen (− · −) → PLUS!'
+                  : '1. Zahlen ohne Vorzeichen teilen. 2. Gleiche Vorzeichen (− : −) → PLUS!',
+              en:
+                op === 'mul'
+                  ? '1. Multiply plain numbers. 2. Same signs (− · −) → PLUS!'
+                  : '1. Divide plain numbers. 2. Same signs (− ÷ −) → PLUS!',
+            }
+          : {
+              de:
+                op === 'mul'
+                  ? '1. Zahlen ohne Vorzeichen malnehmen. 2. Verschiedene Vorzeichen → MINUS!'
+                  : '1. Zahlen ohne Vorzeichen teilen. 2. Verschiedene Vorzeichen → MINUS!',
+              en:
+                op === 'mul'
+                  ? '1. Multiply plain numbers. 2. Different signs → MINUS!'
+                  : '1. Divide plain numbers. 2. Different signs → MINUS!',
+            };
+
+      if (intensity === -1 || intensity === 0) {
+        // Mix ALL 3 signed multiplication patterns: (−)·(+), (+)·(−), and (−)·(−)!
+        const maxVal = intensity === -1 ? 6 : 9;
+        const absA = randInt(2, maxVal);
+        const absB = randInt(2, maxVal);
+        const pattern = pickOne(['neg-pos', 'pos-neg', 'neg-neg'] as const);
+        const a = pattern === 'pos-neg' ? absA : -absA;
+        const b = pattern === 'neg-pos' ? absB : -absB;
+        const sameSign = a < 0 && b < 0;
         return {
-          prompt: { de: 'Berechne mit Vorzeichen-Regel!', en: 'Compute using the sign rule!' },
-          expression: `(${a}) · ${b} = ?`,
-          expected: { kind: 'integer', numberValue: a * b, allowNegative: true },
-          hint: { de: 'Minus mal Plus ergibt Minus!', en: 'Negative times positive gives negative!' },
-          expectedSeconds: 12,
-        };
-      }
-      if (intensity === 0) {
-        const a = -randInt(2, 8);
-        const b = -randInt(2, 8);
-        return {
-          prompt: { de: 'Gleiche Vorzeichen: Minus mal Minus!', en: 'Same signs: negative times negative!' },
-          expression: `(${a}) · (${b}) = ?`,
-          expected: { kind: 'integer', numberValue: a * b, allowNegative: true },
-          hint: { de: 'Minus mal Minus wird PLUS!', en: 'Negative times negative becomes POSITIVE!' },
-          expectedSeconds: 13,
-        };
-      }
-      if (intensity === 1) {
-        // One negative & one positive -> ALWAYS negative result!
-        const divisorNeg = Math.random() < 0.5;
-        const absD = pickOne([3, 4, 5, 6, 7]);
-        const absQ = pickOne([4, 5, 6, 7, 8, 9]);
-        const d = divisorNeg ? -absD : absD;
-        const q = -absQ;
-        const dividend = d * q;
-        return {
-          prompt: { de: 'Dividiere mit verschiedenen Vorzeichen!', en: 'Divide with different signs!' },
-          expression: divisorNeg
-            ? { de: `${dividend} : (${d}) = ?`, en: `${dividend} ÷ (${d}) = ?` }
-            : { de: `(${dividend}) : ${d} = ?`, en: `(${dividend}) ÷ ${d} = ?` },
-          expected: { kind: 'integer', numberValue: q, allowNegative: true },
-          hint: {
-            de: `1. Zahlen teilen (${Math.abs(dividend)} : ${absD} = ${absQ}). 2. Verschiedene Vorzeichen → MINUS!`,
-            en: `1. Divide plain numbers (${Math.abs(dividend)} ÷ ${absD} = ${absQ}). 2. Different signs → MINUS!`,
+          prompt: {
+            de: 'Berechne mit der Vorzeichen-Regel!',
+            en: 'Compute using the sign rule!',
           },
+          expression: `${fmtFactor(a)} · ${fmtFactor(b)} = ?`,
+          expected: { kind: 'integer', numberValue: a * b, allowNegative: true },
+          hint: signHint(sameSign, 'mul'),
+          expectedSeconds: intensity === -1 ? 12 : 13,
+        };
+      }
+
+      if (intensity === 1) {
+        // Mix ALL 3 signed division patterns: (−):(+), (+):(−), and (−):(−)!
+        const absD = pickOne([3, 4, 5, 6, 7]);
+        const absQ = pickOne([3, 4, 5, 6, 7, 8, 9]);
+        const pattern = pickOne(['neg-pos', 'pos-neg', 'neg-neg'] as const);
+        const d = pattern === 'neg-pos' ? absD : -absD;
+        const q = pattern === 'neg-neg' ? absQ : -absQ;
+        const dividend = d * q;
+        const sameSign = dividend < 0 && d < 0;
+        return {
+          prompt: {
+            de: 'Dividiere mit der Vorzeichen-Regel!',
+            en: 'Divide using the sign rule!',
+          },
+          expression: {
+            de: `${fmtFactor(dividend)} : ${fmtFactor(d)} = ?`,
+            en: `${fmtFactor(dividend)} ÷ ${fmtFactor(d)} = ?`,
+          },
+          expected: { kind: 'integer', numberValue: q, allowNegative: true },
+          hint: signHint(sameSign, 'div'),
           expectedSeconds: 15,
         };
       }
-      // +2: Both negative -> ALWAYS positive result!
-      const absD = pickOne([3, 4, 5, 6, 7, 8]);
-      const q = pickOne([4, 5, 6, 7, 8, 9]);
-      const d = -absD;
+
+      // +2 Overcharged: either a 3-factor signed product OR larger mixed-sign division!
+      if (Math.random() < 0.5) {
+        const absA = randInt(2, 5);
+        const absB = randInt(2, 5);
+        const absC = randInt(2, 4);
+        const negCount = pickOne([1, 2, 3] as const);
+        const signs =
+          negCount === 1
+            ? pickOne([[-1, 1, 1], [1, -1, 1], [1, 1, -1]] as const)
+            : negCount === 2
+              ? pickOne([[-1, -1, 1], [-1, 1, -1], [1, -1, -1]] as const)
+              : ([-1, -1, -1] as const);
+        const a = absA * signs[0];
+        const b = absB * signs[1];
+        const c = absC * signs[2];
+        const product = a * b * c;
+        return {
+          prompt: {
+            de: 'Multipliziere alle 3 Faktoren mit der Vorzeichen-Regel!',
+            en: 'Multiply all 3 factors using the sign rule!',
+          },
+          expression: `${fmtFactor(a)} · ${fmtFactor(b)} · ${fmtFactor(c)} = ?`,
+          expected: { kind: 'integer', numberValue: product, allowNegative: true },
+          hint: {
+            de: `Zähle die Minus-Zeichen (${negCount}): gerade Anzahl → PLUS, ungerade Anzahl → MINUS!`,
+            en: `Count the minus signs (${negCount}): even count → PLUS, odd count → MINUS!`,
+          },
+          expectedSeconds: 17,
+        };
+      }
+
+      const absD = pickOne([4, 5, 6, 7, 8, 9]);
+      const absQ = pickOne([5, 6, 7, 8, 9, 11, 12]);
+      const pattern = pickOne(['neg-pos', 'pos-neg', 'neg-neg'] as const);
+      const d = pattern === 'neg-pos' ? absD : -absD;
+      const q = pattern === 'neg-neg' ? absQ : -absQ;
       const dividend = d * q;
+      const sameSign = dividend < 0 && d < 0;
       return {
-        prompt: { de: 'Gleiche Vorzeichen: Minus geteilt durch Minus!', en: 'Same signs: negative divided by negative!' },
+        prompt: {
+          de: 'Dividiere mit der Vorzeichen-Regel!',
+          en: 'Divide using the sign rule!',
+        },
         expression: {
-          de: `(${dividend}) : (${d}) = ?`,
-          en: `(${dividend}) ÷ (${d}) = ?`,
+          de: `${fmtFactor(dividend)} : ${fmtFactor(d)} = ?`,
+          en: `${fmtFactor(dividend)} ÷ ${fmtFactor(d)} = ?`,
         },
         expected: { kind: 'integer', numberValue: q, allowNegative: true },
-        hint: {
-          de: `1. Zahlen teilen (${Math.abs(dividend)} : ${absD} = ${q}). 2. Minus geteilt durch Minus → PLUS!`,
-          en: `1. Divide plain numbers (${Math.abs(dividend)} ÷ ${absD} = ${q}). 2. Negative divided by negative → PLUS!`,
-        },
-        expectedSeconds: 15,
+        hint: signHint(sameSign, 'div'),
+        expectedSeconds: 16,
       };
     },
   },
