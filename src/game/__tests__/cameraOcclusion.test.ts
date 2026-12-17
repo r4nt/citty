@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CameraBlockerBox,
   computeOccludedCameraDistance,
+  findOccludingBlockerIndices,
   intersectRayAABB,
 } from '../cameraOcclusion';
 
@@ -115,5 +116,44 @@ describe('3D Spring-Arm Camera Wall Occlusion', () => {
     };
     const highDir = { x: 0, y: 0.7, z: Math.sqrt(1 - 0.49) };
     expect(intersectRayAABB({ x: 0, y: 1.2, z: 0 }, highDir, 10.5, lintel, 0.25)).not.toBeNull();
+  });
+
+  it('catches walls even when kitty hugs within probeRadius (0.1 m) and flags them for sightline cutaway', () => {
+    const sidewalkWall: CameraBlockerBox = {
+      minX: -3,
+      maxX: 3,
+      minZ: 0.1, // kitty at z=0 is only 0.1 m from wall face (< probeRadius 0.2)!
+      maxZ: 4.1,
+      minY: 0,
+      maxY: 8,
+    };
+    const pitch = 0.52;
+    const dir = { x: 0, y: Math.sin(pitch), z: Math.cos(pitch) };
+    const dist = computeOccludedCameraDistance({ x: 0, y: 1.2, z: 0 }, dir, 10.5, [sidewalkWall]);
+    // Must pull all the way in to minDistance (never ignore the wall and stay at 10.5!)
+    expect(dist).toBe(1.65);
+
+    // Because camera at dist=1.65 still sits inside the wall (z=1.43 in [0.1..4.1]), Layer 2 cutaway flags it!
+    const camPos = { x: dir.x * dist, y: 1.2 + dir.y * dist, z: dir.z * dist };
+    const occluded = findOccludingBlockerIndices({ x: 0, y: 1.2, z: 0 }, camPos, [sidewalkWall]);
+    expect(occluded).toEqual([0]);
+  });
+
+  it('never jerks zoom on cutawayOnly trees/arches, yet hides them when blocking sightline', () => {
+    const tree: CameraBlockerBox = {
+      minX: -1.35,
+      maxX: 1.35,
+      minZ: 3.0,
+      maxZ: 5.7,
+      minY: 0.8,
+      maxY: 7.2,
+      cutawayOnly: true,
+    };
+    const pitch = 0.52;
+    const dir = { x: 0, y: Math.sin(pitch), z: Math.cos(pitch) };
+    expect(computeOccludedCameraDistance({ x: 0, y: 1.2, z: 0 }, dir, 10.5, [tree])).toBe(10.5);
+
+    const camPos = { x: dir.x * 10.5, y: 1.2 + dir.y * 10.5, z: dir.z * 10.5 };
+    expect(findOccludingBlockerIndices({ x: 0, y: 1.2, z: 0 }, camPos, [tree])).toEqual([0]);
   });
 });

@@ -13,6 +13,10 @@ export interface CameraBlockerBox {
   maxY: number;
   /** Ignored while the player is inside this enterable building (indoor cutaway handles it). */
   buildingIndex?: number;
+  /** If true, does not pull camera zoom in — only fades/hides meshes blocking sightline (e.g. trees, arches). */
+  cutawayOnly?: boolean;
+  /** Scene objects hidden whenever this box still blocks the final [target -> camera] sightline. */
+  occluderObjects?: { visible: boolean }[];
 }
 
 export interface CameraOcclusionOptions {
@@ -24,9 +28,24 @@ export interface CameraOcclusionOptions {
   probeRadius?: number;
 }
 
+function isPointStrictlyInside(p: Vec3Like, b: CameraBlockerBox): boolean {
+  return (
+    p.x > b.minX &&
+    p.x < b.maxX &&
+    p.y > b.minY &&
+    p.y < b.maxY &&
+    p.z > b.minZ &&
+    p.z < b.maxZ
+  );
+}
+
 /**
- * Exact 3D slab ray-vs-AABB intersection returning the nearest positive entry distance `t`
+ * Exact 3D slab ray-vs-AABB intersection returning the nearest entry distance `t`
  * along `origin + dir * t` (where `dir` is unit-length), or `null` if no hit within `[0, maxDist]`.
+ *
+ * Importantly, if `origin` is outside the unpadded wall box yet grazes inside the `pad` cushion
+ * (e.g. kitty hugging a sidewalk wall 0.15 m away), returns `0` instead of `null` so the wall
+ * is NEVER skipped!
  */
 export function intersectRayAABB(
   origin: Vec3Like,
@@ -96,9 +115,18 @@ export function intersectRayAABB(
     if (tMin > tMax) return null;
   }
 
-  // Only treat walls strictly in front of the origin along the camera ray as occluders
-  // (avoids collapsing the camera when the player brushes right against an exterior wall).
-  return tMin > 0.01 ? tMin : null;
+  if (tMin > 0.001) return tMin;
+
+  // Ray started inside the padded box: if origin is outside the real wall AND the ray travels
+  // further into the wall (tMax > 0.05), treat it as an immediate hit (t = 0) instead of ignoring!
+  if (!isPointStrictlyInside(origin, box) && tMax > 0.05) {
+    // Verify the ray actually hits the unpadded wall ahead
+    const exactHit = pad > 0 ? intersectRayAABB(origin, dir, maxDist, box, 0) : null;
+    if (exactHit !== null) return exactHit;
+    return 0;
+  }
+
+  return null;
 }
 
 /**
@@ -114,13 +142,14 @@ export function computeOccludedCameraDistance(
   activeBuildingIndex = -1,
   options: CameraOcclusionOptions = {},
 ): number {
-  const minDistance = options.minDistance ?? 2.3;
-  const wallMargin = options.wallMargin ?? 0.45;
-  const probeRadius = options.probeRadius ?? 0.28;
+  const minDistance = options.minDistance ?? 1.65;
+  const wallMargin = options.wallMargin ?? 0.35;
+  const probeRadius = options.probeRadius ?? 0.2;
 
   let bestDist = desiredDistance;
   for (let i = 0; i < blockers.length; i++) {
     const b = blockers[i];
+    if (b.cutawayOnly) continue;
     if (b.buildingIndex !== undefined && b.buildingIndex === activeBuildingIndex) {
       continue;
     }
@@ -133,4 +162,46 @@ export function computeOccludedCameraDistance(
     }
   }
   return bestDist;
+}
+
+/**
+ * Returns the indices of every `CameraBlockerBox` that STILL blocks the final segment from
+ * `target` to `cameraPos` (for example when kitty hugs a wall 0.4 m away where even `minDistance`
+ * places the camera inside/behind the wall, or when passing under a tree canopy / archway).
+ * Used to cleanly hide those specific obstructing meshes with anti-flicker hold hysteresis!
+ */
+export function findOccludingBlockerIndices(
+  target: Vec3Like,
+  cameraPos: Vec3Like,
+  blockers: readonly CameraBlockerBox[],
+  activeBuildingIndex = -1,
+  pad = 0.22,
+): number[] {
+  const dx = cameraPos.x - target.x;
+  const dy = cameraPos.y - target.y;
+  const dz = cameraPos.z - target.z;
+  const dist = Math.hypot(dx, dy, dz);
+  if (dist < 1e-4) return [];
+
+  const dir: Vec3Like = { x: dx / dist, y: dy / dist, z: dz / dist };
+  const out: number[] = [];
+
+  for (let i = 0; i < blockers.length; i++) {
+    const b = blockers[i];
+    if (b.buildingIndex !== undefined && b.buildingIndex === activeBuildingIndex) {
+      continue;
+    }
+    // Check either the ray hits this box before cameraPos OR cameraPos itself lies inside this box!
+    const camInside =
+      cameraPos.x >= b.minX - pad &&
+      cameraPos.x <= b.maxX + pad &&
+      cameraPos.y >= b.minY - pad &&
+      cameraPos.y <= b.maxY + pad &&
+      cameraPos.z >= b.minZ - pad &&
+      cameraPos.z <= b.maxZ + pad;
+    if (camInside || intersectRayAABB(target, dir, dist, b, pad) !== null) {
+      out.push(i);
+    }
+  }
+  return out;
 }

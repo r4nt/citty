@@ -5,7 +5,7 @@ import { computeThemedMonsterLife, getMonsterAffinity } from '../math/scaling';
 import type { MathBranch } from '../math/types';
 import { AssetLibrary } from './assets';
 import { SoundFX } from './audio';
-import { computeOccludedCameraDistance } from './cameraOcclusion';
+import { computeOccludedCameraDistance, findOccludingBlockerIndices } from './cameraOcclusion';
 import { buildCity, BuiltCity, GROUND_Y } from './city';
 import type { CodeLockId, ShardId } from './creatures';
 import { KittyAppearance, KittyCharacter } from './kitty';
@@ -95,6 +95,8 @@ export class CittyGame {
   private camDistance = 10.5;
   private effectiveCamPitch = 0.52;
   private effectiveCamDistance = 10.5;
+  /** Anti-flicker hold timers (seconds) for outdoor walls/trees hidden when blocking camera sightline. */
+  private readonly occluderHoldTimers = new Map<number, number>();
   private isInsideBuilding = false;
   private activeBuildingIndex = -1;
   private readonly canvasPointers = new Map<number, { x: number; y: number }>();
@@ -1282,7 +1284,7 @@ export class CittyGame {
       : desiredDistance;
 
     // Fast pull-in so walls never obscure kitty; smooth pull-out once the street opens up
-    const distRate = safeDistance < this.effectiveCamDistance ? 18 : 5.5;
+    const distRate = safeDistance < this.effectiveCamDistance ? 26 : 5.5;
     this.effectiveCamDistance = THREE.MathUtils.lerp(
       this.effectiveCamDistance,
       safeDistance,
@@ -1297,6 +1299,48 @@ export class CittyGame {
 
     this.camera.position.copy(camPos);
     this.camera.lookAt(this.camTarget);
+
+    // Layer 2: Any outdoor wall, building, or tree STILL sitting between camera and kitty
+    // (e.g. when hugging a sidewalk wall 0.4 m away) smoothly clears out of view with 0.24s anti-flicker hold!
+    if (this.city) {
+      const blockers = this.city.cameraBlockers;
+      const occludingNow = findOccludingBlockerIndices(
+        this.camTarget,
+        camPos,
+        blockers,
+        this.activeBuildingIndex,
+      );
+      for (const idx of occludingNow) {
+        this.occluderHoldTimers.set(idx, 0.24);
+      }
+
+      // First restore any expired timers, then hide all currently active occluders
+      // (important when multiple blockers share the same occluder objects, e.g. gatehouse pillars + lintel!)
+      const activeHidden = new Set<number>();
+      for (const [idx, remaining] of this.occluderHoldTimers.entries()) {
+        const b = blockers[idx];
+        if (!b || (b.buildingIndex !== undefined && b.buildingIndex === this.activeBuildingIndex)) {
+          this.occluderHoldTimers.delete(idx);
+          continue;
+        }
+        const next = remaining - dt;
+        if (next <= 0) {
+          this.occluderHoldTimers.delete(idx);
+          if (b.occluderObjects) {
+            for (const obj of b.occluderObjects) obj.visible = true;
+          }
+        } else {
+          this.occluderHoldTimers.set(idx, next);
+          activeHidden.add(idx);
+        }
+      }
+      for (const idx of activeHidden) {
+        const b = blockers[idx];
+        if (b?.occluderObjects) {
+          for (const obj of b.occluderObjects) obj.visible = false;
+        }
+      }
+    }
   }
 
   dispose(): void {

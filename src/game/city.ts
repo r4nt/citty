@@ -262,7 +262,11 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
     halfD: number,
     minY: number,
     maxY: number,
-    buildingIndex?: number,
+    opts?: {
+      buildingIndex?: number;
+      cutawayOnly?: boolean;
+      occluderObjects?: { visible: boolean }[];
+    },
   ): void => {
     cameraBlockers.push({
       minX: cx - halfW,
@@ -271,7 +275,9 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
       maxZ: cz + halfD,
       minY,
       maxY,
-      buildingIndex,
+      buildingIndex: opts?.buildingIndex,
+      cutawayOnly: opts?.cutawayOnly,
+      occluderObjects: opts?.occluderObjects,
     });
   };
 
@@ -399,12 +405,14 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
 
       if (ch === 'T') {
         // Towering dark castle corner watchtower
-        place('tower-base', wx, 0, wz);
-        place('tower', wx, TILE_SIZE, wz);
-        place('overhang-round-railing', wx, TILE_SIZE * 1.95, wz);
-        place('tower-top', wx, TILE_SIZE * 2.1, wz);
+        const objs = [
+          place('tower-base', wx, 0, wz),
+          place('tower', wx, TILE_SIZE, wz),
+          place('overhang-round-railing', wx, TILE_SIZE * 1.95, wz),
+          place('tower-top', wx, TILE_SIZE * 2.1, wz),
+        ];
         addBox(wx, wz, solidPad, solidPad);
-        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 3.1);
+        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 3.1, { occluderObjects: objs });
       } else if (ch === 'W') {
         // Fortified castle perimeter wall + battlements
         const isNorth = row === 7;
@@ -417,88 +425,114 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
             : isWest
               ? Math.PI / 2
               : -Math.PI / 2;
-        place('wall-fortified', wx, 0, wz, wallRot);
-        place('battlement', wx, TILE_SIZE, wz, wallRot);
-        place('battlement', wx, TILE_SIZE, wz, wallRot + Math.PI);
+        const objs = [
+          place('wall-fortified', wx, 0, wz, wallRot),
+          place('battlement', wx, TILE_SIZE, wz, wallRot),
+          place('battlement', wx, TILE_SIZE, wz, wallRot + Math.PI),
+        ];
         addBox(wx, wz, solidPad, solidPad);
-        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 1.45);
+        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 1.45, { occluderObjects: objs });
       } else if (ch === 'G') {
         // Walkable castle gatehouse archway
         const eastWest = col === 7 || col === 17;
         const gateRot = eastWest ? Math.PI / 2 : 0;
-        place('wall-fortified-gate', wx, 0, wz, gateRot);
-        place('wall-fortified-window', wx, TILE_SIZE, wz, gateRot);
-        place('battlement', wx, TILE_SIZE * 2, wz, gateRot);
-        place('battlement', wx, TILE_SIZE * 2, wz, gateRot + Math.PI);
+        const objs = [
+          place('wall-fortified-gate', wx, 0, wz, gateRot),
+          place('wall-fortified-window', wx, TILE_SIZE, wz, gateRot),
+          place('battlement', wx, TILE_SIZE * 2, wz, gateRot),
+          place('battlement', wx, TILE_SIZE * 2, wz, gateRot + Math.PI),
+        ];
 
         const pillarHalfThick = TILE_SIZE * 0.13;
         const pillarOffset = TILE_SIZE * 0.37;
         if (eastWest) {
           addBox(wx, wz - pillarOffset, half, pillarHalfThick);
           addBox(wx, wz + pillarOffset, half, pillarHalfThick);
-          addCameraBlocker(wx, wz - pillarOffset, half, pillarHalfThick, 0, TILE_SIZE * 2.4);
-          addCameraBlocker(wx, wz + pillarOffset, half, pillarHalfThick, 0, TILE_SIZE * 2.4);
+          addCameraBlocker(wx, wz - pillarOffset, half, pillarHalfThick, 0, TILE_SIZE * 2.4, {
+            occluderObjects: objs,
+          });
+          addCameraBlocker(wx, wz + pillarOffset, half, pillarHalfThick, 0, TILE_SIZE * 2.4, {
+            occluderObjects: objs,
+          });
         } else {
           addBox(wx - pillarOffset, wz, pillarHalfThick, half);
           addBox(wx + pillarOffset, wz, pillarHalfThick, half);
-          addCameraBlocker(wx - pillarOffset, wz, pillarHalfThick, half, 0, TILE_SIZE * 2.4);
-          addCameraBlocker(wx + pillarOffset, wz, pillarHalfThick, half, 0, TILE_SIZE * 2.4);
+          addCameraBlocker(wx - pillarOffset, wz, pillarHalfThick, half, 0, TILE_SIZE * 2.4, {
+            occluderObjects: objs,
+          });
+          addCameraBlocker(wx + pillarOffset, wz, pillarHalfThick, half, 0, TILE_SIZE * 2.4, {
+            occluderObjects: objs,
+          });
         }
         // Overhead gatehouse arch wall (blocks high camera rays while keeping the ground arch open)
-        addCameraBlocker(wx, wz, half, half, TILE_SIZE * 0.85, TILE_SIZE * 2.4);
+        addCameraBlocker(wx, wz, half, half, TILE_SIZE * 0.85, TILE_SIZE * 2.4, {
+          occluderObjects: objs,
+        });
       } else if (ch === 'A') {
         // Spooky 1-story stone cottage with gable roof
         const rot = faceNearestPath(row, col);
-        place('wall-door', wx, 0, wz, rot);
-        place('roof', wx, TILE_SIZE, wz, rot);
+        const objs = [
+          place('wall-door', wx, 0, wz, rot),
+          place('roof', wx, TILE_SIZE, wz, rot),
+        ];
         addBox(wx, wz, solidPad, solidPad);
-        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 1.85);
+        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 1.85, { occluderObjects: objs });
       } else if (ch === 'B') {
         // 2-story painted medieval townhouse with overhang
         const rot = faceNearestPath(row, col);
-        place('wall-paint-door', wx, 0, wz, rot);
-        place('wall-paint-window', wx, TILE_SIZE, wz, rot);
-        place('roof', wx, TILE_SIZE * 2, wz, rot);
         const fwdX = -Math.sin(rot);
         const fwdZ = -Math.cos(rot);
-        place(
-          'overhang',
-          wx + fwdX * (TILE_SIZE * 0.52),
-          TILE_SIZE * 0.72,
-          wz + fwdZ * (TILE_SIZE * 0.52),
-          rot,
-        );
+        const objs = [
+          place('wall-paint-door', wx, 0, wz, rot),
+          place('wall-paint-window', wx, TILE_SIZE, wz, rot),
+          place('roof', wx, TILE_SIZE * 2, wz, rot),
+          place(
+            'overhang',
+            wx + fwdX * (TILE_SIZE * 0.52),
+            TILE_SIZE * 0.72,
+            wz + fwdZ * (TILE_SIZE * 0.52),
+            rot,
+          ),
+        ];
         addBox(wx, wz, solidPad, solidPad);
-        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 2.85);
+        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 2.85, { occluderObjects: objs });
       } else if (ch === 'C') {
         // Tall gothic tavern / guildhall with pulley crate
         const rot = faceNearestPath(row, col);
-        place('wall-fortified-door', wx, 0, wz, rot);
-        place('wall-paint-window', wx, TILE_SIZE, wz, rot);
-        place('roof', wx, TILE_SIZE * 2, wz, rot);
         const fwdX = -Math.sin(rot);
         const fwdZ = -Math.cos(rot);
-        place(
-          'pulley-crate',
-          wx + fwdX * (TILE_SIZE * 0.45),
-          TILE_SIZE * 2.15,
-          wz + fwdZ * (TILE_SIZE * 0.45),
-          rot,
-          TILE_SIZE * 0.85,
-        );
+        const objs = [
+          place('wall-fortified-door', wx, 0, wz, rot),
+          place('wall-paint-window', wx, TILE_SIZE, wz, rot),
+          place('roof', wx, TILE_SIZE * 2, wz, rot),
+          place(
+            'pulley-crate',
+            wx + fwdX * (TILE_SIZE * 0.45),
+            TILE_SIZE * 2.15,
+            wz + fwdZ * (TILE_SIZE * 0.45),
+            rot,
+            TILE_SIZE * 0.85,
+          ),
+        ];
         addBox(wx, wz, solidPad, solidPad);
-        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 2.85);
+        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 2.85, { occluderObjects: objs });
       } else if (ch === 'K') {
         // Dark keep watchtower
-        place('tower-paint-base', wx, 0, wz);
-        place('tower-paint', wx, TILE_SIZE, wz);
-        place('overhang-round', wx, TILE_SIZE * 1.95, wz);
-        place('tower-top', wx, TILE_SIZE * 2.08, wz);
+        const objs = [
+          place('tower-paint-base', wx, 0, wz),
+          place('tower-paint', wx, TILE_SIZE, wz),
+          place('overhang-round', wx, TILE_SIZE * 1.95, wz),
+          place('tower-top', wx, TILE_SIZE * 2.08, wz),
+        ];
         addBox(wx, wz, solidPad, solidPad);
-        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 3.1);
+        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 3.1, { occluderObjects: objs });
       } else if (ch === 'S') {
         // Open timber frame / archway over West Old Town alley
-        place('structure', wx, 0, wz, 0);
+        const arch = place('structure', wx, 0, wz, 0);
+        addCameraBlocker(wx, wz, half, half, TILE_SIZE * 0.7, TILE_SIZE * 1.4, {
+          cutawayOnly: true,
+          occluderObjects: [arch],
+        });
       } else if (ch === 'L') {
         // Flickering medieval street lantern post placed neatly toward cell edge
         const isGraveyard = row >= 19;
@@ -602,7 +636,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
       } else if (ch === 'U') {
         // Ruined Chapel Centerpiece — walkable gothic archway + eerie ghostly beacon!
         place('floor', wx, 0, wz, 0);
-        place('wall-gate', wx, 0, wz, 0);
+        const chapelArch = place('wall-gate', wx, 0, wz, 0);
         const eerieLight = new THREE.PointLight(0x5effc4, 4.6, 26, 1.5);
         eerieLight.position.set(wx, 2.4, wz);
         group.add(eerieLight);
@@ -618,14 +652,24 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
         const pillarOffset = TILE_SIZE * 0.37;
         addBox(wx - pillarOffset, wz, pillarHalfThick, half);
         addBox(wx + pillarOffset, wz, pillarHalfThick, half);
-        addCameraBlocker(wx - pillarOffset, wz, pillarHalfThick, half, 0, TILE_SIZE * 1.25);
-        addCameraBlocker(wx + pillarOffset, wz, pillarHalfThick, half, 0, TILE_SIZE * 1.25);
-        addCameraBlocker(wx, wz, half, half, TILE_SIZE * 0.8, TILE_SIZE * 1.35);
+        addCameraBlocker(wx - pillarOffset, wz, pillarHalfThick, half, 0, TILE_SIZE * 1.25, {
+          occluderObjects: [chapelArch],
+        });
+        addCameraBlocker(wx + pillarOffset, wz, pillarHalfThick, half, 0, TILE_SIZE * 1.25, {
+          occluderObjects: [chapelArch],
+        });
+        addCameraBlocker(wx, wz, half, half, TILE_SIZE * 0.8, TILE_SIZE * 1.35, {
+          occluderObjects: [chapelArch],
+        });
       } else if (ch === 't') {
         // Tall dark woodland tree
         const rot = ((row * 7 + col * 3) % 8) * (Math.PI / 4);
-        place('tree-large', wx, GROUND_Y - 0.18, wz, rot, TILE_SIZE * 1.05);
+        const treeObj = place('tree-large', wx, GROUND_Y - 0.18, wz, rot, TILE_SIZE * 1.05);
         addBox(wx, wz, 0.65, 0.65);
+        addCameraBlocker(wx, wz, 1.35, 1.35, 0.8, 7.2, {
+          cutawayOnly: true,
+          occluderObjects: [treeObj],
+        });
       } else if (ch === 's') {
         // Spooky woodland shrub
         const rot = ((row * 5 + col * 2) % 8) * (Math.PI / 4);
@@ -660,6 +704,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
       minY: 0,
       maxY: TILE_SIZE * 2.25,
       buildingIndex: bIdx,
+      occluderObjects: [building.roofGroup, ...building.walls.map((w) => w.group)],
     });
   }
 
