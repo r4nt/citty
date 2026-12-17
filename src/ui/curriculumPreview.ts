@@ -28,6 +28,7 @@ import {
   getMonsterAffinity,
   getSpellAffinity,
   MonsterAffinityProfile,
+  pickAutoAdjustedBattleSpell,
   pickNextBossWeakness,
   SpellAffinityKind,
 } from '../math/scaling';
@@ -186,6 +187,7 @@ export class CurriculumPreviewUI {
   private bossMistakesLeft = 2;
   private bossShieldedTracks: SkillTrackId[] = [];
   private bossWeakTrack: SkillTrackId = 'add-sub';
+  private lastBattleSpellId: string | null = null;
   private battleOutcome: 'playing' | 'won' | 'overkill' | 'lost-turns' | 'lost-mistakes' = 'playing';
   private battleFeedback: { kind: 'error' | 'info' | 'success'; text: string } | null = null;
 
@@ -328,6 +330,18 @@ export class CurriculumPreviewUI {
   private startBattle(): void {
     this.battleOutcome = 'playing';
     this.battleFeedback = null;
+    const summaries = this.pacing.getTrackSummaries(CURRICULUM_SPELLS);
+    const learnedCandidates = CURRICULUM_SPELLS.map((spell, spellIndex) => ({
+      spell,
+      spellIndex,
+      savedIntensity: this.pacing.getIntensity(spell.id),
+    })).filter(({ spell }) => this.pacing.learnedSpellIds.has(spell.id));
+    const fallbackCandidates = summaries.map((s) => ({
+      spell: s.currentSpell,
+      spellIndex: s.currentSpellIndex,
+      savedIntensity: s.progress.intensity,
+    }));
+
     if (this.battleMode === 'boss') {
       const boss = BOSS_PRESETS[this.bossIdx];
       const cfg = computeDiverseBossConfig(
@@ -341,6 +355,40 @@ export class CurriculumPreviewUI {
       this.bossShieldedTracks = [];
       const eligible = this.pacing.getBossEligibleTracks(CURRICULUM_SPELLS);
       this.bossWeakTrack = pickNextBossWeakness([], eligible);
+      const paceTarget = Math.ceil(cfg.maxHp / Math.max(1, cfg.maxTurns));
+      const picked = pickAutoAdjustedBattleSpell({
+        learnedCandidates,
+        fallbackCandidates,
+        affinity: { weakTracks: [this.bossWeakTrack], immuneTracks: [] },
+        targetPower: paceTarget,
+        overkillTarget: paceTarget,
+        isBoss: true,
+        lastSpellId: this.lastBattleSpellId,
+      });
+      this.battleSpellIdx = picked.spellIndex;
+      this.battleIntensity = picked.intensity;
+      this.lastBattleSpellId = CURRICULUM_SPELLS[picked.spellIndex]?.id ?? null;
+    } else {
+      const preset = MONSTER_PRESETS[this.monsterIdx];
+      const life = computeThemedMonsterLife(
+        preset.archetype,
+        preset.powerScale,
+        preset.baseLife,
+        this.pacing.getTrackPowerMap(CURRICULUM_SPELLS),
+      );
+      const overkillThreshold = Math.max(life + 2, Math.round(life * 1.25));
+      const picked = pickAutoAdjustedBattleSpell({
+        learnedCandidates,
+        fallbackCandidates,
+        affinity: getMonsterAffinity(preset.archetype),
+        targetPower: life,
+        overkillTarget: overkillThreshold,
+        isBoss: false,
+        lastSpellId: this.lastBattleSpellId,
+      });
+      this.battleSpellIdx = picked.spellIndex;
+      this.battleIntensity = picked.intensity;
+      this.lastBattleSpellId = CURRICULUM_SPELLS[picked.spellIndex]?.id ?? null;
     }
     this.battleRiddle = null;
     this.render();

@@ -351,7 +351,9 @@ export function pickAutoAdjustedBattleSpell(opts: {
 
   const learnedList = Array.from(bestPerTrack.values());
 
-  const chooseRandom = <T extends { spell: SpellDef; spellIndex: number; adj: { intensity: IntensityLevel } }>(
+  const chooseWeightedRandom = <
+    T extends { spell: SpellDef; spellIndex: number; aff: SpellAffinityKind; adj: { intensity: IntensityLevel } },
+  >(
     pool: T[],
   ): AutoBattleSpellPick => {
     const nonRepeat =
@@ -359,27 +361,33 @@ export function pickAutoAdjustedBattleSpell(opts: {
         ? pool.filter((x) => x.spell.id !== opts.lastSpellId)
         : pool;
     const finalPool = nonRepeat.length > 0 ? nonRepeat : pool;
-    const picked = finalPool[Math.floor(rng() * finalPool.length) % finalPool.length];
-    return { spellIndex: picked.spellIndex, intensity: picked.adj.intensity };
+    // Give 💥 Weak tracks a 2x weight while still rotating freely across ALL viable learned tracks!
+    const weights = finalPool.map((x) => (x.aff === 'weak' ? 2 : 1));
+    const totalW = weights.reduce((a, b) => a + b, 0);
+    let roll = (rng() % 1 + 1) % 1 * totalW;
+    for (let i = 0; i < finalPool.length; i++) {
+      roll -= weights[i];
+      if (roll <= 0) {
+        return { spellIndex: finalPool[i].spellIndex, intensity: finalPool[i].adj.intensity };
+      }
+    }
+    const last = finalPool[finalPool.length - 1];
+    return { spellIndex: last.spellIndex, intensity: last.adj.intensity };
   };
 
   if (learnedList.length > 0) {
-    // Tier 1: Learned spells hitting 💥 Weakness that meet targetPower!
-    const weakViable = learnedList.filter((x) => x.aff === 'weak' && x.adj.meetsTarget);
-    if (weakViable.length > 0) return chooseRandom(weakViable);
-
-    // Tier 2: ANY non-immune learned spell that meets targetPower (auto-adjusted for maximum impact!)
+    // Pool ALL viable non-immune learned tracks (auto-adjusted up to +2 Overload) so a single
+    // weak track never locks out all your other learned spells!
     const anyViable = learnedList.filter((x) => x.adj.meetsTarget);
-    if (anyViable.length > 0) return chooseRandom(anyViable);
+    if (anyViable.length > 0) return chooseWeightedRandom(anyViable);
 
-    // Tier 3: On bosses, prefer weak learned spells even if below average per-turn pace (2x boost helps!)
+    // If none meet targetPower yet, prefer 💥 Weak learned tracks, otherwise strongest learned tracks
     const weakAny = learnedList.filter((x) => x.aff === 'weak');
-    if (weakAny.length > 0) return chooseRandom(weakAny);
+    if (weakAny.length > 0) return chooseWeightedRandom(weakAny);
 
-    // Tier 4: Otherwise pick among the strongest non-immune learned spells
     const maxPower = Math.max(...learnedList.map((x) => x.adj.power));
-    const topLearned = learnedList.filter((x) => x.adj.power >= Math.round(maxPower * 0.8));
-    return chooseRandom(topLearned);
+    const topLearned = learnedList.filter((x) => x.adj.power >= Math.round(maxPower * 0.75));
+    return chooseWeightedRandom(topLearned);
   }
 
   // Fallback if EVERY learned spell is 🛡️ Immune to this enemy: pick a 💥 Weak (or unshielded) track!
@@ -399,8 +407,8 @@ export function pickAutoAdjustedBattleSpell(opts: {
     .filter((c) => c.aff !== 'immune');
 
   const weakFallback = nonImmuneFallback.filter((c) => c.aff === 'weak');
-  if (weakFallback.length > 0) return chooseRandom(weakFallback);
-  if (nonImmuneFallback.length > 0) return chooseRandom(nonImmuneFallback);
+  if (weakFallback.length > 0) return chooseWeightedRandom(weakFallback);
+  if (nonImmuneFallback.length > 0) return chooseWeightedRandom(nonImmuneFallback);
 
   const first = opts.learnedCandidates[0] ?? opts.fallbackCandidates[0];
   return { spellIndex: first?.spellIndex ?? 0, intensity: 0 };

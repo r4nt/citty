@@ -933,11 +933,30 @@ export class StoryModalUI {
     overkillTarget: number,
     isBoss: boolean,
   ): { spellIndex: number; intensity: IntensityLevel } {
-    const learnedCandidates = learned.map((spellIndex) => {
+    const summaries = this.pacing.getTrackSummaries(CURRICULUM_SPELLS);
+    const learnedMap = new Map<number, { spell: SpellDef; spellIndex: number; savedIntensity: IntensityLevel }>();
+    for (const spellIndex of learned) {
       const spell = CURRICULUM_SPELLS[spellIndex];
-      return { spell, spellIndex, savedIntensity: this.pacing.getIntensity(spell.id) };
-    });
-    const fallbackCandidates = this.pacing.getTrackSummaries(CURRICULUM_SPELLS).map((s) => ({
+      learnedMap.set(spellIndex, {
+        spell,
+        spellIndex,
+        savedIntensity: this.pacing.getIntensity(spell.id),
+      });
+    }
+    // Also include current adaptive rung of any track the player has practiced/progressed in!
+    for (const s of summaries) {
+      if (s.progress.trials > 0 || s.progress.rungIndex > 0) {
+        if (!learnedMap.has(s.currentSpellIndex)) {
+          learnedMap.set(s.currentSpellIndex, {
+            spell: s.currentSpell,
+            spellIndex: s.currentSpellIndex,
+            savedIntensity: s.progress.intensity,
+          });
+        }
+      }
+    }
+    const learnedCandidates = Array.from(learnedMap.values());
+    const fallbackCandidates = summaries.map((s) => ({
       spell: s.currentSpell,
       spellIndex: s.currentSpellIndex,
       savedIntensity: s.progress.intensity,
@@ -2452,6 +2471,7 @@ export class StoryModalUI {
             isBoss: false,
           });
           const overkill = castPower >= overkillThreshold;
+          this.pacing.learnedSpellIds.add(spell.id);
           this.pacing.addSparks(overkill ? 3 : 1);
           this.defeatedMonsterCount += 1;
           if (this.currentChapter === 2) {
@@ -2718,6 +2738,8 @@ export class StoryModalUI {
           m.hp = Math.max(0, m.hp - castPower);
           m.turnsLeft -= 1;
           m.riddle = null;
+          this.pacing.learnedSpellIds.add(spell.id);
+          this.pacing.save();
           this.callbacks.onMiniBossHitVisual(m.shardId);
           this.callbacks.onSoundSuccess();
           if (m.hp <= 0) {
@@ -3104,6 +3126,8 @@ export class StoryModalUI {
           m.hp = Math.max(0, m.hp - castPower);
           m.turnsLeft -= 1;
           m.riddle = null;
+          this.pacing.learnedSpellIds.add(spell.id);
+          this.pacing.save();
           if (isCh2) this.callbacks.onChapter2BossHitVisual();
           else this.callbacks.onBossHitVisual();
           this.callbacks.onSoundSuccess();

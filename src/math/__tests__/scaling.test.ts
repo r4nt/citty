@@ -260,5 +260,21 @@ describe('Monster, Mini-Boss & Endboss Scaling Invariants', () => {
     });
     expect(divOnlyPick.spellIndex).toBe(divCand.spellIndex);
     expect(divOnlyPick.intensity).toBe(2);
+
+    // 4. Regression: if only 1 weak learned track exists (Add/Sub vs Slime) alongside another viable neutral
+    //    learned track (Division), fighting two Slimes back-to-back MUST NOT repeat the same spell!
+    const addSubCand = byId('g3-written-sub'); // base 14 (weak vs slime)
+    const slimeAff = getMonsterAffinity('slime');
+    const slimePick1 = pickAutoAdjustedBattleSpell({
+      learnedCandidates: [addSubCand, divCand],
+      fallbackCandidates: [],
+      affinity: slimeAff,
+      targetPower: 12,
+      overkillTarget: 15,
+      isBoss: false,
+      lastSpellId: addSubCand.spell.id,
+      rng: () => 0.0,
+    });
+    expect(slimePick1.spellIndex).toBe(divCand.spellIndex);
   });
 });
