@@ -5,6 +5,7 @@ import { computeThemedMonsterLife, getMonsterAffinity } from '../math/scaling';
 import type { MathBranch } from '../math/types';
 import { AssetLibrary } from './assets';
 import { SoundFX } from './audio';
+import { computeOccludedCameraDistance } from './cameraOcclusion';
 import { buildCity, BuiltCity, GROUND_Y } from './city';
 import type { CodeLockId, ShardId } from './creatures';
 import { KittyAppearance, KittyCharacter } from './kitty';
@@ -1257,23 +1258,41 @@ export class CittyGame {
     const desiredPitch = this.isInsideBuilding
       ? Math.max(this.camPitch, 0.7)
       : this.camPitch;
-    this.effectiveCamDistance = THREE.MathUtils.lerp(
-      this.effectiveCamDistance,
-      desiredDistance,
-      Math.min(1, dt * 6),
-    );
     this.effectiveCamPitch = THREE.MathUtils.lerp(
       this.effectiveCamPitch,
       desiredPitch,
       Math.min(1, dt * 6),
     );
 
-    const horiz = Math.cos(this.effectiveCamPitch) * this.effectiveCamDistance;
-    const vert = Math.sin(this.effectiveCamPitch) * this.effectiveCamDistance;
+    const cosPitch = Math.cos(this.effectiveCamPitch);
+    const sinPitch = Math.sin(this.effectiveCamPitch);
+    const dirX = Math.sin(this.camYaw) * cosPitch;
+    const dirY = sinPitch;
+    const dirZ = Math.cos(this.camYaw) * cosPitch;
+
+    // 3D spring-arm wall occlusion: pulls camera cleanly in front of city walls/buildings blocking sightline!
+    const safeDistance = this.city
+      ? computeOccludedCameraDistance(
+          this.camTarget,
+          { x: dirX, y: dirY, z: dirZ },
+          desiredDistance,
+          this.city.cameraBlockers,
+          this.activeBuildingIndex,
+        )
+      : desiredDistance;
+
+    // Fast pull-in so walls never obscure kitty; smooth pull-out once the street opens up
+    const distRate = safeDistance < this.effectiveCamDistance ? 18 : 5.5;
+    this.effectiveCamDistance = THREE.MathUtils.lerp(
+      this.effectiveCamDistance,
+      safeDistance,
+      Math.min(1, dt * distRate),
+    );
+
     const camPos = new THREE.Vector3(
-      this.camTarget.x + Math.sin(this.camYaw) * horiz,
-      this.camTarget.y + vert,
-      this.camTarget.z + Math.cos(this.camYaw) * horiz,
+      this.camTarget.x + dirX * this.effectiveCamDistance,
+      Math.max(GROUND_Y + 0.65, this.camTarget.y + dirY * this.effectiveCamDistance),
+      this.camTarget.z + dirZ * this.effectiveCamDistance,
     );
 
     this.camera.position.copy(camPos);

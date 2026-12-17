@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AssetLibrary, ModelKey } from './assets';
+import type { CameraBlockerBox } from './cameraOcclusion';
 import {
   ArcaneCodeLock,
   Chapter2CageBoss,
@@ -56,6 +57,8 @@ export interface WispEntity {
 export interface BuiltCity {
   group: THREE.Group;
   colliders: BoxCollider[];
+  /** 3D AABBs of tall solid walls, towers & buildings for smooth camera wall-occlusion. */
+  cameraBlockers: CameraBlockerBox[];
   clouds: CloudEntity[];
   lanterns: LanternEntity[];
   wisps: WispEntity[];
@@ -204,6 +207,7 @@ const HERO_LANTERN_CELLS = new Set<string>([
 export function buildCity(assets: AssetLibrary): BuiltCity {
   const group = new THREE.Group();
   const colliders: BoxCollider[] = [];
+  const cameraBlockers: CameraBlockerBox[] = [];
   const clouds: CloudEntity[] = [];
   const lanterns: LanternEntity[] = [];
   const wisps: WispEntity[] = [];
@@ -248,6 +252,26 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
       minZ: cz - halfD,
       maxZ: cz + halfD,
       topY,
+    });
+  };
+
+  const addCameraBlocker = (
+    cx: number,
+    cz: number,
+    halfW: number,
+    halfD: number,
+    minY: number,
+    maxY: number,
+    buildingIndex?: number,
+  ): void => {
+    cameraBlockers.push({
+      minX: cx - halfW,
+      maxX: cx + halfW,
+      minZ: cz - halfD,
+      maxZ: cz + halfD,
+      minY,
+      maxY,
+      buildingIndex,
     });
   };
 
@@ -380,6 +404,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
         place('overhang-round-railing', wx, TILE_SIZE * 1.95, wz);
         place('tower-top', wx, TILE_SIZE * 2.1, wz);
         addBox(wx, wz, solidPad, solidPad);
+        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 3.1);
       } else if (ch === 'W') {
         // Fortified castle perimeter wall + battlements
         const isNorth = row === 7;
@@ -396,6 +421,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
         place('battlement', wx, TILE_SIZE, wz, wallRot);
         place('battlement', wx, TILE_SIZE, wz, wallRot + Math.PI);
         addBox(wx, wz, solidPad, solidPad);
+        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 1.45);
       } else if (ch === 'G') {
         // Walkable castle gatehouse archway
         const eastWest = col === 7 || col === 17;
@@ -410,16 +436,23 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
         if (eastWest) {
           addBox(wx, wz - pillarOffset, half, pillarHalfThick);
           addBox(wx, wz + pillarOffset, half, pillarHalfThick);
+          addCameraBlocker(wx, wz - pillarOffset, half, pillarHalfThick, 0, TILE_SIZE * 2.4);
+          addCameraBlocker(wx, wz + pillarOffset, half, pillarHalfThick, 0, TILE_SIZE * 2.4);
         } else {
           addBox(wx - pillarOffset, wz, pillarHalfThick, half);
           addBox(wx + pillarOffset, wz, pillarHalfThick, half);
+          addCameraBlocker(wx - pillarOffset, wz, pillarHalfThick, half, 0, TILE_SIZE * 2.4);
+          addCameraBlocker(wx + pillarOffset, wz, pillarHalfThick, half, 0, TILE_SIZE * 2.4);
         }
+        // Overhead gatehouse arch wall (blocks high camera rays while keeping the ground arch open)
+        addCameraBlocker(wx, wz, half, half, TILE_SIZE * 0.85, TILE_SIZE * 2.4);
       } else if (ch === 'A') {
         // Spooky 1-story stone cottage with gable roof
         const rot = faceNearestPath(row, col);
         place('wall-door', wx, 0, wz, rot);
         place('roof', wx, TILE_SIZE, wz, rot);
         addBox(wx, wz, solidPad, solidPad);
+        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 1.85);
       } else if (ch === 'B') {
         // 2-story painted medieval townhouse with overhang
         const rot = faceNearestPath(row, col);
@@ -436,6 +469,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
           rot,
         );
         addBox(wx, wz, solidPad, solidPad);
+        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 2.85);
       } else if (ch === 'C') {
         // Tall gothic tavern / guildhall with pulley crate
         const rot = faceNearestPath(row, col);
@@ -453,6 +487,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
           TILE_SIZE * 0.85,
         );
         addBox(wx, wz, solidPad, solidPad);
+        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 2.85);
       } else if (ch === 'K') {
         // Dark keep watchtower
         place('tower-paint-base', wx, 0, wz);
@@ -460,6 +495,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
         place('overhang-round', wx, TILE_SIZE * 1.95, wz);
         place('tower-top', wx, TILE_SIZE * 2.08, wz);
         addBox(wx, wz, solidPad, solidPad);
+        addCameraBlocker(wx, wz, half, half, 0, TILE_SIZE * 3.1);
       } else if (ch === 'S') {
         // Open timber frame / archway over West Old Town alley
         place('structure', wx, 0, wz, 0);
@@ -582,6 +618,9 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
         const pillarOffset = TILE_SIZE * 0.37;
         addBox(wx - pillarOffset, wz, pillarHalfThick, half);
         addBox(wx + pillarOffset, wz, pillarHalfThick, half);
+        addCameraBlocker(wx - pillarOffset, wz, pillarHalfThick, half, 0, TILE_SIZE * 1.25);
+        addCameraBlocker(wx + pillarOffset, wz, pillarHalfThick, half, 0, TILE_SIZE * 1.25);
+        addCameraBlocker(wx, wz, half, half, TILE_SIZE * 0.8, TILE_SIZE * 1.35);
       } else if (ch === 't') {
         // Tall dark woodland tree
         const rot = ((row * 7 + col * 3) % 8) * (Math.PI / 4);
@@ -612,6 +651,16 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
       colliders,
     );
     buildings.push(building);
+    const bIdx = buildings.length - 1;
+    cameraBlockers.push({
+      minX: building.bounds.minX - 0.2,
+      maxX: building.bounds.maxX + 0.2,
+      minZ: building.bounds.minZ - 0.2,
+      maxZ: building.bounds.maxZ + 0.2,
+      minY: 0,
+      maxY: TILE_SIZE * 2.25,
+      buildingIndex: bIdx,
+    });
   }
 
   // Dense outer haunted forest ring beyond the playable map boundary
@@ -1031,6 +1080,7 @@ export function buildCity(assets: AssetLibrary): BuiltCity {
   return {
     group,
     colliders,
+    cameraBlockers,
     clouds,
     lanterns,
     wisps,
