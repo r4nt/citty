@@ -53,6 +53,7 @@ import {
   renderBranchingPathsStrip,
   renderCharacterLessonStage,
   renderCollapsibleTrackPicker,
+  renderGradeRangeControl,
   renderImmuneGate,
   renderPracticeModeToggle,
 } from './lessonStage';
@@ -135,6 +136,7 @@ export interface CurriculumPreviewCallbacks {
   onSoundClick?: () => void;
   onRestartStory?: () => void;
   onJumpChapter?: (preset: ChapterJumpPreset) => void;
+  onGradeRangeChanged?: () => void;
   getMapSnapshot?: () => TownMapSnapshot | null;
 }
 
@@ -296,6 +298,10 @@ export class CurriculumPreviewUI {
 
   private startLesson(spellIndex: number, startAtDummy = false, intensity?: IntensityLevel): void {
     this.activeSpellIndex = Math.max(0, Math.min(CURRICULUM_SPELLS.length - 1, spellIndex));
+    if (!this.pacing.isSpellInGradeRange(CURRICULUM_SPELLS[this.activeSpellIndex])) {
+      const firstAllowed = CURRICULUM_SPELLS.findIndex((s) => this.pacing.isSpellInGradeRange(s));
+      if (firstAllowed >= 0) this.activeSpellIndex = firstAllowed;
+    }
     const spell = CURRICULUM_SPELLS[this.activeSpellIndex];
     this.currentIntensity = intensity ?? this.pacing.getIntensity(spell.id);
     this.cardIndex = 0;
@@ -318,6 +324,10 @@ export class CurriculumPreviewUI {
   }
 
   private enterDummyStage(): void {
+    if (!this.pacing.isSpellInGradeRange(CURRICULUM_SPELLS[this.activeSpellIndex])) {
+      const firstAllowed = CURRICULUM_SPELLS.findIndex((s) => this.pacing.isSpellInGradeRange(s));
+      if (firstAllowed >= 0) this.activeSpellIndex = firstAllowed;
+    }
     const spell = CURRICULUM_SPELLS[this.activeSpellIndex];
     this.stage = 'dummy';
     this.currentRiddle = this.generateDummyRiddle(spell, this.currentIntensity);
@@ -331,11 +341,15 @@ export class CurriculumPreviewUI {
     this.battleOutcome = 'playing';
     this.battleFeedback = null;
     const summaries = this.pacing.getTrackSummaries(CURRICULUM_SPELLS);
+    const availableTracks = summaries.map((s) => s.track.id);
     const learnedCandidates = CURRICULUM_SPELLS.map((spell, spellIndex) => ({
       spell,
       spellIndex,
       savedIntensity: this.pacing.getIntensity(spell.id),
-    })).filter(({ spell }) => this.pacing.learnedSpellIds.has(spell.id));
+    })).filter(
+      ({ spell }) =>
+        this.pacing.learnedSpellIds.has(spell.id) && this.pacing.isSpellInGradeRange(spell),
+    );
     const fallbackCandidates = summaries.map((s) => ({
       spell: s.currentSpell,
       spellIndex: s.currentSpellIndex,
@@ -380,7 +394,7 @@ export class CurriculumPreviewUI {
       const picked = pickAutoAdjustedBattleSpell({
         learnedCandidates,
         fallbackCandidates,
-        affinity: getMonsterAffinity(preset.archetype),
+        affinity: getMonsterAffinity(preset.archetype, availableTracks),
         targetPower: life,
         overkillTarget: overkillThreshold,
         isBoss: false,
@@ -440,6 +454,36 @@ export class CurriculumPreviewUI {
     }
 
     this.bodyEl.innerHTML = '';
+    if (!this.showInsights && this.activeTab !== 'map') {
+      this.bodyEl.appendChild(
+        renderGradeRangeControl({
+          minGrade: this.pacing.minGrade,
+          maxGrade: this.pacing.maxGrade,
+          variant: 'inline',
+          onChange: (lo, hi) => {
+            this.callbacks.onSoundClick?.();
+            this.pacing.setGradeRange(lo, hi, CURRICULUM_SPELLS);
+            if (!this.pacing.isSpellInGradeRange(CURRICULUM_SPELLS[this.activeSpellIndex])) {
+              this.activeSpellIndex = this.pacing.cursorIndex;
+              this.currentRiddle = null;
+              this.cardIndex = 0;
+            }
+            if (
+              typeof this.browserGradeFilter === 'number' &&
+              (this.browserGradeFilter < lo || this.browserGradeFilter > hi)
+            ) {
+              this.browserGradeFilter = 'all';
+            }
+            this.callbacks.onGradeRangeChanged?.();
+            if (this.activeTab === 'battle') {
+              this.startBattle();
+              return;
+            }
+            this.render();
+          },
+        }),
+      );
+    }
     if (this.showInsights) {
       this.renderInsightsTab();
     } else if (this.activeTab === 'map') {
@@ -492,8 +536,9 @@ export class CurriculumPreviewUI {
     const wrap = document.createElement('div');
     wrap.className = 'intensity-dial';
 
-    const downStep = stepInsideTrack(spell.id, intensity, -1);
-    const upStep = stepInsideTrack(spell.id, intensity, 1);
+    const allowedIds = this.pacing.getAllowedSpellIds(CURRICULUM_SPELLS);
+    const downStep = stepInsideTrack(spell.id, intensity, -1, allowedIds);
+    const upStep = stepInsideTrack(spell.id, intensity, 1, allowedIds);
     const canStepDown =
       downStep.spellId !== spell.id || downStep.intensity !== intensity;
     const canStepUp = upStep.spellId !== spell.id || upStep.intensity !== intensity;
@@ -538,6 +583,10 @@ export class CurriculumPreviewUI {
 
   private renderAdaptiveTab(): void {
     const lang = getLang();
+    if (!this.pacing.isSpellInGradeRange(CURRICULUM_SPELLS[this.activeSpellIndex])) {
+      const firstAllowed = CURRICULUM_SPELLS.findIndex((s) => this.pacing.isSpellInGradeRange(s));
+      if (firstAllowed >= 0) this.activeSpellIndex = firstAllowed;
+    }
     const spell = CURRICULUM_SPELLS[this.activeSpellIndex];
     const activeTrackInfo = getTrackForSpellId(spell.id);
 
@@ -662,6 +711,7 @@ export class CurriculumPreviewUI {
       },
       onTryDummy: () => this.enterDummyStage(),
       learnedSpellIds: this.pacing.learnedSpellIds,
+      allowedSpellIds: this.pacing.getAllowedSpellIds(CURRICULUM_SPELLS),
       onSoundSuccess: () => this.callbacks.onSoundSuccess?.(),
       onRegisterInput: (handle) => {
         this.activeInput = handle;
@@ -849,7 +899,8 @@ export class CurriculumPreviewUI {
     dummyFoot.appendChild(tooHardDummyBtn);
     container.appendChild(dummyFoot);
 
-    const posAtDummy = getTrackLinearStep(spell.id, this.currentIntensity);
+    const allowedIdsAtDummy = this.pacing.getAllowedSpellIds(CURRICULUM_SPELLS);
+    const posAtDummy = getTrackLinearStep(spell.id, this.currentIntensity, allowedIdsAtDummy);
     if (posAtDummy && posAtDummy.linearIndex >= posAtDummy.totalSteps - 1) {
       const branchBar = renderBranchingPathsStrip(
         spell.id,
@@ -858,6 +909,7 @@ export class CurriculumPreviewUI {
           this.callbacks.onSoundClick?.();
           this.startLesson(nextGlobalIdx, false, 0);
         },
+        allowedIdsAtDummy,
       );
       if (branchBar) container.appendChild(branchBar);
     }
@@ -944,19 +996,24 @@ export class CurriculumPreviewUI {
   }
 
   private renderGraphTab(): void {
+    const visibleSpells = CURRICULUM_SPELLS.filter((s) => this.pacing.isSpellInGradeRange(s));
     const graphEl = renderInteractiveSkillGraph(
-      CURRICULUM_SPELLS,
+      visibleSpells,
       this.pacing.learnedSpellIds,
       this.pacing.spellRatings,
       {
-        onLearnSpell: (spellIndex) => {
+        onLearnSpell: (localIndex) => {
+          const sp = visibleSpells[localIndex];
+          const globalIdx = sp ? findGlobalSpellIndex(CURRICULUM_SPELLS, sp.id) : 0;
           this.activeTab = 'adaptive';
-          this.startLesson(spellIndex, false);
+          this.startLesson(Math.max(0, globalIdx), false);
         },
-        onPracticeDummy: (spellIndex, wordProblemOnly) => {
+        onPracticeDummy: (localIndex, wordProblemOnly) => {
+          const sp = visibleSpells[localIndex];
+          const globalIdx = sp ? findGlobalSpellIndex(CURRICULUM_SPELLS, sp.id) : 0;
           this.activeTab = 'adaptive';
-          this.activeSpellIndex = spellIndex;
-          const spell = CURRICULUM_SPELLS[spellIndex];
+          this.activeSpellIndex = Math.max(0, globalIdx);
+          const spell = CURRICULUM_SPELLS[this.activeSpellIndex];
           this.currentIntensity = this.pacing.getIntensity(spell.id);
           this.practiceStoryMode = Boolean(wordProblemOnly && hasWordProblem(spell.id));
           this.cardIndex = 0;
@@ -1148,13 +1205,14 @@ export class CurriculumPreviewUI {
 
   private renderBrowserTab(): void {
     const lang = getLang();
+    const inRangeSpells = CURRICULUM_SPELLS.filter((s) => this.pacing.isSpellInGradeRange(s));
 
     // 1. Math Class filter chips (All + 6 clear Math Classes: Algebra, Arithmetic, Fractions, Geometry, Measures, Data)
     const classRow = document.createElement('div');
     classRow.className = 'preview-tier-row browser-class-row';
 
     const countByClass = new Map<MathTopicClass, number>();
-    for (const s of CURRICULUM_SPELLS) {
+    for (const s of inRangeSpells) {
       const c = getMathTopicClass(s);
       countByClass.set(c, (countByClass.get(c) ?? 0) + 1);
     }
@@ -1165,8 +1223,8 @@ export class CurriculumPreviewUI {
     allClassBtn.style.flex = '0 0 auto';
     allClassBtn.textContent =
       lang === 'de'
-        ? `Alle Gebiete (${CURRICULUM_SPELLS.length})`
-        : `All Topics (${CURRICULUM_SPELLS.length})`;
+        ? `Alle Gebiete (${inRangeSpells.length})`
+        : `All Topics (${inRangeSpells.length})`;
     allClassBtn.addEventListener('click', () => {
       this.browserClassFilter = 'all';
       this.render();
@@ -1175,6 +1233,7 @@ export class CurriculumPreviewUI {
 
     for (const meta of MATH_TOPIC_CLASSES) {
       const cnt = countByClass.get(meta.id) ?? 0;
+      if (cnt === 0) continue;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `mini-btn ${this.browserClassFilter === meta.id ? 'mini-btn-primary' : ''}`;
@@ -1188,10 +1247,13 @@ export class CurriculumPreviewUI {
     }
     this.bodyEl.appendChild(classRow);
 
-    // 2. Grade filter + Sort/Group-By toggle row
+    // 2. Grade filter + Sort/Group-By toggle row (dynamically scoped to [minGrade..maxGrade]!)
     const filterRow = document.createElement('div');
     filterRow.className = 'preview-tier-row';
-    const filterOptions: (number | 'all')[] = ['all', 1, 2, 3, 4, 5, 6, 7];
+    const filterOptions: (number | 'all')[] = ['all'];
+    for (let g = this.pacing.minGrade; g <= this.pacing.maxGrade; g++) {
+      filterOptions.push(g);
+    }
     for (const opt of filterOptions) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1235,6 +1297,7 @@ export class CurriculumPreviewUI {
       topicClass: getMathTopicClass(spell),
     })).filter(
       (item) =>
+        this.pacing.isSpellInGradeRange(item.spell) &&
         (this.browserGradeFilter === 'all' || item.spell.grade === this.browserGradeFilter) &&
         (this.browserClassFilter === 'all' || item.topicClass === this.browserClassFilter),
     );
@@ -1381,6 +1444,7 @@ export class CurriculumPreviewUI {
 
     // Enemy Status Card + Affinity Strip
     const trackPowers = this.pacing.getTrackPowerMap(CURRICULUM_SPELLS);
+    const availableTracks = Array.from(trackPowers.keys());
     const activeMonsterPreset = MONSTER_PRESETS[this.monsterIdx];
     const monsterLife = computeThemedMonsterLife(
       activeMonsterPreset.archetype,
@@ -1391,7 +1455,7 @@ export class CurriculumPreviewUI {
     const monsterOverkillThreshold = Math.max(monsterLife + 2, Math.round(monsterLife * 1.25));
     const battleAffinity: MonsterAffinityProfile =
       this.battleMode === 'monster'
-        ? getMonsterAffinity(activeMonsterPreset.archetype)
+        ? getMonsterAffinity(activeMonsterPreset.archetype, availableTracks)
         : { weakTracks: [this.bossWeakTrack], immuneTracks: this.bossShieldedTracks };
     const isBossBattle = this.battleMode === 'boss';
 

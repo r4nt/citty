@@ -277,4 +277,63 @@ describe('Monster, Mini-Boss & Endboss Scaling Invariants', () => {
     });
     expect(slimePick1.spellIndex).toBe(divCand.spellIndex);
   });
+
+  it('supports every single (minGrade, maxGrade) pair 1..7 without soft-locks in tracks, choices, or monster affinities', () => {
+    const store = new Map<string, string>();
+    const prevStorage = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+        removeItem: (k: string) => store.delete(k),
+        clear: () => store.clear(),
+      },
+    });
+    try {
+      const archetypes = ['slime', 'bat', 'lantern', 'rat', 'crab', 'spider', 'imp', 'pumpkin'];
+      for (let lo = 1; lo <= 7; lo++) {
+        for (let hi = lo; hi <= 7; hi++) {
+          const pacing = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
+          pacing.reset();
+          pacing.setGradeRange(lo, hi, CURRICULUM_SPELLS);
+
+          // 1. Track summaries strictly stay inside [lo..hi] and always have >= 2 tracks
+          const summaries = pacing.getTrackSummaries(CURRICULUM_SPELLS);
+          expect(summaries.length, `Range ${lo}..${hi} has active tracks`).toBeGreaterThanOrEqual(2);
+          for (const s of summaries) {
+            expect(s.currentSpell.grade).toBeGreaterThanOrEqual(lo);
+            expect(s.currentSpell.grade).toBeLessThanOrEqual(hi);
+          }
+
+          // 2. Teacher spell offers strictly stay inside [lo..hi]
+          const offers = pacing.getSpellChoices(CURRICULUM_SPELLS);
+          expect(offers.length, `Range ${lo}..${hi} has teacher offers`).toBeGreaterThanOrEqual(1);
+          for (const o of offers) {
+            expect(o.spell.grade).toBeGreaterThanOrEqual(lo);
+            expect(o.spell.grade).toBeLessThanOrEqual(hi);
+          }
+
+          // 3. Every monster archetype has >= 1 non-immune track and >= 1 weak track inside [lo..hi]!
+          const availTracks = summaries.map((s) => s.track.id);
+          for (const arch of archetypes) {
+            const aff = getMonsterAffinity(arch, availTracks);
+            const openTracks = availTracks.filter((id) => !aff.immuneTracks.includes(id));
+            expect(openTracks.length, `${arch} in Gr.${lo}-${hi} has open track`).toBeGreaterThanOrEqual(1);
+            expect(aff.weakTracks.length, `${arch} in Gr.${lo}-${hi} has weak track`).toBeGreaterThanOrEqual(1);
+          }
+
+          // 4. Persistence round-trip keeps [lo..hi]
+          const reloaded = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
+          expect(reloaded.minGrade).toBe(lo);
+          expect(reloaded.maxGrade).toBe(hi);
+        }
+      }
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: prevStorage,
+      });
+    }
+  });
 });

@@ -272,6 +272,8 @@ export interface CharacterLessonOptions {
   /** Called when user finishes the last card and clicks "Try on Training Dummy!" */
   onTryDummy: () => void;
   learnedSpellIds?: ReadonlySet<string>;
+  /** Optional active Grade Range allowed spell IDs so Easier/Harder & Next Paths never leave the chosen grades. */
+  allowedSpellIds?: ReadonlySet<string>;
   onSoundSuccess?: () => void;
   /** Returns any active interactive widget (e.g. teacher-demo equation solver) so caller can dispose it */
   onRegisterInput?: (handle: StructuredInputWidget) => void;
@@ -310,9 +312,14 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
   }).join('');
 
   if (trackInfo) {
-    const { track, rungIndex } = trackInfo;
-    const easierId = rungIndex > 0 ? track.spellIds[rungIndex - 1] : null;
-    const harderId = rungIndex < track.spellIds.length - 1 ? track.spellIds[rungIndex + 1] : null;
+    const { track } = trackInfo;
+    const effectiveIds = opts.allowedSpellIds
+      ? track.spellIds.filter((id) => opts.allowedSpellIds!.has(id))
+      : track.spellIds;
+    const rungIndex = effectiveIds.indexOf(spell.id);
+    const easierId = rungIndex > 0 ? effectiveIds[rungIndex - 1] : null;
+    const harderId =
+      rungIndex >= 0 && rungIndex < effectiveIds.length - 1 ? effectiveIds[rungIndex + 1] : null;
     const easierIdx = easierId ? findGlobalSpellIndex(CURRICULUM_SPELLS, easierId) : -1;
     const harderIdx = harderId ? findGlobalSpellIndex(CURRICULUM_SPELLS, harderId) : -1;
     ceilingHarderIdx = harderIdx;
@@ -544,9 +551,130 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
       spell.id,
       opts.learnedSpellIds,
       (nextIdx) => opts.onJumpToRung(nextIdx),
+      opts.allowedSpellIds,
     );
     if (branchBar) container.appendChild(branchBar);
   }
+}
+
+export interface GradeRangeControlOptions {
+  minGrade: number;
+  maxGrade: number;
+  variant: 'card' | 'inline';
+  onChange: (minGrade: number, maxGrade: number) => void;
+}
+
+const GRADE_PRESETS: readonly { min: number; max: number; label: { de: string; en: string } }[] = [
+  { min: 1, max: 2, label: { de: 'Kl. 1–2', en: 'Gr. 1–2' } },
+  { min: 1, max: 4, label: { de: 'Grundschule (1–4)', en: 'Primary (1–4)' } },
+  { min: 3, max: 5, label: { de: 'Kl. 3–5', en: 'Gr. 3–5' } },
+  { min: 5, max: 7, label: { de: 'Kl. 5–7', en: 'Gr. 5–7' } },
+  { min: 1, max: 7, label: { de: 'Alle (1–7)', en: 'All (1–7)' } },
+];
+
+/**
+ * Bilingual Grade Range selector (From Grade 1..7 -> To Grade 1..7) used on both the
+ * Prologue Start Screen and inside the Spellbook so players/parents/teachers can limit
+ * spells to any lower & upper grade at any time!
+ */
+export function renderGradeRangeControl(opts: GradeRangeControlOptions): HTMLElement {
+  const lang = getLang();
+  const minG = Math.max(1, Math.min(7, opts.minGrade));
+  const maxG = Math.max(minG, Math.min(7, opts.maxGrade));
+  const count = CURRICULUM_SPELLS.filter((s) => s.grade >= minG && s.grade <= maxG).length;
+
+  const wrap = document.createElement('div');
+  wrap.className =
+    opts.variant === 'card' ? 'grade-range-card' : 'grade-range-bar';
+
+  if (opts.variant === 'card') {
+    const head = document.createElement('div');
+    head.className = 'grade-range-card-head';
+    head.innerHTML = `
+      <div class="grade-range-title">🎓 ${lang === 'de' ? 'Klassenstufen begrenzen' : 'Limit Spell Grade Range'}</div>
+      <div class="grade-range-sub">${
+        lang === 'de'
+          ? 'Wähle die niedrigste und höchste Klasse — jederzeit im Zauberbuch änderbar!'
+          : 'Pick the lowest and highest grade — you can change this anytime in the Spellbook!'
+      }</div>
+    `;
+    wrap.appendChild(head);
+  }
+
+  const controlsRow = document.createElement('div');
+  controlsRow.className = 'grade-range-row';
+
+  const lbl = document.createElement('span');
+  lbl.className = 'grade-range-label';
+  lbl.textContent = lang === 'de' ? '🎓 Klassen:' : '🎓 Grades:';
+
+  const makeSelect = (role: 'min' | 'max', value: number): HTMLSelectElement => {
+    const sel = document.createElement('select');
+    sel.className = 'grade-range-select';
+    sel.dataset.gradeBound = role;
+    sel.setAttribute(
+      'aria-label',
+      role === 'min'
+        ? lang === 'de'
+          ? 'Ab Klasse'
+          : 'From grade'
+        : lang === 'de'
+          ? 'Bis Klasse'
+          : 'To grade',
+    );
+    for (let g = 1; g <= 7; g++) {
+      const opt = document.createElement('option');
+      opt.value = String(g);
+      opt.textContent = `${pick(UI_STRINGS.gradeLabel, lang)} ${g}`;
+      if (g === value) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    return sel;
+  };
+
+  const minSel = makeSelect('min', minG);
+  const dash = document.createElement('span');
+  dash.className = 'grade-range-dash';
+  dash.textContent = '–';
+  const maxSel = makeSelect('max', maxG);
+
+  minSel.addEventListener('change', () => {
+    const nextMin = Number(minSel.value);
+    const nextMax = Math.max(nextMin, maxG);
+    opts.onChange(nextMin, nextMax);
+  });
+  maxSel.addEventListener('change', () => {
+    const nextMax = Number(maxSel.value);
+    const nextMin = Math.min(minG, nextMax);
+    opts.onChange(nextMin, nextMax);
+  });
+
+  const badge = document.createElement('span');
+  badge.className = 'grade-range-count';
+  badge.textContent =
+    lang === 'de'
+      ? `${count}/${CURRICULUM_SPELLS.length} Zauber`
+      : `${count}/${CURRICULUM_SPELLS.length} spells`;
+
+  controlsRow.append(lbl, minSel, dash, maxSel, badge);
+  wrap.appendChild(controlsRow);
+
+  if (opts.variant === 'card') {
+    const presetRow = document.createElement('div');
+    presetRow.className = 'grade-preset-row';
+    for (const p of GRADE_PRESETS) {
+      const active = p.min === minG && p.max === maxG;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `grade-preset-pill ${active ? 'active' : ''}`;
+      btn.textContent = pick(p.label, lang);
+      btn.addEventListener('click', () => opts.onChange(p.min, p.max));
+      presetRow.appendChild(btn);
+    }
+    wrap.appendChild(presetRow);
+  }
+
+  return wrap;
 }
 
 /**
@@ -590,8 +718,15 @@ export function renderBranchingPathsStrip(
   spellId: string,
   learnedSpellIds: ReadonlySet<string> | undefined,
   onSelectSpell: (nextGlobalSpellIndex: number) => void,
+  allowedSpellIds?: ReadonlySet<string>,
 ): HTMLElement | null {
-  const paths = getBranchingNextPaths(spellId, CURRICULUM_SPELLS, learnedSpellIds, 4);
+  const paths = getBranchingNextPaths(
+    spellId,
+    CURRICULUM_SPELLS,
+    learnedSpellIds,
+    4,
+    allowedSpellIds,
+  );
   if (paths.length === 0) return null;
 
   const lang = getLang();

@@ -48,6 +48,7 @@ import {
   renderBranchingPathsStrip,
   renderCharacterLessonStage,
   renderCollapsibleTrackPicker,
+  renderGradeRangeControl,
   renderImmuneGate,
   renderPracticeModeToggle,
 } from './lessonStage';
@@ -582,9 +583,15 @@ export class StoryModalUI {
   private getLearnedSpellIndices(): number[] {
     const out: number[] = [];
     CURRICULUM_SPELLS.forEach((s, idx) => {
-      if (this.pacing.learnedSpellIds.has(s.id)) out.push(idx);
+      if (this.pacing.learnedSpellIds.has(s.id) && this.pacing.isSpellInGradeRange(s)) {
+        out.push(idx);
+      }
     });
     return out;
+  }
+
+  private hasUnlockedCombat(): boolean {
+    return this.pacing.learnedSpellIds.size > 0;
   }
 
   private refreshPhase(): void {
@@ -691,12 +698,13 @@ export class StoryModalUI {
     life: number,
     monsterArchetype?: string,
   ): void {
-    const learned = this.getLearnedSpellIndices();
-    if (learned.length === 0) {
+    if (!this.hasUnlockedCombat()) {
       this.openMode({ kind: 'prologue', step: 2 });
       return;
     }
-    const affinity = getMonsterAffinity(monsterArchetype ?? monsterId);
+    const learned = this.getLearnedSpellIndices();
+    const availableTracks = this.pacing.getTrackSummaries(CURRICULUM_SPELLS).map((s) => s.track.id);
+    const affinity = getMonsterAffinity(monsterArchetype ?? monsterId, availableTracks);
     const overkillThreshold = Math.max(life + 2, Math.round(life * 1.25));
     const pick = this.pickRandomAutoAdjustedSpell(learned, affinity, life, overkillThreshold, false);
     const spell = CURRICULUM_SPELLS[pick.spellIndex];
@@ -716,11 +724,11 @@ export class StoryModalUI {
   }
 
   openMiniBossBattle(shardId: ShardId, bossName: BiText): void {
-    const learned = this.getLearnedSpellIndices();
-    if (learned.length === 0) {
+    if (!this.hasUnlockedCombat()) {
       this.openMode({ kind: 'prologue', step: 2 });
       return;
     }
+    const learned = this.getLearnedSpellIndices();
     const cfg = this.getMiniBossConfig();
     const eligible = this.pacing.getBossEligibleTracks(CURRICULUM_SPELLS);
     const weakTrack = pickNextBossWeakness([], eligible);
@@ -753,10 +761,13 @@ export class StoryModalUI {
   }
 
   openCodeLock(lockId: CodeLockId, lockName: BiText): void {
-    const learned = this.getLearnedSpellIndices();
-    if (learned.length === 0) {
+    if (!this.hasUnlockedCombat()) {
       this.openMode({ kind: 'prologue', step: 2 });
       return;
+    }
+    let learned = this.getLearnedSpellIndices();
+    if (learned.length === 0) {
+      learned = this.pacing.getTrackSummaries(CURRICULUM_SPELLS).map((s) => s.currentSpellIndex);
     }
 
     // Pick 3 riddles from learned spells (preferring diverse learned spells, repeating strongest if <3 learned)
@@ -785,7 +796,13 @@ export class StoryModalUI {
   }
 
   openCoachLumia(): void {
-    const withMistakes = CURRICULUM_SPELLS.filter((s) => Boolean(s.lumiaMistake));
+    const inRangeMistakes = CURRICULUM_SPELLS.filter(
+      (s) => Boolean(s.lumiaMistake) && this.pacing.isSpellInGradeRange(s),
+    );
+    const withMistakes =
+      inRangeMistakes.length > 0
+        ? inRangeMistakes
+        : CURRICULUM_SPELLS.filter((s) => Boolean(s.lumiaMistake));
     const learnedWithMistakes = withMistakes
       .filter((s) => this.pacing.learnedSpellIds.has(s.id))
       .sort((a, b) => b.basePower - a.basePower);
@@ -817,11 +834,11 @@ export class StoryModalUI {
   }
 
   openBossBattle(): void {
-    const learned = this.getLearnedSpellIndices();
-    if (learned.length === 0) {
+    if (!this.hasUnlockedCombat()) {
       this.openMode({ kind: 'prologue', step: 2 });
       return;
     }
+    const learned = this.getLearnedSpellIndices();
     if (this.collectedShards.size < 3 && this.phase !== 'chapter1_complete') {
       const remaining = 3 - this.collectedShards.size;
       this.openNpcChat(
@@ -877,11 +894,11 @@ export class StoryModalUI {
   }
 
   openChapter2BossBattle(): void {
-    const learned = this.getLearnedSpellIndices();
-    if (learned.length === 0) {
+    if (!this.hasUnlockedCombat()) {
       this.openMode({ kind: 'prologue', step: 2 });
       return;
     }
+    const learned = this.getLearnedSpellIndices();
     const locksLeft = 3 - this.brokenCodeLocks.size;
     const monsLeft = Math.max(0, 3 - this.ch2MonstersDefeated);
     if (locksLeft > 0 || monsLeft > 0) {
@@ -1093,8 +1110,9 @@ export class StoryModalUI {
     const wrap = document.createElement('div');
     wrap.className = 'intensity-dial';
 
-    const downStep = stepInsideTrack(spell.id, intensity, -1);
-    const upStep = stepInsideTrack(spell.id, intensity, 1);
+    const allowedIds = this.pacing.getAllowedSpellIds(CURRICULUM_SPELLS);
+    const downStep = stepInsideTrack(spell.id, intensity, -1, allowedIds);
+    const upStep = stepInsideTrack(spell.id, intensity, 1, allowedIds);
     const canDown = downStep.spellId !== spell.id || downStep.intensity !== intensity;
     const canUp = upStep.spellId !== spell.id || upStep.intensity !== intensity;
 
@@ -1206,6 +1224,23 @@ export class StoryModalUI {
       <div class="lesson-step-badge">${pick(UI_STRINGS.stepOf, lang)} ${m.step + 1} / ${PROLOGUE_CARDS.length}</div>
     `;
     body.appendChild(box);
+
+    // On Step 1 of the Prologue (game start), let players/parents choose the Grade Range (1..7)!
+    if (m.step === 0) {
+      body.appendChild(
+        renderGradeRangeControl({
+          minGrade: this.pacing.minGrade,
+          maxGrade: this.pacing.maxGrade,
+          variant: 'card',
+          onChange: (lo, hi) => {
+            this.callbacks.onSoundClick();
+            this.pacing.setGradeRange(lo, hi, CURRICULUM_SPELLS);
+            this.callbacks.onStoryUpdated();
+            this.render();
+          },
+        }),
+      );
+    }
 
     const actions = document.createElement('div');
     actions.className = 'lesson-actions';
@@ -1757,6 +1792,7 @@ export class StoryModalUI {
           this.render();
         },
         learnedSpellIds: this.pacing.learnedSpellIds,
+        allowedSpellIds: this.pacing.getAllowedSpellIds(CURRICULUM_SPELLS),
         onSoundSuccess: () => this.callbacks.onSoundSuccess(),
         onRegisterInput: (handle) => {
           this.activeInput = handle;
@@ -1956,7 +1992,8 @@ export class StoryModalUI {
       storyDummyFoot.appendChild(tooHardBtn);
       spellCard.appendChild(storyDummyFoot);
 
-      const posAtStoryDummy = getTrackLinearStep(spell.id, m.intensity);
+      const allowedIdsAtDummy = this.pacing.getAllowedSpellIds(CURRICULUM_SPELLS);
+      const posAtStoryDummy = getTrackLinearStep(spell.id, m.intensity, allowedIdsAtDummy);
       if (posAtStoryDummy && posAtStoryDummy.linearIndex >= posAtStoryDummy.totalSteps - 1) {
         const branchBar = renderBranchingPathsStrip(
           spell.id,
@@ -1970,6 +2007,7 @@ export class StoryModalUI {
             m.feedback = null;
             this.render();
           },
+          allowedIdsAtDummy,
         );
         if (branchBar) spellCard.appendChild(branchBar);
       }

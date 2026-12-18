@@ -209,20 +209,27 @@ export interface TrackLinearStep {
   totalSteps: number;
 }
 
-/** Pure, stateless mapping of (spellId, intensity) -> deterministic 1D position inside its track. */
+/** Pure, stateless mapping of (spellId, intensity) -> deterministic 1D position inside its track (optionally filtered to `allowedSpellIds`). */
 export function getTrackLinearStep(
   spellId: string,
   intensity: IntensityLevel,
+  allowedSpellIds?: ReadonlySet<string>,
 ): TrackLinearStep | null {
   const info = getTrackForSpellId(spellId);
   if (!info) return null;
+  const effectiveIds = allowedSpellIds
+    ? info.track.spellIds.filter((id) => allowedSpellIds.has(id))
+    : info.track.spellIds;
+  if (effectiveIds.length === 0) return null;
+  const effRung = effectiveIds.indexOf(spellId);
+  if (effRung < 0) return null;
   const clampedInt = Math.max(-1, Math.min(2, intensity)) as IntensityLevel;
   return {
     track: info.track,
-    rungIndex: info.rungIndex,
+    rungIndex: effRung,
     intensity: clampedInt,
-    linearIndex: info.rungIndex * 4 + (clampedInt + 1),
-    totalSteps: info.track.spellIds.length * 4,
+    linearIndex: effRung * 4 + (clampedInt + 1),
+    totalSteps: effectiveIds.length * 4,
   };
 }
 
@@ -231,18 +238,23 @@ export function getTrackLinearStep(
  *   linearIndex = rungIndex * 4 + (intensity + 1)
  * Stepping +1 then -1 ALWAYS returns to the exact same (spellId, intensity),
  * with zero dependence on persisted ratings or adaptive history!
+ * When `allowedSpellIds` is given (e.g. Grade Range limit), stays strictly inside allowed rungs.
  */
 export function stepInsideTrack(
   spellId: string,
   intensity: IntensityLevel,
   direction: -1 | 1,
+  allowedSpellIds?: ReadonlySet<string>,
 ): { spellId: string; intensity: IntensityLevel; changedRung: boolean } {
-  const pos = getTrackLinearStep(spellId, intensity);
+  const pos = getTrackLinearStep(spellId, intensity, allowedSpellIds);
   if (!pos) {
     const nextInt = Math.max(-1, Math.min(2, intensity + direction)) as IntensityLevel;
     return { spellId, intensity: nextInt, changedRung: false };
   }
 
+  const effectiveIds = allowedSpellIds
+    ? pos.track.spellIds.filter((id) => allowedSpellIds.has(id))
+    : pos.track.spellIds;
   const nextLinear = Math.max(0, Math.min(pos.totalSteps - 1, pos.linearIndex + direction));
   if (nextLinear === pos.linearIndex) {
     return { spellId, intensity: pos.intensity, changedRung: false };
@@ -251,7 +263,7 @@ export function stepInsideTrack(
   const nextRung = Math.floor(nextLinear / 4);
   const nextInt = ((nextLinear % 4) - 1) as IntensityLevel;
   return {
-    spellId: pos.track.spellIds[nextRung],
+    spellId: effectiveIds[nextRung],
     intensity: nextInt,
     changedRung: nextRung !== pos.rungIndex,
   };
@@ -282,6 +294,7 @@ export function getBranchingNextPaths(
   allSpells: readonly SpellDef[],
   learnedSpellIds?: ReadonlySet<string>,
   maxCount = 4,
+  allowedSpellIds?: ReadonlySet<string>,
 ): NextPathOption[] {
   const curInfo = getTrackForSpellId(spellId);
   if (!curInfo) return [];
@@ -295,6 +308,7 @@ export function getBranchingNextPaths(
   >();
 
   allSpells.forEach((candidate, idx) => {
+    if (allowedSpellIds && !allowedSpellIds.has(candidate.id)) return;
     const candInfo = getTrackForSpellId(candidate.id);
     if (!candInfo || candInfo.track.id === curTrack.id) return;
 
@@ -341,14 +355,18 @@ export function getBranchingNextPaths(
     const exploreCandidates: { option: NextPathOption; score: number }[] = [];
     for (const track of SKILL_TRACKS) {
       if (chosenTracks.has(track.id)) continue;
+      const trackIds = allowedSpellIds
+        ? track.spellIds.filter((id) => allowedSpellIds.has(id))
+        : track.spellIds;
+      if (trackIds.length === 0) continue;
       // Pick the first unlearned spell in that track (or its top spell if all learned)
       const targetId =
-        track.spellIds.find((id) => !learnedSpellIds?.has(id)) ??
-        track.spellIds[track.spellIds.length - 1];
+        trackIds.find((id) => !learnedSpellIds?.has(id)) ??
+        trackIds[trackIds.length - 1];
       const idx = findGlobalSpellIndex(allSpells, targetId);
       if (idx < 0) continue;
       const sp = allSpells[idx];
-      const hasUnlearned = track.spellIds.some((id) => !learnedSpellIds?.has(id));
+      const hasUnlearned = trackIds.some((id) => !learnedSpellIds?.has(id));
       const score = (hasUnlearned ? 40 : 0) - Math.abs(sp.grade - curGrade) * 3;
       exploreCandidates.push({
         option: { track, spell: sp, spellIndex: idx, relation: 'explore' },

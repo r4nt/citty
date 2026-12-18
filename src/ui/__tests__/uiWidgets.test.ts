@@ -972,5 +972,37 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     story.openMiniBossBattle('docks', { de: 'Riesenkrabbe', en: 'Giant Crab' });
     expect(document.querySelector('.affinity-pill-weak')?.textContent).toContain('2×');
     story.close();
+
+    // 5. Grade Range Picker on Prologue Start Screen & inside Spellbook!
+    pacing.reset();
+    story.openPrologue();
+    const minSel = document.querySelector<HTMLSelectElement>('[data-grade-bound="min"]')!;
+    const maxSel = document.querySelector<HTMLSelectElement>('[data-grade-bound="max"]')!;
+    expect(minSel).not.toBeNull();
+    expect(maxSel).not.toBeNull();
+    // Set Grades 2..4 via Prologue selects
+    minSel.value = '2';
+    minSel.dispatchEvent(new Event('change'));
+    document.querySelector<HTMLSelectElement>('[data-grade-bound="max"]')!.value = '4';
+    document.querySelector<HTMLSelectElement>('[data-grade-bound="max"]')!.dispatchEvent(new Event('change'));
+    expect(pacing.minGrade).toBe(2);
+    expect(pacing.maxGrade).toBe(4);
+    story.close();
+
+    // Opening Spellbook reflects Grades 2..4 and lets the user change it later!
+    const preview = new CurriculumPreviewUI(document.body, {});
+    preview.open('browser');
+    const grimoireEl = document.getElementById('grimoire-overlay')!;
+    const browserCards = grimoireEl.querySelectorAll('.curriculum-card');
+    const expectedGr2to4 = CURRICULUM_SPELLS.filter((s) => s.grade >= 2 && s.grade <= 4).length;
+    expect(browserCards.length).toBe(expectedGr2to4);
+    // Change maxGrade to 5 right inside the Spellbook!
+    const sbMax = grimoireEl.querySelector<HTMLSelectElement>('[data-grade-bound="max"]')!;
+    sbMax.value = '5';
+    sbMax.dispatchEvent(new Event('change'));
+    const expectedGr2to5 = CURRICULUM_SPELLS.filter((s) => s.grade >= 2 && s.grade <= 5).length;
+    expect(grimoireEl.querySelectorAll('.curriculum-card').length).toBe(expectedGr2to5);
+    preview.close();
+    pacing.reset();
   });
 });

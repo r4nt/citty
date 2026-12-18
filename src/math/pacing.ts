@@ -65,6 +65,8 @@ export interface SavedPacingState {
   cursorIndex: number;
   stepVelocity: number;
   targetPower: number;
+  minGrade?: number;
+  maxGrade?: number;
   learnedSpellIds: string[];
   spellRatings: Record<string, SkullRating>;
   spellIntensities: Record<string, IntensityLevel>;
@@ -87,6 +89,9 @@ export class AdaptivePacingEngine {
   stepVelocity = 1.0;
   /** Tracks the player's current comfortable target Spell Power so offers adapt seamlessly! */
   targetPower = 4;
+  /** Inclusive lower & upper grade bounds (1..7) restricting which spells can appear! */
+  minGrade = 1;
+  maxGrade = 7;
   readonly learnedSpellIds = new Set<string>();
   readonly spellRatings = new Map<string, SkullRating>();
   readonly spellIntensities = new Map<string, IntensityLevel>();
@@ -115,6 +120,8 @@ export class AdaptivePacingEngine {
         cursorIndex: this.cursorIndex,
         stepVelocity: this.stepVelocity,
         targetPower: this.targetPower,
+        minGrade: this.minGrade,
+        maxGrade: this.maxGrade,
         learnedSpellIds: [...this.learnedSpellIds],
         spellRatings: Object.fromEntries(this.spellRatings),
         spellIntensities: Object.fromEntries(this.spellIntensities),
@@ -145,6 +152,12 @@ export class AdaptivePacingEngine {
       }
       if (typeof data.stepVelocity === 'number') this.stepVelocity = data.stepVelocity;
       if (typeof data.targetPower === 'number') this.targetPower = data.targetPower;
+      if (typeof data.minGrade === 'number' || typeof data.maxGrade === 'number') {
+        const lo = Math.max(1, Math.min(7, Math.round(data.minGrade ?? 1)));
+        const hi = Math.max(lo, Math.min(7, Math.round(data.maxGrade ?? 7)));
+        this.minGrade = lo;
+        this.maxGrade = hi;
+      }
       if (Array.isArray(data.learnedSpellIds)) {
         this.learnedSpellIds.clear();
         for (const id of data.learnedSpellIds) this.learnedSpellIds.add(id);
@@ -200,10 +213,14 @@ export class AdaptivePacingEngine {
     }
   }
 
-  reset(): void {
+  reset(preserveGradeRange = false): void {
     this.cursorIndex = 0;
     this.stepVelocity = 1.0;
     this.targetPower = 4;
+    if (!preserveGradeRange) {
+      this.minGrade = 1;
+      this.maxGrade = 7;
+    }
     this.learnedSpellIds.clear();
     this.spellRatings.clear();
     this.spellIntensities.clear();
@@ -325,19 +342,76 @@ export class AdaptivePacingEngine {
     return eligible.length > 0 ? eligible : summaries.map((s) => s.track.id);
   }
 
-  /** Returns all 11 Skill-Ladder Tracks with their current adaptive rung, Mastery Rank, and true scaled Battle Power. */
+  isSpellInGradeRange(spell: Pick<SpellDef, 'grade'>): boolean {
+    return spell.grade >= this.minGrade && spell.grade <= this.maxGrade;
+  }
+
+  getAllowedSpellIds(allSpells: readonly SpellDef[]): Set<string> {
+    const out = new Set<string>();
+    for (const s of allSpells) {
+      if (this.isSpellInGradeRange(s)) out.add(s.id);
+    }
+    return out;
+  }
+
+  setGradeRange(minGrade: number, maxGrade: number, allSpells?: readonly SpellDef[]): void {
+    const lo = Math.max(1, Math.min(7, Math.round(minGrade)));
+    const hi = Math.max(lo, Math.min(7, Math.round(maxGrade)));
+    this.minGrade = lo;
+    this.maxGrade = hi;
+
+    if (allSpells && allSpells.length > 0) {
+      const inRange = allSpells
+        .map((spell, idx) => ({ spell, idx }))
+        .filter(({ spell }) => this.isSpellInGradeRange(spell));
+      if (inRange.length > 0) {
+        const curSpell = allSpells[this.cursorIndex];
+        if (!curSpell || !this.isSpellInGradeRange(curSpell)) {
+          this.cursorIndex = inRange[0].idx;
+        }
+        const minP = Math.min(...inRange.map((x) => x.spell.basePower));
+        const maxP = Math.max(...inRange.map((x) => x.spell.basePower));
+        this.targetPower = Math.max(minP, Math.min(maxP, this.targetPower));
+      }
+    }
+    this.save();
+  }
+
+  /** Returns all Skill-Ladder Tracks that have at least 1 spell inside `[minGrade, maxGrade]`. */
   getTrackSummaries(allSpells: readonly SpellDef[]): TrackSpellSummary[] {
+    const allowedIds = this.getAllowedSpellIds(allSpells);
     const out: TrackSpellSummary[] = [];
     for (const track of SKILL_TRACKS) {
+      const allowedTrackIds = track.spellIds.filter((id) => allowedIds.has(id));
+      if (allowedTrackIds.length === 0) continue;
       const prog = this.getTrackProgress(track.id);
       const clampedRung = Math.max(0, Math.min(track.spellIds.length - 1, prog.rungIndex));
-      const targetId = track.spellIds[clampedRung];
+      let targetId = track.spellIds[clampedRung];
+      if (!allowedIds.has(targetId)) {
+        // Clamp to the nearest allowed rung inside this track!
+        let bestId = allowedTrackIds[0];
+        let bestDist = Infinity;
+        for (const candId of allowedTrackIds) {
+          const r = track.spellIds.indexOf(candId);
+          const d = Math.abs(r - clampedRung);
+          if (d < bestDist) {
+            bestDist = d;
+            bestId = candId;
+          }
+        }
+        targetId = bestId;
+      }
       const idx = findGlobalSpellIndex(allSpells, targetId);
       if (idx < 0) continue;
       const spell = allSpells[idx];
+      const effRungIndex = allowedTrackIds.indexOf(targetId);
       out.push({
-        track,
-        progress: prog,
+        track: { ...track, spellIds: allowedTrackIds },
+        progress: {
+          ...prog,
+          rungIndex: Math.max(0, effRungIndex),
+          bestRungIndex: Math.min(allowedTrackIds.length - 1, prog.bestRungIndex),
+        },
         currentSpell: spell,
         currentSpellIndex: idx,
         battlePower: computeScaledSpellPower(spell.basePower, prog.intensity),
@@ -417,16 +491,16 @@ export class AdaptivePacingEngine {
   ): SpellChoiceOffer[] {
     const graph = computeSkillGraphState(allSpells, this.learnedSpellIds, this.spellRatings);
 
-    // Primary pool: truly uncovered spells (neither explicitly learned nor implicitly trained!)
+    // Primary pool: truly uncovered spells inside [minGrade, maxGrade] (neither explicitly learned nor implicitly trained!)
     let candidates = allSpells
       .map((spell, spellIndex) => ({
         spell,
         spellIndex,
         status: graph.statusById.get(spell.id) ?? 'frontier',
       }))
-      .filter(({ spell }) => !graph.coveredIds.has(spell.id));
+      .filter(({ spell }) => this.isSpellInGradeRange(spell) && !graph.coveredIds.has(spell.id));
 
-    // Fallback if every single spell is covered directly or implicitly: show unlearned ones
+    // Fallback if every spell in range is covered directly or implicitly: show unlearned spells in range
     if (candidates.length === 0) {
       candidates = allSpells
         .map((spell, spellIndex) => ({
@@ -434,7 +508,7 @@ export class AdaptivePacingEngine {
           spellIndex,
           status: graph.statusById.get(spell.id) ?? 'frontier',
         }))
-        .filter(({ spell }) => !this.learnedSpellIds.has(spell.id));
+        .filter(({ spell }) => this.isSpellInGradeRange(spell) && !this.learnedSpellIds.has(spell.id));
     }
 
     if (candidates.length === 0) return [];
@@ -759,8 +833,28 @@ export class AdaptivePacingEngine {
 
     let nextIndex = Math.max(0, Math.min(this.totalSpells - 1, currentIndex + delta));
     if (allSpells && trackNextSpellId) {
+      const allowedIds = this.getAllowedSpellIds(allSpells);
+      if (!allowedIds.has(trackNextSpellId) && trackInfo) {
+        const allowedInTrack = trackInfo.track.spellIds.filter((id) => allowedIds.has(id));
+        if (allowedInTrack.length > 0) {
+          const targetRung = trackInfo.track.spellIds.indexOf(trackNextSpellId);
+          trackNextSpellId = allowedInTrack.reduce((best, id) =>
+            Math.abs(trackInfo.track.spellIds.indexOf(id) - targetRung) <
+            Math.abs(trackInfo.track.spellIds.indexOf(best) - targetRung)
+              ? id
+              : best,
+          );
+        }
+      }
       const mapped = findGlobalSpellIndex(allSpells, trackNextSpellId);
       if (mapped >= 0) nextIndex = mapped;
+    }
+    if (allSpells && allSpells[nextIndex] && !this.isSpellInGradeRange(allSpells[nextIndex])) {
+      const nearestInRange = allSpells
+        .map((s, idx) => ({ s, idx }))
+        .filter(({ s }) => this.isSpellInGradeRange(s))
+        .sort((a, b) => Math.abs(a.idx - nextIndex) - Math.abs(b.idx - nextIndex))[0];
+      if (nearestInRange) nextIndex = nearestInRange.idx;
     }
     this.cursorIndex = nextIndex;
     this.lastReason = reason;

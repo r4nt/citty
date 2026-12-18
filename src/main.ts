@@ -219,6 +219,9 @@ async function bootstrap(): Promise<void> {
     onJumpChapter(preset) {
       story.jumpToChapter(preset);
     },
+    onGradeRangeChanged() {
+      syncQuestBanner();
+    },
     getMapSnapshot() {
       return cityReady ? game.getMapSnapshot(story.currentChapter) : null;
     },

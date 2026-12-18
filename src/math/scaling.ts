@@ -81,15 +81,48 @@ const DEFAULT_AFFINITY: MonsterAffinityProfile = {
   immuneTracks: [],
 };
 
-export function getMonsterAffinity(archetypeOrId: string): MonsterAffinityProfile {
+export function getMonsterAffinity(
+  archetypeOrId: string,
+  availableTrackIds?: readonly SkillTrackId[],
+): MonsterAffinityProfile {
+  let base: MonsterAffinityProfile = DEFAULT_AFFINITY;
   if (MONSTER_ARCHETYPE_AFFINITIES[archetypeOrId]) {
-    return MONSTER_ARCHETYPE_AFFINITIES[archetypeOrId];
+    base = MONSTER_ARCHETYPE_AFFINITIES[archetypeOrId];
+  } else {
+    const lower = archetypeOrId.toLowerCase();
+    for (const key of Object.keys(MONSTER_ARCHETYPE_AFFINITIES)) {
+      if (lower.includes(key)) {
+        base = MONSTER_ARCHETYPE_AFFINITIES[key];
+        break;
+      }
+    }
   }
-  const lower = archetypeOrId.toLowerCase();
-  for (const key of Object.keys(MONSTER_ARCHETYPE_AFFINITIES)) {
-    if (lower.includes(key)) return MONSTER_ARCHETYPE_AFFINITIES[key];
+  if (!availableTrackIds || availableTrackIds.length === 0) return base;
+  return constrainAffinityToAvailableTracks(base, availableTrackIds);
+}
+
+/**
+ * Keeps a monster's Weak & Immune lists strictly inside the tracks available for the active
+ * `[minGrade, maxGrade]` filter, and guarantees at least 1 (or 2 when ≥3 tracks exist)
+ * available tracks are NEVER immune — preventing any soft-lock in narrow grade ranges (e.g. Grade 1–1)!
+ */
+export function constrainAffinityToAvailableTracks(
+  affinity: MonsterAffinityProfile,
+  availableTrackIds: readonly SkillTrackId[],
+): MonsterAffinityProfile {
+  const availSet = new Set(availableTrackIds);
+  let immune = affinity.immuneTracks.filter((id) => availSet.has(id));
+  const minOpen = availableTrackIds.length >= 3 ? 2 : 1;
+  while (availableTrackIds.length - immune.length < minOpen && immune.length > 0) {
+    immune = immune.slice(0, immune.length - 1);
   }
-  return DEFAULT_AFFINITY;
+  const immuneSet = new Set(immune);
+  let weak = affinity.weakTracks.filter((id) => availSet.has(id) && !immuneSet.has(id));
+  if (weak.length === 0) {
+    const fallbackWeak = availableTrackIds.find((id) => !immuneSet.has(id));
+    if (fallbackWeak) weak = [fallbackWeak];
+  }
+  return { weakTracks: weak, immuneTracks: immune };
 }
 
 export function getSpellAffinity(
@@ -156,7 +189,8 @@ export function computeThemedMonsterLife(
   baseLife: number,
   trackPowers: ReadonlyMap<SkillTrackId, number>,
 ): number {
-  const affinity = getMonsterAffinity(archetypeOrId);
+  const availableTracks = trackPowers.size > 0 ? Array.from(trackPowers.keys()) : undefined;
+  const affinity = getMonsterAffinity(archetypeOrId, availableTracks);
   const weakVals = affinity.weakTracks
     .map((tid) => trackPowers.get(tid))
     .filter((v): v is number => typeof v === 'number' && v > 0);

@@ -3610,3 +3610,115 @@ body,
   flex: 0 0 auto !important;
   white-space: nowrap;
 }
+
+.grade-range-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: rgba(18, 25, 48, 0.82);
+  border: 1px solid rgba(197, 120, 255, 0.35);
+}
+
+.grade-range-card-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+}
+
+.grade-range-title {
+  font-weight: 900;
+  font-size: 0.96rem;
+  color: #f8fafc;
+}
+
+.grade-range-sub {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.grade-range-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(15, 21, 40, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.grade-range-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.grade-range-label {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
+.grade-range-select {
+  appearance: auto;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: rgba(30, 41, 74, 0.95);
+  border: 1px solid rgba(197, 120, 255, 0.45);
+  color: #f8fafc;
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.grade-range-dash {
+  color: #94a3b8;
+  font-weight: 900;
+}
+
+.grade-range-count {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(98, 255, 208, 0.14);
+  border: 1px solid rgba(98, 255, 208, 0.35);
+  color: #99f6e4;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.grade-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.grade-preset-pill {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.grade-preset-pill:hover {
+  background: rgba(197, 120, 255, 0.18);
+  color: #ffffff;
+}
+
+.grade-preset-pill.active {
+  background: rgba(197, 120, 255, 0.28);
+  border-color: #c578ff;
+  color: #ffffff;
+}
