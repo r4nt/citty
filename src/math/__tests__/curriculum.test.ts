@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CURRICULUM_SPELLS,
+  generateWordProblem,
   GRADE1_SPELLS,
   GRADE2_SPELLS,
   GRADE3_SPELLS,
@@ -169,17 +170,67 @@ describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
   it('guards all 7 curriculum audit bug fixes and prevents German leaks in English expressions across all 59 spells', () => {
     const byId = new Map(CURRICULUM_SPELLS.map((s) => [s.id, s]));
 
-    // 1. g4-divisibility (+1): all 3 valid digits for divisibility by 3 are accepted!
+    // 1. g4-divisibility (+1 and +2) & its word problems: EVERY valid digit in 0..9 is accepted (including 0 AND 9 for 36_ ÷ 9!)
     const g4Div = byId.get('g4-divisibility')!;
-    for (let i = 0; i < 15; i++) {
-      const r = g4Div.generate(1);
-      expect(r.expected.acceptedNumbers?.length).toBe(3);
-      for (const d of r.expected.acceptedNumbers!) {
-        expect(validateAnswer(r.expected, { text: String(d) }).correct).toBe(true);
+    let sawDiv9ZeroAndNine = false;
+    let sawDiv3WithZero = false;
+    for (const [lvl, div] of [
+      [1, 3],
+      [2, 9],
+    ] as const) {
+      for (let i = 0; i < 60; i++) {
+        const r = g4Div.generate(lvl);
+        const exprEn = resolveExpr(r.expression, 'en');
+        const match = exprEn.match(/^(\d+)_/);
+        expect(match, `Expected missing-digit expression, got "${exprEn}"`).not.toBeNull();
+        const prefix = Number(match![1]);
+        const expectedValid = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(
+          (d) => (prefix * 10 + d) % div === 0,
+        );
+        expect(r.expected.acceptedNumbers).toEqual(expectedValid);
+        if (div === 9 && expectedValid.includes(0) && expectedValid.includes(9)) {
+          sawDiv9ZeroAndNine = true;
+        }
+        if (div === 3 && expectedValid.includes(0)) {
+          sawDiv3WithZero = true;
+        }
+        for (let d = 0; d <= 9; d++) {
+          expect(validateAnswer(r.expected, { text: String(d) }).correct).toBe(
+            expectedValid.includes(d),
+          );
+        }
       }
-      const wrongDigit = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((d) => !r.expected.acceptedNumbers!.includes(d))!;
-      expect(validateAnswer(r.expected, { text: String(wrongDigit) }).correct).toBe(false);
     }
+    expect(sawDiv9ZeroAndNine).toBe(true);
+    expect(sawDiv3WithZero).toBe(true);
+
+    // Same invariant for g4-divisibility word problems (intensities 0, +1, +2)
+    let sawWpDiv9ZeroAndNine = false;
+    for (const [lvl, div] of [
+      [0, 3],
+      [1, 9],
+      [2, 9],
+    ] as const) {
+      for (let i = 0; i < 60; i++) {
+        const r = generateWordProblem('g4-divisibility', lvl)!;
+        const match = r.prompt.en.match(/“(\d+)_”/);
+        expect(match, `Expected missing-digit code in "${r.prompt.en}"`).not.toBeNull();
+        const prefix = Number(match![1]);
+        const expectedValid = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(
+          (d) => (prefix * 10 + d) % div === 0,
+        );
+        expect(r.expected.acceptedNumbers).toEqual(expectedValid);
+        if (div === 9 && expectedValid.includes(0) && expectedValid.includes(9)) {
+          sawWpDiv9ZeroAndNine = true;
+        }
+        for (let d = 0; d <= 9; d++) {
+          expect(validateAnswer(r.expected, { text: String(d) }).correct).toBe(
+            expectedValid.includes(d),
+          );
+        }
+      }
+    }
+    expect(sawWpDiv9ZeroAndNine).toBe(true);
 
     // 2. g7-expand-factor (+1): prompt matches inner bracket (?) expected answer
     const g7Exp = byId.get('g7-expand-factor')!;

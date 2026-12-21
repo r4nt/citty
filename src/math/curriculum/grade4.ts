@@ -322,12 +322,12 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Fehlt eine Ziffer wie bei 24_ durch 9? Addiere erst die bekannten Ziffern, suche das nächste Vielfache von 9 und finde die Lücke! Bei durch 3 passen sogar mehrere Ziffern.',
-          en: 'Missing a digit like 24_ divisible by 9? First add the known digits, find the next multiple of 9, and subtract to fill the gap! For divisible by 3, more than one digit can work.',
+          de: 'Fehlt eine Ziffer wie bei 24_ durch 9? Addiere erst die bekannten Ziffern und suche ein Vielfaches von 9! Ist die Summe schon teilbar (wie 36_ → 3 + 6 = 9), passen sowohl 0 als auch 9!',
+          en: 'Missing a digit like 24_ divisible by 9? First add the known digits and reach a multiple of 9! If the sum is already divisible (like 36_ → 3 + 6 = 9), BOTH 0 and 9 work!',
         },
         example: {
-          de: '24_ durch 9 → 2 + 4 = 6, nächstes Vielfaches 9 → 9 − 6 = 3 → 243 | 24_ durch 3 → 3, 6 oder 9 passen',
-          en: '24_ by 9 → 2 + 4 = 6, next multiple 9 → 9 − 6 = 3 → 243 | 24_ by 3 → 3, 6, or 9 all work',
+          de: '24_ durch 9 → 2 + 4 = 6 → 3 (243) | 36_ durch 9 → 3 + 6 = 9 → 0 oder 9 (360, 369) | 24_ durch 3 → 0, 3, 6 oder 9',
+          en: '24_ by 9 → 2 + 4 = 6 → 3 (243) | 36_ by 9 → 3 + 6 = 9 → 0 or 9 (360, 369) | 24_ by 3 → 0, 3, 6, or 9',
         },
       },
     ],
@@ -378,11 +378,11 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
       const div = intensity === 1 ? 3 : 9;
       const d1 = randInt(1, 8);
       const d2 = randInt(1, 8);
-      const validDigits = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => (d1 + d2 + d) % div === 0);
+      const validDigits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => (d1 + d2 + d) % div === 0);
       return {
         prompt: {
-          de: `Welche Ziffer (1–9) fehlt, damit die Zahl durch ${div} teilbar ist?`,
-          en: `Which single digit (1–9) makes this number divisible by ${div}?`,
+          de: `Welche Ziffer (0–9) fehlt, damit die Zahl durch ${div} teilbar ist?`,
+          en: `Which single digit (0–9) makes this number divisible by ${div}?`,
         },
         expression: {
           de: `${d1}${d2}_ ist durch ${div} teilbar`,

@@ -1269,33 +1269,58 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
       const div = 3;
       const d1 = randInt(1, 6);
       const d2 = randInt(1, 6);
-      const missing = (div - ((d1 + d2) % div)) % div;
+      const validDigits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => (d1 + d2 + d) % div === 0);
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Auf einer alten Laternen-Rune steht die dreistellige Zahl „${d1}${d2}_“ — die letzte Ziffer ist verwischt! Die Zahl ist durch 3 teilbar. Welche kleinste Ziffer (0–2) passt in die Lücke?`,
-          en: `An old lantern rune shows the 3-digit code “${d1}${d2}_” with its last digit smudged! The number is divisible by 3. What smallest digit (0–2) fits the blank?`,
+          de: `Auf einer alten Laternen-Rune steht die dreistellige Zahl „${d1}${d2}_“ — die letzte Ziffer ist verwischt! Die Zahl ist durch 3 teilbar. Welche Ziffer (0–9) passt in die Lücke?`,
+          en: `An old lantern rune shows the 3-digit code “${d1}${d2}_” with its last digit smudged! The number is divisible by 3. Which digit (0–9) fits the blank?`,
         },
         expression: '',
-        expected: { kind: 'integer', numberValue: missing },
-        hint: { de: `Die Quersumme (${d1} + ${d2} + ?) muss durch 3 teilbar sein!`, en: `The digit sum (${d1} + ${d2} + ?) must be divisible by 3!` },
+        expected: { kind: 'integer', numberValue: validDigits[0], acceptedNumbers: validDigits },
+        hint: {
+          de: `Die Quersumme (${d1} + ${d2} + ?) muss durch 3 teilbar sein — es passt: ${validDigits.join(' oder ')}!`,
+          en: `The digit sum (${d1} + ${d2} + ?) must be divisible by 3 — try: ${validDigits.join(' or ')}!`,
+        },
         expectedSeconds: 16,
       };
     }
     const div = 9;
     const d1 = randInt(1, 7);
     const d2 = randInt(1, 7);
-    const rem = (d1 + d2) % 9;
-    const missing = rem === 0 ? (intensity === 2 ? 9 : 0) : 9 - rem;
+    if (intensity === 2) {
+      const d3 = randInt(1, 7);
+      const validDigits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter(
+        (d) => (d1 + d2 + d3 + d) % div === 0,
+      );
+      return {
+        riddleStyle: 'word-problem',
+        prompt: {
+          de: `Kapitän Vanders geheimer Tresorcode „${d1}${d2}${d3}_“ öffnet das Tor nur, wenn die vierstellige Zahl durch ${div} teilbar ist! Welche Ziffer (0–9) gehört in die Lücke?`,
+          en: `Captain Vander’s secret vault code “${d1}${d2}${d3}_” only unlocks if the 4-digit number is divisible by ${div}! Which digit (0–9) belongs in the blank?`,
+        },
+        expression: '',
+        expected: { kind: 'integer', numberValue: validDigits[0], acceptedNumbers: validDigits },
+        hint: {
+          de: `Die Quersumme ${d1} + ${d2} + ${d3} + ? muss durch 9 teilbar sein — es passt: ${validDigits.join(' oder ')}!`,
+          en: `The digit sum ${d1} + ${d2} + ${d3} + ? must be divisible by 9 — try: ${validDigits.join(' or ')}!`,
+        },
+        expectedSeconds: 20,
+      };
+    }
+    const validDigits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => (d1 + d2 + d) % div === 0);
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Kapitän Vanders Hafencode „${d1}${d2}_“ öffnet das Tor nur, wenn die Zahl durch ${div} teilbar ist${rem === 0 && intensity === 2 ? ' (und die fehlende Ziffer größer als 0 ist)' : ''}! Welche Ziffer gehört in die Lücke?`,
-        en: `Captain Vander’s harbor code “${d1}${d2}_” only unlocks if the number is divisible by ${div}${rem === 0 && intensity === 2 ? ' (and the missing digit is greater than 0)' : ''}! Which digit belongs in the blank?`,
+        de: `Kapitän Vanders Hafencode „${d1}${d2}_“ öffnet das Tor nur, wenn die Zahl durch ${div} teilbar ist! Welche Ziffer (0–9) gehört in die Lücke?`,
+        en: `Captain Vander’s harbor code “${d1}${d2}_” only unlocks if the number is divisible by ${div}! Which digit (0–9) belongs in the blank?`,
       },
       expression: '',
-      expected: { kind: 'integer', numberValue: missing },
-      hint: { de: `Die Quersumme ${d1} + ${d2} + ? muss durch 9 teilbar sein!`, en: `The digit sum ${d1} + ${d2} + ? must be divisible by 9!` },
+      expected: { kind: 'integer', numberValue: validDigits[0], acceptedNumbers: validDigits },
+      hint: {
+        de: `Die Quersumme ${d1} + ${d2} + ? muss durch 9 teilbar sein — es passt: ${validDigits.join(' oder ')}!`,
+        en: `The digit sum ${d1} + ${d2} + ? must be divisible by 9 — try: ${validDigits.join(' or ')}!`,
+      },
       expectedSeconds: 18,
     };
   },
