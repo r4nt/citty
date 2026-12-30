@@ -74,6 +74,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
             de: `Unten wurde mal ${factor} gerechnet — rechne oben auch ${baseNum} · ${factor}!`,
             en: `Bottom was multiplied by ${factor} — multiply top by ${factor} too: ${baseNum} × ${factor}!`,
           },
+          diagram: { kind: 'fraction-bars', aNum: baseNum, aDen: baseDen, commonDen: baseDen * factor },
           expectedSeconds: 12,
         };
       }
@@ -457,6 +458,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: 'g = 6 cm, h = 4 cm   →   A = 6 · 4 = 24 cm²',
           en: 'b = 6 cm, h = 4 cm   →   A = 6 × 4 = 24 cm²',
         },
+        diagram: { kind: 'polygon-area', shape: 'parallelogram', baseLabel: 'g = 6 cm', heightLabel: 'h = 4 cm' },
       },
       {
         text: {
@@ -467,6 +469,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: 'g = 8 cm, h = 5 cm   →   8 · 5 = 40   →   40 : 2 = 20 cm²',
           en: 'b = 8 cm, h = 5 cm   →   8 × 5 = 40   →   40 ÷ 2 = 20 cm²',
         },
+        diagram: { kind: 'polygon-area', shape: 'triangle', baseLabel: 'g = 8 cm', heightLabel: 'h = 5 cm' },
       },
     ],
     fairyCheckNote: {
@@ -485,6 +488,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           },
           expected: { kind: 'integer', numberValue: g * h, unit: 'cm²' },
           hint: { de: `Parallelogramm: einfach g · h = ${g} · ${h}!`, en: `Parallelogram: simply b × h = ${g} × ${h}!` },
+          diagram: { kind: 'polygon-area', shape: 'parallelogram', baseLabel: `g = ${g} cm`, heightLabel: `h = ${h} cm` },
           expectedSeconds: 12,
         };
       }
@@ -502,6 +506,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: `Erst ${g} · ${h} = ${g * h}, dann halbieren (durch 2 teilen)!`,
           en: `First ${g} × ${h} = ${g * h}, then divide by 2!`,
         },
+        diagram: { kind: 'polygon-area', shape: 'triangle', baseLabel: `g = ${g} cm`, heightLabel: `h = ${h} cm` },
         expectedSeconds: 15,
       };
     },
@@ -528,6 +533,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: '4 cm · 3 cm · 2 cm = 12 · 2 = 24 cm³',
           en: '4 cm × 3 cm × 2 cm = 12 × 2 = 24 cm³',
         },
+        diagram: { kind: 'solid-3d', solid: 'cuboid', dimA: '4 cm', dimB: '3 cm', dimC: '2 cm' },
       },
       {
         text: {
@@ -538,6 +544,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: 'a = 3 cm   →   V = 3 · 3 · 3 = 27 cm³',
           en: 'a = 3 cm   →   V = 3 × 3 × 3 = 27 cm³',
         },
+        diagram: { kind: 'solid-3d', solid: 'cube', dimA: '3 cm' },
       },
     ],
     fairyCheckNote: {
@@ -552,6 +559,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           expression: { de: `Würfel: a = ${a} cm → V = ?`, en: `Cube: a = ${a} cm → V = ?` },
           expected: { kind: 'integer', numberValue: a * a * a, unit: 'cm³' },
           hint: { de: `${a} · ${a} · ${a}.`, en: `${a} × ${a} × ${a}.` },
+          diagram: { kind: 'solid-3d', solid: 'cube', dimA: `${a} cm` },
           expectedSeconds: 13,
         };
       }
@@ -566,6 +574,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: `Erst Grundfläche ${a} · ${b} = ${a * b}, dann mal Höhe ${c}!`,
           en: `First base area ${a} × ${b} = ${a * b}, then × height ${c}!`,
         },
+        diagram: { kind: 'solid-3d', solid: 'cuboid', dimA: `${a} cm`, dimB: `${b} cm`, dimC: `${c} cm` },
         expectedSeconds: 15,
       };
     },
@@ -602,6 +611,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: '10 % von 80 = 8   →   30 % von 80 = 3 · 8 = 24',
           en: '10% of 80 = 8   →   30% of 80 = 3 × 8 = 24',
         },
+        diagram: { kind: 'percent-bar', pct: 30, totalLabel: '80', partLabel: '24' },
       },
       {
         text: {
@@ -630,6 +640,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
             de: pct === 50 ? '50 % ist die Hälfte!' : pct === 25 ? '25 % ist ein Viertel (: 4)!' : '10 % heißt durch 10 teilen!',
             en: pct === 50 ? '50% is half!' : pct === 25 ? '25% is one quarter (÷ 4)!' : '10% means divide by 10!',
           },
+          diagram: { kind: 'percent-bar', pct, totalLabel: `${base}`, partLabel: '?' },
           expectedSeconds: 12,
         };
       }
@@ -644,6 +655,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
             de: `10 % von ${base} sind ${base / 10}. Mal ${pct / 10}!`,
             en: `10% of ${base} is ${base / 10}. Multiply by ${pct / 10}!`,
           },
+          diagram: { kind: 'percent-bar', pct, totalLabel: `${base}`, partLabel: '?' },
           expectedSeconds: 14,
         };
       }
@@ -666,6 +678,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
                     de: `10 % sind ${base / 10} und 5 % sind die Hälfte (${base / 20}).`,
                     en: `10% is ${base / 10} and 5% is half of that (${base / 20}).`,
                   },
+          diagram: { kind: 'percent-bar', pct, totalLabel: `${base}`, partLabel: '?' },
           expectedSeconds: 18,
         };
       }
@@ -680,6 +693,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: `Erweitere ${part}/${base} auf Hundertstel (mal ${100 / base})!`,
           en: `Scale ${part}/${base} up to out of 100 (multiply by ${100 / base})!`,
         },
+        diagram: { kind: 'percent-bar', pct, totalLabel: `${base}`, partLabel: `${part}`, hidePct: true },
         expectedSeconds: 18,
       };
     },
@@ -921,6 +935,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: 'a = 6, c = 4, h = 5   →   ½ · (6 + 4) · 5 = 5 · 5 = 25 cm²',
           en: 'a = 6, c = 4, h = 5   →   ½ × (6 + 4) × 5 = 5 × 5 = 25 cm²',
         },
+        diagram: { kind: 'polygon-area', shape: 'trapezoid', baseLabel: 'a = 6', topLabel: 'c = 4', heightLabel: 'h = 5' },
       },
       {
         text: {
@@ -931,6 +946,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: '(8 m · 6 m) − (3 m · 2 m) = 48 − 6 = 42 m²',
           en: '(8 m × 6 m) − (3 m × 2 m) = 48 − 6 = 42 m²',
         },
+        diagram: { kind: 'rectangle-area', width: 8, height: 6, unit: 'm', ask: 'area', cutoutW: 3, cutoutH: 2 },
       },
     ],
     fairyCheckNote: {
@@ -954,6 +970,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
             de: `Erst a + c = ${a + c}, halbieren = ${(a + c) / 2}, dann mal h (${h})!`,
             en: `First a + c = ${a + c}, halve it = ${(a + c) / 2}, then multiply by h (${h})!`,
           },
+          diagram: { kind: 'polygon-area', shape: 'trapezoid', baseLabel: `a = ${a} cm`, topLabel: `c = ${c} cm`, heightLabel: `h = ${h} cm` },
           expectedSeconds: 17,
         };
       }
@@ -974,6 +991,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
           de: `Großes Rechteck = ${bigW * bigH} m², Ecke = ${cutW * cutH} m². Jetzt abziehen!`,
           en: `Big rectangle = ${bigW * bigH} m², cutout = ${cutW * cutH} m². Subtract!`,
         },
+        diagram: { kind: 'rectangle-area', width: bigW, height: bigH, unit: 'm', ask: 'area', cutoutW: cutW, cutoutH: cutH },
         expectedSeconds: 18,
       };
     },

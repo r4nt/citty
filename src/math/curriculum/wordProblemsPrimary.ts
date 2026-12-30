@@ -1364,31 +1364,64 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
       const diff = Math.abs(a - b) || 4;
       const big = Math.max(a, b);
       const small = big - diff;
+      const wed = randInt(14, 26);
+      const thu = randInt(16, 28);
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Ollies Laternen-Protokoll: Am Montag leuchteten ${big} Laternen in der Altstadt, am Dienstag ${small}. Wie viele Laternen leuchteten am Montag mehr als am Dienstag?`,
-          en: `Ollie’s Lantern Log: ${big} lanterns glowed in Old Town on Monday, and ${small} on Tuesday. How many more lanterns glowed on Monday than on Tuesday?`,
+          de: `Ollies Laternen-Protokoll für die Altstadt steht in der Tabelle. Wie viele Laternen leuchteten am Montag mehr als am Dienstag?`,
+          en: `Ollie’s Old Town Lantern Log is in the table. How many more lanterns glowed on Monday than on Tuesday?`,
         },
         expression: '',
         expected: { kind: 'integer', numberValue: diff },
-        hint: { de: `Ziehe die kleinere Zahl von der größeren ab!`, en: `Subtract the smaller count from the larger!` },
-        expectedSeconds: 14,
+        hint: { de: `Lies Montag (${big}) und Dienstag (${small}) ab und ziehe die kleinere Zahl von der größeren ab!`, en: `Read Monday (${big}) and Tuesday (${small}) from the table, then subtract!` },
+        diagram: {
+          kind: 'data-table',
+          title: { de: 'Ollies Laternen-Protokoll', en: 'Ollie’s Lantern Log' },
+          colHeaders: [
+            { de: 'Tag', en: 'Day' },
+            { de: 'Laternen', en: 'Lanterns' },
+          ],
+          rows: [
+            { label: { de: 'Montag', en: 'Monday' }, value: big },
+            { label: { de: 'Dienstag', en: 'Tuesday' }, value: small },
+            { label: { de: 'Mittwoch', en: 'Wednesday' }, value: wed },
+            { label: { de: 'Donnerstag', en: 'Thursday' }, value: thu },
+          ],
+          showBars: true,
+        },
+        expectedSeconds: 15,
       };
     }
     if (intensity === 0) {
       const mon = randInt(14, 28);
       const tue = randInt(16, 34);
       const wed = randInt(12, 26);
+      const thu = randInt(15, 31);
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Ollies Laternen-Protokoll für die Altstadt: Am Montag entzündet er ${mon} Laternen, am Dienstag ${tue} und am Mittwoch ${wed}. Wie viele Laternen hat Ollie in diesen drei Nächten zusammen angezündet?`,
-          en: `Ollie’s Old Town Lantern Log: he lights ${mon} lanterns on Monday, ${tue} on Tuesday, and ${wed} on Wednesday. How many lanterns did Ollie light across all three nights?`,
+          de: `Ollies Laternen-Protokoll zeigt vier Nächte in der Altstadt. Wie viele Laternen hat Ollie von Montag bis Mittwoch (3 Nächte) zusammen angezündet?`,
+          en: `Ollie’s Old Town Lantern Log shows four nights. How many lanterns did Ollie light from Monday through Wednesday (3 nights) altogether?`,
         },
         expression: '',
         expected: { kind: 'integer', numberValue: mon + tue + wed },
-        hint: { de: `Addiere erst ${mon} + ${tue} = ${mon + tue}, dann + ${wed}!`, en: `Add ${mon} + ${tue} = ${mon + tue} first, then + ${wed}!` },
+        hint: { de: `Lies Mo (${mon}), Di (${tue}) und Mi (${wed}) ab: ${mon} + ${tue} + ${wed}!`, en: `Read Mon (${mon}), Tue (${tue}), and Wed (${wed}): ${mon} + ${tue} + ${wed}!` },
+        diagram: {
+          kind: 'data-table',
+          title: { de: 'Ollies Laternen-Protokoll', en: 'Ollie’s Lantern Log' },
+          colHeaders: [
+            { de: 'Tag', en: 'Day' },
+            { de: 'Laternen', en: 'Lanterns' },
+          ],
+          rows: [
+            { label: { de: 'Montag', en: 'Monday' }, value: mon },
+            { label: { de: 'Dienstag', en: 'Tuesday' }, value: tue },
+            { label: { de: 'Mittwoch', en: 'Wednesday' }, value: wed },
+            { label: { de: 'Donnerstag', en: 'Thursday' }, value: thu },
+          ],
+          showBars: true,
+        },
         expectedSeconds: 18,
       };
     }
@@ -1397,12 +1430,13 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Auf dem Laternenfest dreht Pip ein Glücksrad mit ${total} gleich großen Feldern — davon sind ${good} goldene Gewinner-Felder! Wie groß ist die Gewinnchance als Bruch?`,
-        en: `At the Lantern Festival, Pip spins a wheel with ${total} equal slices — ${good} of them are golden prize slices! What is the winning chance as a fraction?`,
+        de: `Auf dem Laternenfest dreht Pip dieses Glücksrad mit gleich großen Feldern — alle goldenen Felder gewinnen! Wie groß ist die Gewinnchance als Bruch?`,
+        en: `At the Lantern Festival, Pip spins this wheel with equal slices — every gold slice wins a prize! What is the winning chance as a fraction?`,
       },
       expression: '',
       expected: { kind: 'fraction', num: good, den: total },
       hint: { de: `Zähler = goldene Felder (${good}), Nenner = alle Felder (${total})!`, en: `Numerator = gold slices (${good}), denominator = all slices (${total})!` },
+      diagram: { kind: 'spinner-wheel', total, gold: good },
       expectedSeconds: 15,
     };
   },

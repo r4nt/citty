@@ -70,7 +70,7 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
           en: `Start at ${Math.max(a, b)} and count ${Math.min(a, b)} steps forward.`,
         },
         diagram:
-          a + b <= 10 ? { kind: 'ten-frame', filledA: a, filledB: b } : undefined,
+          a + b <= 20 ? { kind: 'ten-frame', filledA: a, filledB: b } : undefined,
         expectedSeconds: 8,
       };
     },
@@ -132,8 +132,7 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
           de: `Was plus ${b} ergibt ${a}?`,
           en: `What number plus ${b} equals ${a}?`,
         },
-        diagram:
-          max <= 10 ? { kind: 'number-line', min: 0, max: 10, start: a, jump: -b } : undefined,
+        diagram: { kind: 'number-line', min: 0, max, start: a, jump: -b },
         expectedSeconds: 8,
       };
     },
@@ -444,6 +443,7 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
           de: 'Dreieck = 3   |   Quadrat & Rechteck = 4   |   Fünfeck = 5   |   Sechseck = 6',
           en: 'Triangle = 3   |   Square & Rectangle = 4   |   Pentagon = 5   |   Hexagon = 6',
         },
+        diagram: { kind: 'shape-2d', shape: 'pentagon', highlightCorners: true },
       },
       {
         text: {
@@ -473,11 +473,11 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
     generate(intensity: IntensityLevel) {
       if (intensity === -1) {
         const shapes = [
-          { de: 'Dreieck', en: 'triangle', corners: 3 },
-          { de: 'Quadrat', en: 'square', corners: 4 },
-          { de: 'Rechteck', en: 'rectangle', corners: 4 },
-          { de: 'Fünfeck', en: 'pentagon', corners: 5 },
-          { de: 'Sechseck', en: 'hexagon', corners: 6 },
+          { de: 'Dreieck', en: 'triangle', corners: 3, shape: 'triangle' as const },
+          { de: 'Quadrat', en: 'square', corners: 4, shape: 'square' as const },
+          { de: 'Rechteck', en: 'rectangle', corners: 4, shape: 'rectangle' as const },
+          { de: 'Fünfeck', en: 'pentagon', corners: 5, shape: 'pentagon' as const },
+          { de: 'Sechseck', en: 'hexagon', corners: 6, shape: 'hexagon' as const },
         ];
         const s = pickOne(shapes);
         return {
@@ -491,6 +491,7 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
             de: 'Zähle die Spitzen der Figur (Dreieck = 3, Quadrat & Rechteck = 4, Fünfeck = 5, Sechseck = 6).',
             en: 'Count the corners of the shape (triangle = 3, square & rectangle = 4, pentagon = 5, hexagon = 6).',
           },
+          diagram: { kind: 'shape-2d', shape: s.shape, highlightCorners: true },
           expectedSeconds: 8,
         };
       }

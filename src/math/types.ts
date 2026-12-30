@@ -29,11 +29,20 @@ export type VisualDiagram =
       kind: 'fraction-bars';
       aNum: number;
       aDen: number;
-      bNum: number;
-      bDen: number;
+      bNum?: number;
+      bDen?: number;
       commonDen?: number;
     }
-  | { kind: 'rectangle-area'; width: number; height: number; unit: string; ask: 'area' | 'perimeter' }
+  | {
+      kind: 'rectangle-area';
+      width: number;
+      height: number;
+      unit: string;
+      ask: 'area' | 'perimeter';
+      cutoutTiles?: number;
+      cutoutW?: number;
+      cutoutH?: number;
+    }
   | { kind: 'balance-scale'; leftLabel: string; rightLabel: string; stepNote?: BiText }
   | {
       kind: 'angle-triangle';
@@ -42,6 +51,98 @@ export type VisualDiagram =
       cLabel: string;
       aLabel?: string;
       bLabel?: string;
+    }
+  | {
+      kind: 'shape-2d';
+      shape:
+        | 'triangle'
+        | 'equilateral-triangle'
+        | 'isosceles-triangle'
+        | 'square'
+        | 'rectangle'
+        | 'pentagon'
+        | 'hexagon';
+      highlightCorners?: boolean;
+      showEqualTicks?: boolean;
+      sideLabel?: string;
+    }
+  | {
+      kind: 'clock-span';
+      startH: number;
+      startM: number;
+      endH?: number;
+      endM?: number;
+      hoursCount?: number;
+    }
+  | { kind: 'tally-marks'; count: number }
+  | { kind: 'marble-bag'; red: number; blue: number }
+  | { kind: 'mirror-grid'; minCol: number; maxCol: number; mirrorCol: number; pointCol: number }
+  | {
+      kind: 'solid-3d';
+      solid: 'cube' | 'cuboid' | 'pyramid' | 'cylinder' | 'tri-prism';
+      dimA?: string;
+      dimB?: string;
+      dimC?: string;
+    }
+  | {
+      kind: 'data-table';
+      title: BiText;
+      colHeaders: readonly [BiText, BiText];
+      rows: readonly { label: BiText; value: number; highlight?: boolean }[];
+      unit?: string;
+      showBars?: boolean;
+    }
+  | { kind: 'spinner-wheel'; total: number; gold: number; silver?: number }
+  | { kind: 'map-scale'; mapCm: number; scaleMetersPerCm: number; ask: 'real' | 'map' }
+  | {
+      kind: 'coord-plane';
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      labelA?: string;
+      labelB?: string;
+    }
+  | {
+      kind: 'circle-measure';
+      show: 'radius' | 'diameter';
+      knownLabel: string;
+      askLabel: string;
+    }
+  | { kind: 'angle-arc'; total: 180 | 360; knownDeg: number }
+  | {
+      kind: 'polygon-area';
+      shape: 'parallelogram' | 'triangle' | 'trapezoid';
+      baseLabel: string;
+      topLabel?: string;
+      heightLabel: string;
+    }
+  | {
+      kind: 'percent-bar';
+      pct: number;
+      totalLabel: string;
+      partLabel: string;
+      hidePct?: boolean;
+    }
+  | {
+      kind: 'parallel-angles';
+      mode: 'vertical' | 'supplementary' | 'z-angle' | 'f-neighbor';
+      alphaDeg: number;
+      askSymbol: string;
+    }
+  | { kind: 'quad-angles'; a: number; b: number; c: number; dLabel: string }
+  | { kind: 'thales-semicircle'; alphaDeg: number; askLabel: string }
+  | { kind: 'triangle-sides'; sideA: string; sideB: string; sideC: string }
+  | { kind: 'data-bars'; values: readonly number[]; mode: 'bars' | 'dot-plot' }
+  | {
+      kind: 'boxplot';
+      min: number;
+      q1: number;
+      median: number;
+      q3: number;
+      max: number;
+      hideQ1?: boolean;
+      highlightIqr?: boolean;
     };
 
 export type EquationTermInit =

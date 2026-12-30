@@ -309,37 +309,7 @@ export function renderInteractiveSkillGraph(
   let fitMode = true;
   let zoom = 1.0;
 
-  // Ready-to-learn spells whose prerequisites are 100% fulfilled!
-  const readyList: ReadyToLearnSpell[] = progression?.readyToLearn
-    ? [...progression.readyToLearn]
-    : spells
-        .map((s, idx) => {
-          if (graphState.coveredIds.has(s.id)) return null;
-          const reqs = s.requires ?? [];
-          if (!reqs.every((r) => !allById.has(r) || graphState.coveredIds.has(r))) return null;
-          const tInfo = getTrackForSpellId(s.id);
-          const rec = spellMastery?.get(s.id);
-          return {
-            spell: s,
-            spellIndex: idx,
-            isNew: !learnedSpellIds.has(s.id) && (rec?.totalSolves ?? 0) === 0,
-            cleanFastSolves: rec?.cleanFastSolves ?? 0,
-            trackId: tInfo?.track.id ?? null,
-            trackIcon: tInfo?.track.icon ?? '✨',
-            trackSpellName: tInfo?.track.spellName ?? null,
-            trackRungLabel: tInfo ? `${tInfo.rungIndex + 1}/${tInfo.track.spellIds.length}` : null,
-            unlockedByIds: reqs.filter((r) => allById.has(r)),
-          } satisfies ReadyToLearnSpell;
-        })
-        .filter((x): x is ReadyToLearnSpell => Boolean(x))
-        .sort((a, b) => (a.isNew !== b.isNew ? (a.isNew ? -1 : 1) : a.spell.grade - b.spell.grade));
-
-  const newReadyCount = readyList.filter((r) => r.isNew).length;
-  const allLearnedMastered = Boolean(progression?.allLearnedMastered);
-  const learnMode = Boolean(progression?.learnMode);
   let unlockAllMode = Boolean(progression?.unlockAllMode);
-  // Auto-open the Ready-to-Learn strip when in Teacher Learn Mode or when all learned spells are mastered!
-  let showReadyPanel = (learnMode || allLearnedMastered) && readyList.length > 0;
 
   const getFilteredSpells = (): readonly SpellDef[] =>
     branchFilter === 'all' ? spells : spells.filter((s) => s.branch === branchFilter);
@@ -371,14 +341,6 @@ export function renderInteractiveSkillGraph(
   const topRow = document.createElement('div');
   topRow.className = 'graph-toolbar-row';
   topRow.style.marginTop = '0';
-  const readyBtnLabel =
-    newReadyCount > 0
-      ? lang === 'de'
-        ? `✨ Neu lernbar (${newReadyCount})`
-        : `✨ Ready to Learn (${newReadyCount})`
-      : lang === 'de'
-        ? `✨ Lernbar (${readyList.length})`
-        : `✨ Ready (${readyList.length})`;
   topRow.innerHTML = `
     <div class="graph-legend-inline rpg-legend-3color">
       <span class="rpg-leg-chip rpg-leg-mastered"><i style="background:#ffd25a"></i> ${lang === 'de' ? 'Gemeistert (≥3× schnell ohne Tipp)' : 'Mastered (≥3× fast, no hints)'} <strong>${masteredCount}</strong></span>
@@ -386,7 +348,6 @@ export function renderInteractiveSkillGraph(
       <span class="rpg-leg-chip rpg-leg-locked"><i style="background:#475569"></i> ${lang === 'de' ? 'Gesperrt' : 'Not yet freed'} <strong>${lockedCount}</strong></span>
     </div>
     <div class="graph-zoom-controls">
-      <button type="button" class="mini-btn rpg-ready-toggle ${showReadyPanel ? 'active' : ''} ${allLearnedMastered ? 'rpg-ready-pulse' : ''}" data-action="ready-toggle">${readyBtnLabel}</button>
       ${
         callbacks.onToggleUnlockAllMode
           ? `<button type="button" class="mini-btn rpg-mode-toggle ${unlockAllMode ? 'free-pick' : ''}" data-action="progression-mode" title="${
@@ -456,117 +417,6 @@ export function renderInteractiveSkillGraph(
 
   toolbar.append(topRow, branchRow);
   root.appendChild(toolbar);
-
-  // Collapsible "✨ Ready to Learn Next" panel showing all spells whose prerequisites are fulfilled!
-  const readyStrip = document.createElement('div');
-  readyStrip.className = 'rpg-ready-strip';
-  const renderReadyStrip = (): void => {
-    readyStrip.innerHTML = '';
-    readyStrip.classList.toggle('hidden', !showReadyPanel);
-    if (!showReadyPanel) return;
-
-    const head = document.createElement('div');
-    head.className = 'rpg-ready-head';
-    head.innerHTML = allLearnedMastered
-      ? `<strong>🌟 ${
-          lang === 'de'
-            ? 'Alle deine bisherigen Zauber sind gemeistert! Wähle deinen nächsten Zauber:'
-            : 'All your active spells are Mastered! Pick your next spell to learn:'
-        }</strong>`
-      : `<strong>✨ ${
-          lang === 'de'
-            ? 'Voraussetzungen erfüllt — bereit zum Lernen oder Meistern:'
-            : 'Requirements fulfilled — ready to learn or master next:'
-        }</strong>`;
-    readyStrip.appendChild(head);
-
-    if (readyList.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'graph-inspector-hint';
-      empty.textContent =
-        lang === 'de'
-          ? '🎉 Du hast bereits alle sichtbaren Zauber gemeistert!'
-          : '🎉 You have mastered every visible spell in this range!';
-      readyStrip.appendChild(empty);
-      return;
-    }
-
-    const cards = document.createElement('div');
-    cards.className = 'rpg-ready-cards';
-    for (const item of readyList.slice(0, 12)) {
-      const card = document.createElement('div');
-      card.className = `rpg-ready-card ${item.isNew ? 'is-new' : ''}`;
-
-      const top = document.createElement('div');
-      top.className = 'rpg-ready-card-top';
-      const trackLbl = item.trackSpellName
-        ? `${item.trackIcon} ${pick(item.trackSpellName, lang)}`
-        : item.trackIcon;
-      top.innerHTML = `
-        <span class="rpg-ready-track">${escapeXml(trackLbl)}</span>
-        ${
-          item.isNew
-            ? `<span class="rpg-new-badge">${lang === 'de' ? 'NEU' : 'NEW'}</span>`
-            : `<span class="rpg-prog-badge">${item.cleanFastSolves}/${MASTERY_CLEAN_SOLVES_REQUIRED}</span>`
-        }
-      `;
-
-      const name = document.createElement('div');
-      name.className = 'rpg-ready-card-name';
-      name.textContent = `${pick(item.spell.name, lang)} · ⚡${item.spell.basePower}`;
-
-      const sub = document.createElement('div');
-      sub.className = 'rpg-ready-card-sub';
-      const reqNames = item.unlockedByIds
-        .map((id) => allById.get(id))
-        .filter((x): x is SpellDef => Boolean(x))
-        .map((x) => pick(x.name, lang));
-      sub.textContent =
-        reqNames.length > 0
-          ? `${lang === 'de' ? 'Freigeschaltet durch' : 'Unlocked via'}: ${reqNames.join(', ')}`
-          : lang === 'de'
-            ? `Kl. ${item.spell.grade} · Start-Zauber`
-            : `Gr. ${item.spell.grade} · Starter Spell`;
-
-      const btnRow = document.createElement('div');
-      btnRow.className = 'rpg-ready-card-actions';
-
-      const learnBtn = document.createElement('button');
-      learnBtn.type = 'button';
-      learnBtn.className = 'mini-btn mini-btn-primary';
-      learnBtn.textContent = item.isNew
-        ? `✨ ${lang === 'de' ? 'Lernen' : 'Learn'}`
-        : `🎯 ${lang === 'de' ? 'Üben' : 'Practice'}`;
-      learnBtn.addEventListener('click', () => {
-        const localIdx = globalIndexById.get(item.spell.id) ?? item.spellIndex;
-        if (item.isNew) callbacks.onLearnSpell(localIdx);
-        else callbacks.onPracticeDummy(localIdx, false);
-      });
-
-      const locateBtn = document.createElement('button');
-      locateBtn.type = 'button';
-      locateBtn.className = 'mini-btn';
-      locateBtn.textContent = '🔍';
-      locateBtn.title = lang === 'de' ? 'Im Baum zeigen' : 'Locate on tree';
-      locateBtn.addEventListener('click', () => {
-        if (!layout.nodeById.has(item.spell.id)) {
-          branchFilter = 'all';
-          layout = computeSkillGraphLayout(getFilteredSpells(), globalIndexById);
-          renderBranchPills();
-        }
-        selectedId = item.spell.id;
-        renderSvg();
-        renderInspector();
-        scrollNodeIntoView(item.spell.id);
-      });
-
-      btnRow.append(learnBtn, locateBtn);
-      card.append(top, name, sub, btnRow);
-      cards.appendChild(card);
-    }
-    readyStrip.appendChild(cards);
-  };
-  root.appendChild(readyStrip);
 
   const viewport = document.createElement('div');
   viewport.className = 'skill-graph-viewport rpg-tree-viewport';
@@ -1061,19 +911,12 @@ export function renderInteractiveSkillGraph(
   };
 
   // Wire toolbar buttons
-  const readyToggleBtn = topRow.querySelector<HTMLButtonElement>('[data-action="ready-toggle"]')!;
   const progModeBtn = topRow.querySelector<HTMLButtonElement>('[data-action="progression-mode"]');
   const jumpActiveBtn = topRow.querySelector<HTMLButtonElement>('[data-action="jump-active"]')!;
   const edgeBtn = topRow.querySelector<HTMLButtonElement>('[data-action="edge-toggle"]')!;
   const zoomOutBtn = topRow.querySelector<HTMLButtonElement>('[data-action="zoom-out"]')!;
   const zoomFitBtn = topRow.querySelector<HTMLButtonElement>('[data-action="zoom-fit"]')!;
   const zoomInBtn = topRow.querySelector<HTMLButtonElement>('[data-action="zoom-in"]')!;
-
-  readyToggleBtn.addEventListener('click', () => {
-    showReadyPanel = !showReadyPanel;
-    readyToggleBtn.classList.toggle('active', showReadyPanel);
-    renderReadyStrip();
-  });
 
   progModeBtn?.addEventListener('click', () => {
     unlockAllMode = !unlockAllMode;
@@ -1138,7 +981,6 @@ export function renderInteractiveSkillGraph(
   });
 
   renderBranchPills();
-  renderReadyStrip();
   syncZoomLabel();
   renderSvg();
   renderInspector();

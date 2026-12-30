@@ -84,6 +84,8 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
       if (intensity === 0) {
         const a = randInt(-9, 4);
         const b = randInt(4, 12);
+        const minLine = Math.min(-12, a - b - 2);
+        const maxLine = Math.max(6, a + 2);
         return {
           prompt: { de: 'Berechne mit ganzen Zahlen!', en: 'Compute with integers!' },
           expression: `${a} − ${b} = ?`,
@@ -92,6 +94,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
             de: `Starte bei ${a} und gehe ${b} Schritte nach links (ins Minus).`,
             en: `Start at ${a} and step ${b} units to the left.`,
           },
+          diagram: { kind: 'number-line', min: minLine, max: maxLine, start: a, jump: -b },
           expectedSeconds: 14,
         };
       }
@@ -99,6 +102,9 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
       const b = -randInt(3, intensity === 2 ? 18 : 10);
       const isSub = intensity === 2 || Math.random() < 0.65;
       const ans = isSub ? a - b : a + b;
+      const effectiveJump = isSub ? Math.abs(b) : b;
+      const minLine = Math.min(-10, a, ans) - 2;
+      const maxLine = Math.max(10, a, ans) + 2;
       return {
         prompt: { de: 'Achte auf das doppelte Vorzeichen!', en: 'Watch the double sign carefully!' },
         expression: isSub ? `${a} − (${b}) = ?` : `${a} + (${b}) = ?`,
@@ -106,6 +112,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
         hint: isSub
           ? { de: `− (${b}) wird zu + ${Math.abs(b)}!`, en: `− (${b}) becomes + ${Math.abs(b)}!` }
           : { de: `+ (${b}) ist dasselbe wie − ${Math.abs(b)}!`, en: `+ (${b}) is the same as − ${Math.abs(b)}!` },
+        diagram: { kind: 'number-line', min: minLine, max: maxLine, start: a, jump: effectiveJump },
         expectedSeconds: 16,
       };
     },
@@ -739,6 +746,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           de: 'A(−3 | 2) bis B(5 | 2) → |AB| = 5 − (−3) = 8',
           en: 'A(−3 | 2) to B(5 | 2) → |AB| = 5 − (−3) = 8',
         },
+        diagram: { kind: 'coord-plane', x1: -3, y1: 2, x2: 5, y2: 2 },
       },
       {
         text: {
@@ -749,6 +757,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           de: 'Würfel a = 3 cm → 1 Seite = 3 · 3 = 9 cm² → O = 6 · 9 = 54 cm²',
           en: 'Cube a = 3 cm → 1 face = 3 × 3 = 9 cm² → S = 6 × 9 = 54 cm²',
         },
+        diagram: { kind: 'solid-3d', solid: 'cube', dimA: '3 cm' },
       },
       {
         text: {
@@ -759,6 +768,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           de: 'Quader 2 × 3 × 4 cm → O = 2 · (6 + 8 + 12) = 2 · 26 = 52 cm²',
           en: 'Cuboid 2 × 3 × 4 cm → S = 2 × (6 + 8 + 12) = 2 × 26 = 52 cm²',
         },
+        diagram: { kind: 'solid-3d', solid: 'cuboid', dimA: '2 cm', dimB: '3 cm', dimC: '4 cm' },
       },
     ],
     fairyCheckNote: {
@@ -786,6 +796,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
                 de: `Rechne x₂ − x₁ = ${x2} − ${x1}!`,
                 en: `Calculate x₂ − x₁ = ${x2} − ${x1}!`,
               },
+          diagram: { kind: 'coord-plane', x1, y1: y, x2, y2: y },
           expectedSeconds: 14,
         };
       }
@@ -805,6 +816,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
             de: `Eine Seite ist ${a} · ${a} = ${a * a} cm². Mal 6 Seiten!`,
             en: `One face is ${a} × ${a} = ${a * a} cm². Multiply by 6 faces!`,
           },
+          diagram: { kind: 'solid-3d', solid: 'cube', dimA: `${a} cm` },
           expectedSeconds: 15,
         };
       }
@@ -827,6 +839,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           de: `Addiere die 3 Flächenpaare: ${a * b} + ${a * c} + ${b * c} = ${a * b + a * c + b * c}, und dann mal 2!`,
           en: `Add the 3 face pairs: ${a * b} + ${a * c} + ${b * c} = ${a * b + a * c + b * c}, then times 2!`,
         },
+        diagram: { kind: 'solid-3d', solid: 'cuboid', dimA: `${a} cm`, dimB: `${b} cm`, dimC: `${c} cm` },
         expectedSeconds: 20,
       };
     },
@@ -1004,6 +1017,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           de: 'r = 7 cm → d = 2 · 7 = 14 cm | d = 18 cm → r = 18 : 2 = 9 cm',
           en: 'r = 7 cm → d = 2 × 7 = 14 cm | d = 18 cm → r = 18 ÷ 2 = 9 cm',
         },
+        diagram: { kind: 'circle-measure', show: 'radius', knownLabel: 'r = 7 cm', askLabel: 'd = 14 cm' },
       },
       {
         text: {
@@ -1014,6 +1028,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           de: 'Gestreckter Winkel: 180° − 65° = 115° | Vollwinkel: 360° − 140° = 220°',
           en: 'Supplementary (180°): 180° − 65° = 115° | Full circle (360°): 360° − 140° = 220°',
         },
+        diagram: { kind: 'angle-arc', total: 180, knownDeg: 65 },
       },
     ],
     fairyCheckNote: {
@@ -1031,6 +1046,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           expression: `r = ${r} cm → d = ? cm`,
           expected: { kind: 'integer', numberValue: r * 2, unit: 'cm' },
           hint: { de: `Durchmesser ist das Doppelte vom Radius: 2 · ${r}!`, en: `Diameter is twice the radius: 2 × ${r}!` },
+          diagram: { kind: 'circle-measure', show: 'radius', knownLabel: `r = ${r} cm`, askLabel: 'd = ? cm' },
           expectedSeconds: 10,
         };
       }
@@ -1045,6 +1061,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           expression: `d = ${d} cm → r = ? cm`,
           expected: { kind: 'integer', numberValue: r, unit: 'cm' },
           hint: { de: `Radius ist die Hälfte vom Durchmesser: ${d} : 2!`, en: `Radius is half the diameter: ${d} ÷ 2!` },
+          diagram: { kind: 'circle-measure', show: 'diameter', knownLabel: `d = ${d} cm`, askLabel: 'r = ? cm' },
           expectedSeconds: 11,
         };
       }
@@ -1058,6 +1075,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           expression: `${a}° + ?° = 180°`,
           expected: { kind: 'integer', numberValue: 180 - a, unit: '°' },
           hint: { de: `Rechne 180° − ${a}°!`, en: `Compute 180° − ${a}°!` },
+          diagram: { kind: 'angle-arc', total: 180, knownDeg: a },
           expectedSeconds: 13,
         };
       }
@@ -1070,6 +1088,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
         expression: `${a}° + ?° = 360°`,
         expected: { kind: 'integer', numberValue: 360 - a, unit: '°' },
         hint: { de: `Ergänze von ${a}° bis 360°!`, en: `Count up from ${a}° to 360°!` },
+        diagram: { kind: 'angle-arc', total: 360, knownDeg: a },
         expectedSeconds: 14,
       };
     },

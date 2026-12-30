@@ -311,6 +311,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
           de: '10:15 → 10:35: 35 − 15 = 20 min   |   14:40 → 15:15: 20 + 15 = 35 min',
           en: '10:15 → 10:35: 35 − 15 = 20 min   |   14:40 → 15:15: 20 + 15 = 35 min',
         },
+        diagram: { kind: 'clock-span', startH: 14, startM: 40, endH: 15, endM: 15 },
       },
       {
         text: {
@@ -335,6 +336,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
           expression: `${hrs} h = ? min`,
           expected: { kind: 'integer', numberValue: hrs * 60, unit: 'min' },
           hint: { de: '1 Stunde = 60 Minuten.', en: '1 hour = 60 minutes.' },
+          diagram: { kind: 'clock-span', startH: 12, startM: 0, hoursCount: hrs },
           expectedSeconds: 10,
         };
       }
@@ -388,6 +390,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
         expression: `${fmt(startH, startM)} → ${fmt(endH, endM)}`,
         expected: { kind: 'integer', numberValue: span, unit: 'min' },
         hint,
+        diagram: { kind: 'clock-span', startH, startM, endH, endM },
         expectedSeconds: 14,
       };
     },
@@ -525,9 +528,10 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
           en: 'In a tally list, every 5 marks form one bundle: 卌 = 5! Skip-count by 5s: 卌 卌 卌 || is 5, 10, 15 plus 2 single marks → 15 + 2 = 17!',
         },
         example: {
-          de: '卌 = 5   |   卌 卌 卌 || = 5, 10, 15 + 2 = 17',
-          en: '卌 = 5   |   卌 卌 卌 || = 5, 10, 15 + 2 = 17',
+          de: '3 Fünfer-Bündel + 2 Striche = 5, 10, 15 + 2 = 17',
+          en: '3 bundles of 5 + 2 singles = 5, 10, 15 + 2 = 17',
         },
+        diagram: { kind: 'tally-marks', count: 17 },
       },
       {
         text: {
@@ -538,6 +542,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
           de: 'Rot 7 > Blau 4   |   Rot 3 < Blau 6   |   Rot 5 = Blau 5',
           en: 'Red 7 > Blue 4   |   Red 3 < Blue 6   |   Red 5 = Blue 5',
         },
+        diagram: { kind: 'marble-bag', red: 7, blue: 4 },
       },
       {
         text: {
@@ -559,19 +564,18 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
         const bundles = randInt(1, intensity === -1 ? 3 : 6);
         const singles = randInt(0, 4);
         const total = bundles * 5 + singles;
-        const tallyStr =
-          Array(bundles).fill('卌').join(' ') + (singles > 0 ? ' ' + '|'.repeat(singles) : '');
         return {
           prompt: {
-            de: `Wie viele Stimmen zeigt die Strichliste (${bundles} Fünfer-Bündel + ${singles} einzelne)?`,
-            en: `How many votes are in this tally (${bundles} bundles of 5 + ${singles} singles)?`,
+            de: 'Wie viele Stimmen zeigt die Strichliste?',
+            en: 'How many votes are shown in this tally chart?',
           },
-          expression: `${tallyStr}  →  ?`,
+          expression: { de: 'Stimmen = ?', en: 'Votes = ?' },
           expected: { kind: 'integer', numberValue: total },
           hint: {
-            de: `Jedes 卌 zählt 5: Rechne ${bundles} · 5 + ${singles}.`,
-            en: `Each 卌 equals 5: calculate ${bundles} × 5 + ${singles}.`,
+            de: `Jedes durchgestrichene Bündel zählt 5: Rechne ${bundles} · 5 + ${singles}.`,
+            en: `Each crossed bundle equals 5: calculate ${bundles} × 5 + ${singles}.`,
           },
+          diagram: { kind: 'tally-marks', count: total },
           expectedSeconds: 10,
         };
       }
@@ -599,6 +603,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
           de: 'Mehr Kugeln einer Farbe bedeutet größere Gewinnchance!',
           en: 'More marbles of a color means a greater chance!',
         },
+        diagram: { kind: 'marble-bag', red, blue },
         expectedSeconds: 10,
       };
     },
@@ -632,6 +637,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
           de: 'Wenn ein Raum eine ausgeschnittene Ecke hat, berechnest du erst das volle Rechteck und ziehst danach die fehlenden Fliesen ab!',
           en: 'If a room has a cutout corner, first count the full rectangle and then subtract the missing tiles!',
         },
+        diagram: { kind: 'rectangle-area', width: 5, height: 4, unit: '□', ask: 'area', cutoutTiles: 2 },
       },
       {
         text: {
@@ -664,6 +670,7 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
             de: `Volles Rechteck: ${w2} · ${h2} = ${w2 * h2}. Jetzt − ${cut}!`,
             en: `Full rectangle: ${w2} × ${h2} = ${w2 * h2}. Now subtract ${cut}!`,
           },
+          diagram: { kind: 'rectangle-area', width: w2, height: h2, unit: '□', ask: 'area', cutoutTiles: cut },
           expectedSeconds: 13,
         };
       }

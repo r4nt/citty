@@ -412,6 +412,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: 'α = 50° → Scheitelwinkel γ = 50°   |   Nebenwinkel β = 180° − 50° = 130°',
           en: 'α = 50° → vertical angle γ = 50°   |   neighbor β = 180° − 50° = 130°',
         },
+        diagram: { kind: 'parallel-angles', mode: 'supplementary', alphaDeg: 50, askSymbol: 'β' },
       },
       {
         text: {
@@ -422,6 +423,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: 'g ∥ h, α = 65° → Z-Winkel = 65°   |   Nebenwinkel = 180° − 65° = 115°',
           en: 'g ∥ h, α = 65° → Z-angle = 65°   |   neighbor = 180° − 65° = 115°',
         },
+        diagram: { kind: 'parallel-angles', mode: 'z-angle', alphaDeg: 65, askSymbol: 'γ' },
       },
       {
         text: {
@@ -432,6 +434,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: '90° + 110° + 80° = 280°   →   δ = 360° − 280° = 80°',
           en: '90° + 110° + 80° = 280°   →   δ = 360° − 280° = 80°',
         },
+        diagram: { kind: 'quad-angles', a: 90, b: 110, c: 80, dLabel: 'δ = 80°' },
       },
     ],
     fairyCheckNote: {
@@ -452,6 +455,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           },
           expected: { kind: 'integer', numberValue: alpha, unit: '°' },
           hint: { de: 'Scheitelwinkel sind immer genau gleich groß!', en: 'Vertical (opposite) angles are always equal!' },
+          diagram: { kind: 'parallel-angles', mode: 'vertical', alphaDeg: alpha, askSymbol: "α'" },
           expectedSeconds: 9,
         };
       }
@@ -464,6 +468,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           expression: `${alpha}° + β = 180° → β = ?°`,
           expected: { kind: 'integer', numberValue: 180 - alpha, unit: '°' },
           hint: { de: `Nebenwinkel ergeben zusammen 180°: 180° − ${alpha}°!`, en: `Supplementary angles add to 180°: 180° − ${alpha}°!` },
+          diagram: { kind: 'parallel-angles', mode: 'supplementary', alphaDeg: alpha, askSymbol: 'β' },
           expectedSeconds: 12,
         };
       }
@@ -489,6 +494,12 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           hint: isNeighbor
             ? { de: `Stufenwinkel = ${alpha}°, Nebenwinkel = 180° − ${alpha}°!`, en: `Corresponding = ${alpha}°, neighbor = 180° − ${alpha}°!` }
             : { de: 'Wechselwinkel an parallelen Geraden sind gleich groß!', en: 'Alternate angles on parallel lines are equal!' },
+          diagram: {
+            kind: 'parallel-angles',
+            mode: isNeighbor ? 'f-neighbor' : 'z-angle',
+            alphaDeg: alpha,
+            askSymbol: isNeighbor ? 'β' : 'γ',
+          },
           expectedSeconds: 14,
         };
       }
@@ -505,6 +516,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         expression: `α = ${a}°, β = ${b}°, γ = ${c}° → δ = ?°`,
         expected: { kind: 'integer', numberValue: d, unit: '°' },
         hint: { de: `${a} + ${b} + ${c} = ${a + b + c}. Ziehe das von 360° ab!`, en: `${a} + ${b} + ${c} = ${a + b + c}. Subtract from 360°!` },
+        diagram: { kind: 'quad-angles', a, b, c, dLabel: 'δ = ?' },
         expectedSeconds: 18,
       };
     },
@@ -771,6 +783,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
             de: `${disc} % von ${orig} € sind ${(orig * disc) / 100} €. Ziehe das von ${orig} € ab!`,
             en: `${disc}% of ${orig} € is ${(orig * disc) / 100} €. Subtract that from ${orig} €!`,
           },
+          diagram: { kind: 'percent-bar', pct: 100 - disc, totalLabel: `${orig} €`, partLabel: '? €' },
           expectedSeconds: 16,
         };
       }
@@ -815,6 +828,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: `100 % ist ${mult}-mal so viel wie ${pct} % → ${part} · ${mult}!`,
           en: `100% is ${mult} times ${pct}% → ${part} × ${mult}!`,
         },
+        diagram: { kind: 'percent-bar', pct, totalLabel: '?', partLabel: `${part}` },
         expectedSeconds: 18,
       };
     },
@@ -882,6 +896,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
             de: `Größter Wert (${vals[4]}) minus kleinster Wert (${vals[0]})!`,
             en: `Biggest (${vals[4]}) minus smallest (${vals[0]})!`,
           },
+          diagram: { kind: 'data-bars', values: vals, mode: 'bars' },
           expectedSeconds: 12,
         };
       }
@@ -899,6 +914,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
             de: `Sortiert: ${sorted.join(', ')}. Welche Zahl steht genau in der Mitte (Platz 3)?`,
             en: `Sorted: ${sorted.join(', ')}. Which number sits right in the middle (3rd)?`,
           },
+          diagram: { kind: 'data-bars', values: shuffled, mode: 'bars' },
           expectedSeconds: 15,
         };
       }
@@ -918,6 +934,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: `Summe = ${sum}, geteilt durch ${count} Werte!`,
           en: `Sum = ${sum}, divided by ${count} values!`,
         },
+        diagram: { kind: 'data-bars', values: data, mode: 'bars' },
         expectedSeconds: 18,
       };
     },
@@ -944,6 +961,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: '2, 5, 5, 7, 9   →   Modalwert = 5',
           en: '2, 5, 5, 7, 9   →   Mode = 5',
         },
+        diagram: { kind: 'data-bars', values: [2, 5, 5, 7, 9], mode: 'dot-plot' },
       },
       {
         text: {
@@ -954,6 +972,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: '2, 4, 5, [8], 10, 14, 18   →   M = 8   |   unten (2, 4, 5): Q₁ = 4   |   oben (10, 14, 18): Q₃ = 14',
           en: '2, 4, 5, [8], 10, 14, 18   →   M = 8   |   lower (2, 4, 5): Q₁ = 4   |   upper (10, 14, 18): Q₃ = 14',
         },
+        diagram: { kind: 'boxplot', min: 2, q1: 4, median: 8, q3: 14, max: 18 },
       },
       {
         text: {
@@ -964,6 +983,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: 'Q₁ = 4, Q₃ = 14   →   IQR = Q₃ − Q₁ = 14 − 4 = 10',
           en: 'Q₁ = 4, Q₃ = 14   →   IQR = Q₃ − Q₁ = 14 − 4 = 10',
         },
+        diagram: { kind: 'boxplot', min: 2, q1: 4, median: 8, q3: 14, max: 18, highlightIqr: true },
       },
     ],
     fairyCheckNote: {
@@ -985,6 +1005,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           },
           expected: { kind: 'integer', numberValue: modeVal },
           hint: { de: 'Welche Zahl taucht am öftesten in der Liste auf?', en: 'Which number appears the most times?' },
+          diagram: { kind: 'data-bars', values: list, mode: 'dot-plot' },
           expectedSeconds: intensity === -1 ? 10 : 12,
         };
       }
@@ -1008,6 +1029,15 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
             de: `Untere Hälfte: ${sorted.slice(0, 3).join(', ')} — der mittlere Wert ist Q₁!`,
             en: `Lower half: ${sorted.slice(0, 3).join(', ')} — its middle value is Q₁!`,
           },
+          diagram: {
+            kind: 'boxplot',
+            min: sorted[0],
+            q1,
+            median: sorted[3],
+            q3,
+            max: sorted[6],
+            hideQ1: true,
+          },
           expectedSeconds: 15,
         };
       }
@@ -1024,6 +1054,15 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         hint: {
           de: `Q₁ = ${q1} (Mitte der unteren 3) und Q₃ = ${q3} (Mitte der oberen 3). Rechne ${q3} − ${q1}!`,
           en: `Q₁ = ${q1} (middle of lower 3) and Q₃ = ${q3} (middle of upper 3). Compute ${q3} − ${q1}!`,
+        },
+        diagram: {
+          kind: 'boxplot',
+          min: sorted[0],
+          q1,
+          median: sorted[3],
+          q3,
+          max: sorted[6],
+          highlightIqr: true,
         },
         expectedSeconds: 18,
       };
@@ -1051,13 +1090,14 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: 'U = 24 cm   →   a = 24 : 3 = 8 cm',
           en: 'P = 24 cm   →   a = 24 ÷ 3 = 8 cm',
         },
+        diagram: { kind: 'shape-2d', shape: 'equilateral-triangle', showEqualTicks: true, sideLabel: 'a = 8 cm' },
       },
       {
         text: {
           de: 'Der berühmte SATZ DES THALES: Ist AB der Durchmesser eines Halbkreises und liegt Ecke C irgendwo auf dem Halbkreisbogen, dann ist der Winkel γ bei C IMMER genau 90° (ein rechter Winkel)!',
           en: 'The famous THALES THEOREM: when AB is the diameter of a semicircle and corner C sits anywhere on the arc, angle γ at C is ALWAYS exactly 90° (a right angle)!',
         },
-        diagram: { kind: 'angle-triangle', a: 35, b: 55, cLabel: '90°' },
+        diagram: { kind: 'thales-semicircle', alphaDeg: 35, askLabel: '55°' },
       },
       {
         text: {
@@ -1088,6 +1128,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           },
           expected: { kind: 'integer', numberValue: side, unit: 'cm' },
           hint: { de: 'Alle 3 Seiten sind gleich lang → durch 3 teilen!', en: 'All 3 sides are equal → divide by 3!' },
+          diagram: { kind: 'shape-2d', shape: 'equilateral-triangle', showEqualTicks: true, sideLabel: 'a = ?' },
           expectedSeconds: 11,
         };
       }
@@ -1109,7 +1150,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: `Nach Thales ist γ = 90°, also gilt α + β = 90° → 90° − ${alpha}°!`,
           en: `By Thales, γ = 90°, so α + β = 90° → 90° − ${alpha}°!`,
         },
-        diagram: { kind: 'angle-triangle', a: alpha, b: beta, bLabel: 'β = ?', cLabel: '90°' },
+        diagram: { kind: 'thales-semicircle', alphaDeg: alpha, askLabel: 'β = ?' },
         expectedSeconds: intensity === 2 ? 15 : 13,
       };
     },
@@ -1136,6 +1177,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: 'a = 5, b = 7   →   c < 12   →   max. c = 5 + 7 − 1 = 11 cm',
           en: 'a = 5, b = 7   →   c < 12   →   max. c = 5 + 7 − 1 = 11 cm',
         },
+        diagram: { kind: 'triangle-sides', sideA: 'a = 5 cm', sideB: 'b = 7 cm', sideC: 'c < 12 cm' },
       },
       {
         text: {
@@ -1178,6 +1220,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
             de: `c muss echt kleiner als ${a} + ${b} = ${a + b} sein → also höchstens ${maxC}!`,
             en: `c must be strictly less than ${a} + ${b} = ${a + b} → so at most ${maxC}!`,
           },
+          diagram: { kind: 'triangle-sides', sideA: `a = ${a} cm`, sideB: `b = ${b} cm`, sideC: 'max. c = ?' },
           expectedSeconds: intensity === -1 ? 13 : 15,
         };
       }
@@ -1195,6 +1238,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
           de: `${b} + c muss größer als ${a} sein → c > ${a - b}, also mindestens ${minC}!`,
           en: `${b} + c must beat ${a} → c > ${a - b}, so at least ${minC}!`,
         },
+        diagram: { kind: 'triangle-sides', sideA: `a = ${a} cm`, sideB: `b = ${b} cm`, sideC: 'min. c = ?' },
         expectedSeconds: intensity === 1 ? 15 : 17,
       };
     },

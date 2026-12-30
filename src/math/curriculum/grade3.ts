@@ -422,6 +422,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           de: 'Spiegel bei 5, Punkt bei 3:  Abstand 5 − 3 = 2   |   Spiegelpunkt: 5 + 2 = 7',
           en: 'Mirror at 5, point at 3:  distance 5 − 3 = 2   |   Mirror point: 5 + 2 = 7',
         },
+        diagram: { kind: 'mirror-grid', minCol: 1, maxCol: 9, mirrorCol: 5, pointCol: 3 },
       },
     ],
     fairyCheckNote: {
@@ -431,11 +432,11 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
     generate(intensity: IntensityLevel) {
       if (intensity <= 0) {
         const items = [
-          { de: 'Rechteck (kein Quadrat)', en: 'rectangle (not a square)', axes: 2 },
-          { de: 'Quadrat', en: 'square', axes: 4 },
-          { de: 'gleichseitiges Dreieck', en: 'equilateral triangle', axes: 3 },
-          { de: 'gleichschenkliges Dreieck (nicht gleichseitig)', en: 'isosceles triangle (not equilateral)', axes: 1 },
-          { de: 'regelmäßiges Sechseck', en: 'regular hexagon', axes: 6 },
+          { de: 'Rechteck (kein Quadrat)', en: 'rectangle (not a square)', axes: 2, shape: 'rectangle' as const },
+          { de: 'Quadrat', en: 'square', axes: 4, shape: 'square' as const },
+          { de: 'gleichseitiges Dreieck', en: 'equilateral triangle', axes: 3, shape: 'equilateral-triangle' as const },
+          { de: 'gleichschenkliges Dreieck (nicht gleichseitig)', en: 'isosceles triangle (not equilateral)', axes: 1, shape: 'isosceles-triangle' as const },
+          { de: 'regelmäßiges Sechseck', en: 'regular hexagon', axes: 6, shape: 'hexagon' as const },
         ];
         const chosen = pickOne(intensity === -1 ? items.slice(0, 3) : items);
         const enArt = /^[aeiou]/i.test(chosen.en) ? 'an' : 'a';
@@ -450,6 +451,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
             de: 'Überlege, entlang welcher geraden Linien du die Figur exakt deckungsgleich falten kannst.',
             en: 'Imagine folding the shape along straight lines so both halves match exactly.',
           },
+          diagram: { kind: 'shape-2d', shape: chosen.shape },
           expectedSeconds: 12,
         };
       }
@@ -471,6 +473,13 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
         hint: {
           de: `Der Abstand zur Spiegelachse ist ${mirror} − ${px} = ${dist}. Geh auf der anderen Seite genauso weit: ${mirror} + ${dist}!`,
           en: `Distance to the mirror is ${mirror} − ${px} = ${dist}. Step the same distance past it: ${mirror} + ${dist}!`,
+        },
+        diagram: {
+          kind: 'mirror-grid',
+          minCol: Math.max(0, px - 1),
+          maxCol: reflected + 1,
+          mirrorCol: mirror,
+          pointCol: px,
         },
         expectedSeconds: 14,
       };
@@ -498,6 +507,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           de: 'Würfel & Quader:  6 Flächen   |   12 Kanten   |   8 Ecken',
           en: 'Cube & Cuboid:  6 faces   |   12 edges   |   8 vertices',
         },
+        diagram: { kind: 'solid-3d', solid: 'cube' },
       },
       {
         text: {
@@ -508,6 +518,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           de: 'Pyramide: 5 Flächen, 8 Kanten, 5 Ecken   |   Zylinder: 3 Flächen, 0 Ecken',
           en: 'Pyramid: 5 faces, 8 edges, 5 vertices   |   Cylinder: 3 faces, 0 vertices',
         },
+        diagram: { kind: 'solid-3d', solid: 'pyramid' },
       },
       {
         text: {
@@ -518,6 +529,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           de: 'Dreiecks-Prisma:  2 Dreiecke + 3 Rechtecke = 5 Flächen',
           en: 'Triangular prism:  2 triangles + 3 rectangles = 5 faces',
         },
+        diagram: { kind: 'solid-3d', solid: 'tri-prism' },
       },
     ],
     fairyCheckNote: {
@@ -531,6 +543,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           en: 'How many faces does a cube have?',
           expr: { de: 'Würfel — Flächen = ?', en: 'Cube — Faces = ?' },
           ans: 6,
+          solid: 'cube' as const,
           hintDe: 'Oben, unten, vorne, hinten, links, rechts = 6!',
           hintEn: 'Top, bottom, front, back, left, right = 6!',
         },
@@ -539,6 +552,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           en: 'How many vertices (corners) does a cuboid have?',
           expr: { de: 'Quader — Ecken = ?', en: 'Cuboid — Vertices = ?' },
           ans: 8,
+          solid: 'cuboid' as const,
           hintDe: '4 Ecken oben + 4 Ecken unten = 8!',
           hintEn: '4 corners on top + 4 on bottom = 8!',
         },
@@ -547,6 +561,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           en: 'How many edges does a cube have?',
           expr: { de: 'Würfel — Kanten = ?', en: 'Cube — Edges = ?' },
           ans: 12,
+          solid: 'cube' as const,
           hintDe: '4 oben, 4 unten, 4 senkrecht = 12!',
           hintEn: '4 on top, 4 on bottom, 4 vertical = 12!',
         },
@@ -555,6 +570,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           en: 'How many vertices does a square pyramid have?',
           expr: { de: 'Pyramide — Ecken = ?', en: 'Pyramid — Vertices = ?' },
           ans: 5,
+          solid: 'pyramid' as const,
           hintDe: '4 Ecken am Boden + 1 Spitze oben = 5!',
           hintEn: '4 base corners + 1 apex on top = 5!',
         },
@@ -563,6 +579,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           en: 'How many edges does a square pyramid have?',
           expr: { de: 'Pyramide — Kanten = ?', en: 'Pyramid — Edges = ?' },
           ans: 8,
+          solid: 'pyramid' as const,
           hintDe: '4 Bodenkanten + 4 schräge Kanten zur Spitze = 8!',
           hintEn: '4 base edges + 4 slanted edges to the apex = 8!',
         },
@@ -571,6 +588,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           en: 'How many faces does a square pyramid have?',
           expr: { de: 'Pyramide — Flächen = ?', en: 'Pyramid — Faces = ?' },
           ans: 5,
+          solid: 'pyramid' as const,
           hintDe: '1 Quadrat unten + 4 Dreiecke außen = 5!',
           hintEn: '1 square base + 4 triangle sides = 5!',
         },
@@ -579,6 +597,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           en: 'How many vertices (corners) does a cylinder have?',
           expr: { de: 'Zylinder — Ecken = ?', en: 'Cylinder — Vertices = ?' },
           ans: 0,
+          solid: 'cylinder' as const,
           hintDe: 'Ein Zylinder ist rund und hat keine Spitzen!',
           hintEn: 'A cylinder is round with zero sharp corners!',
         },
@@ -587,6 +606,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
           en: 'How many faces does a triangular prism have?',
           expr: { de: 'Dreiecks-Prisma — Flächen = ?', en: 'Triangular prism — Faces = ?' },
           ans: 5,
+          solid: 'tri-prism' as const,
           hintDe: '2 Dreiecke (Deckel & Boden) + 3 Rechtecke = 5!',
           hintEn: '2 triangles (top & bottom) + 3 rectangles = 5!',
         },
@@ -598,6 +618,7 @@ export const GRADE3_SPELLS: readonly SpellDef[] = [
         expression: f.expr,
         expected: { kind: 'integer', numberValue: f.ans },
         hint: { de: f.hintDe, en: f.hintEn },
+        diagram: { kind: 'solid-3d', solid: f.solid },
         expectedSeconds: 12,
       };
     },

@@ -253,14 +253,14 @@ describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
       }
     }
 
-    // 4. g7-congruence-thales (0..+2): 90° sits at top vertex C (cLabel) and β = ? at bLabel
+    // 4. g7-congruence-thales (0..+2): draws true Thales semicircle with C (90°) and β = ? (never spoiling beta!)
     const g7Th = byId.get('g7-congruence-thales')!;
     for (const lvl of [0, 1, 2] as const) {
       const r = g7Th.generate(lvl);
-      expect(r.diagram?.kind).toBe('angle-triangle');
-      if (r.diagram?.kind === 'angle-triangle') {
-        expect(r.diagram.cLabel).toBe('90°');
-        expect(r.diagram.bLabel).toBe('β = ?');
+      expect(r.diagram?.kind).toBe('thales-semicircle');
+      if (r.diagram?.kind === 'thales-semicircle') {
+        expect(r.diagram.askLabel).toBe('β = ?');
+        expect(r.diagram.askLabel).not.toContain(String(r.expected.numberValue));
       }
     }
 

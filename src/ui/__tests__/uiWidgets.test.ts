@@ -371,9 +371,8 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(grimoireEl.querySelector('.graph-inspector .mini-btn-primary')).not.toBeNull();
     expect(grimoireEl.querySelector('.graph-inspector .rpg-track-badge')).not.toBeNull();
 
-    // Ready-to-Learn toggle reveals ready cards, and Progression/Free-Pick mode toggles cleanly!
-    grimoireEl.querySelector<HTMLButtonElement>('[data-action="ready-toggle"]')!.click();
-    expect(grimoireEl.querySelectorAll('.rpg-ready-card').length).toBeGreaterThan(0);
+    // Progression/Free-Pick mode toggles cleanly, and there is NO cluttered Ready-to-Learn strip on top!
+    expect(grimoireEl.querySelector('.rpg-ready-strip')).toBeNull();
     const modeBtn = grimoireEl.querySelector<HTMLButtonElement>('[data-action="progression-mode"]')!;
     expect(modeBtn.textContent).toContain('Tree');
     modeBtn.click();
@@ -465,15 +464,18 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     const afterPow = Number(afterPill.match(/⚡\s*(\d+)/)?.[1] ?? 0);
     expect(afterPow).toBeGreaterThan(beforePow);
 
-    // Open Teacher -> opens the wide RPG Skill Tree directly in Learn Mode with Ready-to-Learn open!
+    // Open Teacher -> opens the wide RPG Skill Tree directly with NO top clutter strip!
     const eqIdx = findGlobalSpellIndex(CURRICULUM_SPELLS, 'g7-equations');
     expect(eqIdx).toBeGreaterThan(0);
     story.openTeacher({ de: 'Mortimer', en: 'Mortimer' }, { de: 'Haus', en: 'Cottage' });
     expect(document.querySelector('.story-panel.grimoire-wide')).not.toBeNull();
     expect(document.querySelector('.rpg-skill-tree-svg')).not.toBeNull();
-    expect(document.querySelectorAll('.rpg-ready-card').length).toBeGreaterThan(0);
-    // Clicking Learn on a Ready-to-Learn card opens the spell lesson cleanly (no wide panel, category pill shown)!
-    document.querySelector<HTMLButtonElement>('.rpg-ready-card .mini-btn-primary')!.click();
+    expect(document.querySelector('.rpg-ready-strip')).toBeNull();
+    // Clicking a glowing practicing node on the graph itself opens its inspector & Learn opens the spell lesson!
+    document
+      .querySelector<SVGGElement>('.story-panel g.svg-graph-node.rpg-node-practicing')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.querySelector<HTMLButtonElement>('.story-panel .graph-inspector .mini-btn-primary')!.click();
     expect(document.querySelector('.story-panel.grimoire-wide')).toBeNull();
     expect(document.querySelector('.spell-category-pill')).not.toBeNull();
     story.close();
