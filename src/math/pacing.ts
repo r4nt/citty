@@ -40,6 +40,25 @@ export interface TrackSpellSummary {
   battlePower: number;
 }
 
+export interface ReadyToLearnSpell {
+  spell: SpellDef;
+  spellIndex: number;
+  isNew: boolean;
+  cleanFastSolves: number;
+  trackId: SkillTrackId | null;
+  trackIcon: string;
+  trackSpellName: BiText | null;
+  trackRungLabel: string | null;
+  unlockedByIds: string[];
+}
+
+export interface SolveMasteryOutcome {
+  record: SpellMasteryRecord;
+  justMastered: boolean;
+  newlyUnlockedIds: string[];
+  allLearnedMastered: boolean;
+}
+
 export interface TrialEvent {
   spellId: string;
   branch: MathBranch;
@@ -71,6 +90,8 @@ export interface SavedPacingState {
   targetPower: number;
   minGrade?: number;
   maxGrade?: number;
+  /** When false (default), Battle spells follow Skill Tree progression; when true, any spell in Grade Range is selectable. */
+  unlockAllMode?: boolean;
   learnedSpellIds: string[];
   spellRatings: Record<string, SkullRating>;
   spellMastery?: Record<string, SpellMasteryRecord>;
@@ -97,6 +118,8 @@ export class AdaptivePacingEngine {
   /** Inclusive lower & upper grade bounds (1..7) restricting which spells can appear! */
   minGrade = 1;
   maxGrade = 7;
+  /** False (default) = RPG Tree Progression Mode (battles only use unlocked/learned spells); True = Free-Pick Mode. */
+  unlockAllMode = false;
   readonly learnedSpellIds = new Set<string>();
   readonly spellRatings = new Map<string, SkullRating>();
   readonly spellMastery = new Map<string, SpellMasteryRecord>();
@@ -128,6 +151,7 @@ export class AdaptivePacingEngine {
         targetPower: this.targetPower,
         minGrade: this.minGrade,
         maxGrade: this.maxGrade,
+        unlockAllMode: this.unlockAllMode,
         learnedSpellIds: [...this.learnedSpellIds],
         spellRatings: Object.fromEntries(this.spellRatings),
         spellMastery: Object.fromEntries(this.spellMastery),
@@ -164,6 +188,9 @@ export class AdaptivePacingEngine {
         const hi = Math.max(lo, Math.min(7, Math.round(data.maxGrade ?? 7)));
         this.minGrade = lo;
         this.maxGrade = hi;
+      }
+      if (typeof data.unlockAllMode === 'boolean') {
+        this.unlockAllMode = data.unlockAllMode;
       }
       if (Array.isArray(data.learnedSpellIds)) {
         this.learnedSpellIds.clear();
@@ -239,6 +266,7 @@ export class AdaptivePacingEngine {
       this.minGrade = 1;
       this.maxGrade = 7;
     }
+    this.unlockAllMode = false;
     this.learnedSpellIds.clear();
     this.spellRatings.clear();
     this.spellMastery.clear();
@@ -274,6 +302,11 @@ export class AdaptivePacingEngine {
     );
   }
 
+  setUnlockAllMode(on: boolean): void {
+    this.unlockAllMode = on;
+    this.save();
+  }
+
   /**
    * Records a correctly solved exercise (from Dummy Practice, Monster Battle, Boss, or Code Lock).
    * Counts toward Skill Tree Mastery (`cleanFastSolves`) ONLY when solved on the first try,
@@ -287,7 +320,14 @@ export class AdaptivePacingEngine {
       retries: number;
       usedHint: boolean;
     },
-  ): SpellMasteryRecord {
+    allSpells?: readonly SpellDef[],
+  ): SolveMasteryOutcome {
+    const visibleBefore = allSpells ? allSpells.filter((s) => this.isSpellInGradeRange(s)) : null;
+    const beforeGraph = visibleBefore
+      ? computeSkillGraphState(visibleBefore, this.learnedSpellIds, this.spellRatings, this.spellMastery)
+      : null;
+    const wasMastered = this.isSpellMastered(spellId);
+
     this.learnedSpellIds.add(spellId);
     const prev = this.getSpellMastery(spellId);
     const isCleanFast =
@@ -300,7 +340,87 @@ export class AdaptivePacingEngine {
     };
     this.spellMastery.set(spellId, next);
     this.save();
-    return next;
+
+    const justMastered = !wasMastered && this.isSpellMastered(spellId);
+    const newlyUnlockedIds: string[] = [];
+    if (justMastered && visibleBefore && beforeGraph) {
+      const afterGraph = computeSkillGraphState(
+        visibleBefore,
+        this.learnedSpellIds,
+        this.spellRatings,
+        this.spellMastery,
+      );
+      for (const s of visibleBefore) {
+        if (
+          beforeGraph.rpgTierById.get(s.id) === 'locked' &&
+          afterGraph.rpgTierById.get(s.id) === 'practicing'
+        ) {
+          newlyUnlockedIds.push(s.id);
+        }
+      }
+    }
+    const allLearnedMastered = allSpells ? this.areAllLearnedSpellsMastered(allSpells) : false;
+    return { record: next, justMastered, newlyUnlockedIds, allLearnedMastered };
+  }
+
+  /**
+   * Returns all in-range spells whose Skill Tree prerequisites are 100% fulfilled (Mastered)
+   * and that aren't mastered yet — brand-new unlearned spells first!
+   */
+  getReadyToLearnSpells(allSpells: readonly SpellDef[]): ReadyToLearnSpell[] {
+    const visible = allSpells.filter((s) => this.isSpellInGradeRange(s));
+    const graph = computeSkillGraphState(
+      visible,
+      this.learnedSpellIds,
+      this.spellRatings,
+      this.spellMastery,
+    );
+    const visibleById = new Map(visible.map((s) => [s.id, s]));
+    const out: ReadyToLearnSpell[] = [];
+
+    for (const s of visible) {
+      if (graph.coveredIds.has(s.id)) continue;
+      const reqs = s.requires ?? [];
+      const reqsFulfilled = reqs.every((r) => !visibleById.has(r) || graph.coveredIds.has(r));
+      if (!reqsFulfilled) continue;
+      const idx = findGlobalSpellIndex(allSpells, s.id);
+      if (idx < 0) continue;
+      const tInfo = getTrackForSpellId(s.id);
+      const rec = this.getSpellMastery(s.id);
+      out.push({
+        spell: s,
+        spellIndex: idx,
+        isNew: !this.learnedSpellIds.has(s.id) && rec.totalSolves === 0,
+        cleanFastSolves: rec.cleanFastSolves,
+        trackId: tInfo?.track.id ?? null,
+        trackIcon: tInfo?.track.icon ?? '✨',
+        trackSpellName: tInfo?.track.spellName ?? null,
+        trackRungLabel: tInfo ? `${tInfo.rungIndex + 1}/${tInfo.track.spellIds.length}` : null,
+        unlockedByIds: reqs.filter((r) => visibleById.has(r)),
+      });
+    }
+
+    // Show newly freed-up unlearned spells first, then by grade & power!
+    out.sort((a, b) => {
+      if (a.isNew !== b.isNew) return a.isNew ? -1 : 1;
+      if (a.spell.grade !== b.spell.grade) return a.spell.grade - b.spell.grade;
+      return a.spell.basePower - b.spell.basePower;
+    });
+    return out;
+  }
+
+  /** True when the player has learned at least one spell in range and EVERY learned in-range spell is Mastered! */
+  areAllLearnedSpellsMastered(allSpells: readonly SpellDef[]): boolean {
+    const visible = allSpells.filter((s) => this.isSpellInGradeRange(s));
+    const learnedVisible = visible.filter((s) => this.learnedSpellIds.has(s.id));
+    if (learnedVisible.length === 0) return false;
+    const graph = computeSkillGraphState(
+      visible,
+      this.learnedSpellIds,
+      this.spellRatings,
+      this.spellMastery,
+    );
+    return learnedVisible.every((s) => graph.coveredIds.has(s.id));
   }
 
   /**
@@ -390,7 +510,7 @@ export class AdaptivePacingEngine {
    * prefers tracks the player has learned or whose entry spell is within comfortable reach!
    */
   getBossEligibleTracks(allSpells: readonly SpellDef[]): SkillTrackId[] {
-    const summaries = this.getTrackSummaries(allSpells);
+    const summaries = this.getBattleTrackSummaries(allSpells);
     const learnedPowers = this.getLearnedTrackPowers(allSpells);
     const maxLearned = learnedPowers[0] ?? 5;
     const cap = Math.max(16, Math.round(maxLearned * 1.25));
@@ -479,6 +599,64 @@ export class AdaptivePacingEngine {
       });
     }
     return out;
+  }
+
+  /**
+   * Returns Skill-Ladder Tracks usable in Battles:
+   * - In Free-Pick Mode (`unlockAllMode === true`): all tracks in `[minGrade, maxGrade]`.
+   * - In RPG Tree Progression Mode (`unlockAllMode === false`, default): ONLY tracks with at least
+   *   one learned, mastered, or currently freed-up (`practicing`) spell in the Skill Tree — never
+   *   locked Grade 6/7 tracks like Fraction Prism before you unlock or learn them!
+   */
+  getBattleTrackSummaries(allSpells: readonly SpellDef[]): TrackSpellSummary[] {
+    const all = this.getTrackSummaries(allSpells);
+    if (this.unlockAllMode) return all;
+
+    const visible = allSpells.filter((s) => this.isSpellInGradeRange(s));
+    const graph = computeSkillGraphState(
+      visible,
+      this.learnedSpellIds,
+      this.spellRatings,
+      this.spellMastery,
+    );
+
+    const out: TrackSpellSummary[] = [];
+    for (const summary of all) {
+      const unlockedInTrack = summary.track.spellIds.filter((id) => {
+        const tier = graph.rpgTierById.get(id);
+        return tier === 'mastered' || tier === 'practicing' || this.learnedSpellIds.has(id);
+      });
+      if (unlockedInTrack.length === 0) continue;
+
+      // Prefer the track's current rung if it is unlocked; otherwise pick the highest learned/practicing rung!
+      let chosenId = unlockedInTrack.includes(summary.currentSpell.id)
+        ? summary.currentSpell.id
+        : unlockedInTrack[unlockedInTrack.length - 1];
+
+      // If the player explicitly learned an unmastered spell in this track, keep it handy for mastery!
+      const learnedUnmastered = unlockedInTrack.filter(
+        (id) => this.learnedSpellIds.has(id) && !graph.coveredIds.has(id),
+      );
+      if (!unlockedInTrack.includes(summary.currentSpell.id) && learnedUnmastered.length > 0) {
+        chosenId = learnedUnmastered[learnedUnmastered.length - 1];
+      }
+
+      const idx = findGlobalSpellIndex(allSpells, chosenId);
+      if (idx < 0) continue;
+      const spell = allSpells[idx];
+      const effRung = summary.track.spellIds.indexOf(chosenId);
+      out.push({
+        ...summary,
+        progress: {
+          ...summary.progress,
+          rungIndex: Math.max(0, effRung),
+        },
+        currentSpell: spell,
+        currentSpellIndex: idx,
+        battlePower: computeScaledSpellPower(spell.basePower, summary.progress.intensity),
+      });
+    }
+    return out.length > 0 ? out : all.slice(0, 1);
   }
 
   addSparks(amount: number): void {

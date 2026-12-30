@@ -1,4 +1,4 @@
-import { BiText, getLang, onLangChange, pick, toggleLang, UI_STRINGS } from '../i18n/strings';
+import { BiText, getLang, Lang, onLangChange, pick, toggleLang, UI_STRINGS } from '../i18n/strings';
 import type { CodeLockId, ShardId } from '../game/creatures';
 import type { KittyAppearance } from '../game/kitty';
 import { recordPlayEvent } from '../game/telemetry';
@@ -13,7 +13,7 @@ import {
   SkillTrackId,
   stepInsideTrack,
 } from '../math/curriculum';
-import { AdaptivePacingEngine } from '../math/pacing';
+import { AdaptivePacingEngine, SolveMasteryOutcome } from '../math/pacing';
 import {
   autoAdjustIntensityForTarget,
   computeDiverseBossConfig,
@@ -135,6 +135,7 @@ type ModalMode =
       lastPower: number;
       seenChoiceIds?: string[];
       topicPickerOpen?: boolean;
+      unlockBanner?: string | null;
       feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
     }
   | {
@@ -148,6 +149,7 @@ type ModalMode =
       storyMode?: boolean;
       riddle: MathRiddle | null;
       outcome: 'playing' | 'won' | 'overkill';
+      unlockBanner?: string | null;
       feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
     }
   | {
@@ -165,6 +167,7 @@ type ModalMode =
       storyMode?: boolean;
       riddle: MathRiddle | null;
       outcome: 'playing' | 'won' | 'lost-turns' | 'lost-mistakes';
+      unlockBanner?: string | null;
       feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
     }
   | {
@@ -183,6 +186,7 @@ type ModalMode =
       crackedSymbols: string[];
       riddle: MathRiddle | null;
       unlocked: boolean;
+      unlockBanner?: string | null;
       feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
     }
   | {
@@ -703,7 +707,7 @@ export class StoryModalUI {
       return;
     }
     const learned = this.getLearnedSpellIndices();
-    const availableTracks = this.pacing.getTrackSummaries(CURRICULUM_SPELLS).map((s) => s.track.id);
+    const availableTracks = this.pacing.getBattleTrackSummaries(CURRICULUM_SPELLS).map((s) => s.track.id);
     const affinity = getMonsterAffinity(monsterArchetype ?? monsterId, availableTracks);
     const overkillThreshold = Math.max(life + 2, Math.round(life * 1.25));
     const pick = this.pickRandomAutoAdjustedSpell(learned, affinity, life, overkillThreshold, false);
@@ -767,7 +771,7 @@ export class StoryModalUI {
     }
     let learned = this.getLearnedSpellIndices();
     if (learned.length === 0) {
-      learned = this.pacing.getTrackSummaries(CURRICULUM_SPELLS).map((s) => s.currentSpellIndex);
+      learned = this.pacing.getBattleTrackSummaries(CURRICULUM_SPELLS).map((s) => s.currentSpellIndex);
     }
 
     // Pick 3 riddles from learned spells (preferring diverse learned spells, repeating strongest if <3 learned)
@@ -950,7 +954,7 @@ export class StoryModalUI {
     overkillTarget: number,
     isBoss: boolean,
   ): { spellIndex: number; intensity: IntensityLevel } {
-    const summaries = this.pacing.getTrackSummaries(CURRICULUM_SPELLS);
+    const summaries = this.pacing.getBattleTrackSummaries(CURRICULUM_SPELLS);
     const learnedMap = new Map<number, { spell: SpellDef; spellIndex: number; savedIntensity: IntensityLevel }>();
     for (const spellIndex of learned) {
       const spell = CURRICULUM_SPELLS[spellIndex];
@@ -960,7 +964,7 @@ export class StoryModalUI {
         savedIntensity: this.pacing.getIntensity(spell.id),
       });
     }
-    // Also include current adaptive rung of any track the player has practiced/progressed in!
+    // Also include current adaptive rung of any unlocked track the player has practiced/progressed in!
     for (const s of summaries) {
       if (s.progress.trials > 0 || s.progress.rungIndex > 0) {
         if (!learnedMap.has(s.currentSpellIndex)) {
@@ -989,9 +993,44 @@ export class StoryModalUI {
     });
   }
 
+  private formatMasteryUnlockNote(
+    spell: SpellDef,
+    outcome: SolveMasteryOutcome,
+    lang: Lang,
+  ): string | null {
+    if (!outcome.justMastered && !outcome.allLearnedMastered) return null;
+    const unlockedNames = outcome.newlyUnlockedIds
+      .map((id) => CURRICULUM_SPELLS.find((s) => s.id === id))
+      .filter((x): x is SpellDef => Boolean(x))
+      .map((s) => pick(s.name, lang));
+    const parts: string[] = [];
+    if (outcome.justMastered) {
+      parts.push(
+        lang === 'de'
+          ? `★ „${pick(spell.name, lang)}“ gemeistert (3/3)!`
+          : `★ Mastered “${pick(spell.name, lang)}” (3/3)!`,
+      );
+    }
+    if (unlockedNames.length > 0) {
+      parts.push(
+        lang === 'de'
+          ? `Neu im Talentbaum freigeschaltet: ${unlockedNames.join(', ')}!`
+          : `Newly unlocked in Skill Tree: ${unlockedNames.join(', ')}!`,
+      );
+    }
+    if (outcome.allLearnedMastered) {
+      parts.push(
+        lang === 'de'
+          ? '🎓 Alle aktuellen Zauber gemeistert — besuche einen Lehrer oder öffne das Zauberbuch für neue Zauber!'
+          : '🎓 All active spells mastered — visit a Teacher or open the Spellbook to learn a new spell!',
+      );
+    }
+    return parts.join(' ');
+  }
+
   private getTrackCurrentSpellIndex(trackId: SkillTrackId): { spellIndex: number; intensity: IntensityLevel } {
     const summary = this.pacing
-      .getTrackSummaries(CURRICULUM_SPELLS)
+      .getBattleTrackSummaries(CURRICULUM_SPELLS)
       .find((s) => s.track.id === trackId);
     if (summary) {
       return {
@@ -1623,6 +1662,52 @@ export class StoryModalUI {
         }),
       );
 
+      // In Tree Progression Mode, highlight newly unlocked spells whose prerequisites are fulfilled!
+      if (!this.pacing.unlockAllMode) {
+        const ready = this.pacing.getReadyToLearnSpells(CURRICULUM_SPELLS).filter((r) => r.isNew);
+        const allDone = this.pacing.areAllLearnedSpellsMastered(CURRICULUM_SPELLS);
+        if (ready.length > 0) {
+          const readyBox = document.createElement('div');
+          readyBox.className = `rpg-teacher-ready ${allDone ? 'all-mastered' : ''}`;
+          const readyHead = document.createElement('div');
+          readyHead.className = 'rpg-ready-head';
+          readyHead.innerHTML = allDone
+            ? `<strong>🌟 ${
+                lang === 'de'
+                  ? 'Alle bisherigen Zauber gemeistert! Lerne jetzt einen neu freigeschalteten Zauber:'
+                  : 'All your active spells are Mastered! Learn a newly unlocked spell next:'
+              }</strong>`
+            : `<strong>🌳 ${
+                lang === 'de'
+                  ? 'Im Talentbaum freigeschaltet (bereit zum Lernen):'
+                  : 'Freed up in your Skill Tree (ready to learn):'
+              }</strong>`;
+          readyBox.appendChild(readyHead);
+
+          const chipRow = document.createElement('div');
+          chipRow.className = 'rpg-teacher-ready-row';
+          for (const item of ready.slice(0, 6)) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'mini-btn rpg-teacher-ready-chip';
+            const trLbl = item.trackSpellName ? `${item.trackIcon} ${pick(item.trackSpellName, lang)}` : item.trackIcon;
+            btn.textContent = `${trLbl}: ${pick(item.spell.name, lang)} (⚡${item.spell.basePower})`;
+            btn.addEventListener('click', () => {
+              this.callbacks.onSoundClick();
+              m.spellIndex = item.spellIndex;
+              m.intensity = this.pacing.getIntensity(item.spell.id);
+              m.cardIndex = 0;
+              m.stage = 'lesson';
+              m.feedback = null;
+              this.render();
+            });
+            chipRow.appendChild(btn);
+          }
+          readyBox.appendChild(chipRow);
+          body.appendChild(readyBox);
+        }
+      }
+
       if (offers.length > 0) {
         const grid = document.createElement('div');
         grid.className = 'spell-choice-grid';
@@ -1915,12 +2000,17 @@ export class StoryModalUI {
               ans.equationSolveMode === 'direct' ||
               (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
             m.lastSolveSec = Math.max(0.5, (performance.now() - m.startMs) / 1000);
-            this.pacing.recordExerciseSolve(spell.id, {
-              solveSeconds: m.lastSolveSec,
-              expectedSeconds: riddle.expectedSeconds,
-              retries: m.retries,
-              usedHint: dummyHintUsed,
-            });
+            const outcome = this.pacing.recordExerciseSolve(
+              spell.id,
+              {
+                solveSeconds: m.lastSolveSec,
+                expectedSeconds: riddle.expectedSeconds,
+                retries: m.retries,
+                usedHint: dummyHintUsed,
+              },
+              CURRICULUM_SPELLS,
+            );
+            m.unlockBanner = this.formatMasteryUnlockNote(spell, outcome, lang);
             m.lastPower = this.pacing.getScaledSpellPower(spell, m.intensity, {
               isStoryPuzzle: riddle.riddleStyle === 'word-problem',
               isDirectEquation: usedDirect,
@@ -2029,6 +2119,12 @@ export class StoryModalUI {
         <div class="dummy-hit-power">⚡ ${m.lastPower} ${pick(UI_STRINGS.powerLabel, lang)}</div>
       `;
       spellCard.appendChild(hitBox);
+      if (m.unlockBanner) {
+        const uBox = document.createElement('div');
+        uBox.className = 'math-feedback success rpg-unlock-toast';
+        uBox.textContent = m.unlockBanner;
+        spellCard.appendChild(uBox);
+      }
 
       if (m.feedback) {
         const fb = document.createElement('div');
@@ -2150,6 +2246,12 @@ export class StoryModalUI {
                 : 'Follow the golden compass arrow to the next Arcane Code-Lock!'
         }</div>
       `;
+      if (m.unlockBanner) {
+        const uBox = document.createElement('div');
+        uBox.className = 'math-feedback success rpg-unlock-toast';
+        uBox.textContent = m.unlockBanner;
+        out.appendChild(uBox);
+      }
       const okBtn = document.createElement('button');
       okBtn.type = 'button';
       okBtn.className = 'primary-btn';
@@ -2223,12 +2325,18 @@ export class StoryModalUI {
           note: res.note,
         });
         if (res.correct) {
-          this.pacing.recordExerciseSolve(spell.id, {
-            solveSeconds: codeElapsedMs / 1000,
-            expectedSeconds: riddle.expectedSeconds,
-            retries: m.feedback?.kind === 'error' ? 1 : 0,
-            usedHint: codeHintUsed,
-          });
+          const codeOutcome = this.pacing.recordExerciseSolve(
+            spell.id,
+            {
+              solveSeconds: codeElapsedMs / 1000,
+              expectedSeconds: riddle.expectedSeconds,
+              retries: m.feedback?.kind === 'error' ? 1 : 0,
+              usedHint: codeHintUsed,
+            },
+            CURRICULUM_SPELLS,
+          );
+          const codeNote = this.formatMasteryUnlockNote(spell, codeOutcome, lang);
+          if (codeNote) m.unlockBanner = codeNote;
           this.callbacks.onSoundSuccess();
         const runes = ['✦', '❖', '★'];
         m.crackedSymbols.push(runes[m.step] ?? '✓');
@@ -2358,6 +2466,12 @@ export class StoryModalUI {
         out.innerHTML = `<div>🎉 ${pick(UI_STRINGS.monsterDefeated, lang)}</div><div class="overkill-text">✦ +3 ${pick(UI_STRINGS.sparksLabel, lang)} (${lang === 'de' ? 'Überkraft!' : 'Overkill!'})</div>`;
       } else {
         out.innerHTML = `<div>🎉 ${pick(UI_STRINGS.monsterDefeated, lang)}</div><div class="overkill-text">✦ +1 ${pick(UI_STRINGS.sparksLabel, lang)}</div>`;
+      }
+      if (m.unlockBanner) {
+        const uBox = document.createElement('div');
+        uBox.className = 'math-feedback success rpg-unlock-toast';
+        uBox.textContent = m.unlockBanner;
+        out.appendChild(uBox);
       }
       const okBtn = document.createElement('button');
       okBtn.type = 'button';
@@ -2536,12 +2650,17 @@ export class StoryModalUI {
             isBoss: false,
           });
           const overkill = castPower >= overkillThreshold;
-          this.pacing.recordExerciseSolve(spell.id, {
-            solveSeconds: monsterElapsedMs / 1000,
-            expectedSeconds: riddle.expectedSeconds,
-            retries: m.feedback?.kind === 'error' ? 1 : 0,
-            usedHint: monsterHintUsed,
-          });
+          const outcome = this.pacing.recordExerciseSolve(
+            spell.id,
+            {
+              solveSeconds: monsterElapsedMs / 1000,
+              expectedSeconds: riddle.expectedSeconds,
+              retries: m.feedback?.kind === 'error' ? 1 : 0,
+              usedHint: monsterHintUsed,
+            },
+            CURRICULUM_SPELLS,
+          );
+          m.unlockBanner = this.formatMasteryUnlockNote(spell, outcome, lang);
           this.pacing.addSparks(overkill ? 3 : 1);
           this.defeatedMonsterCount += 1;
           if (this.currentChapter === 2) {
@@ -2640,6 +2759,12 @@ export class StoryModalUI {
               : 'Follow the golden compass arrow to the next Moon-Lantern Shard!'
         }</div>
       `;
+      if (m.unlockBanner) {
+        const uBox = document.createElement('div');
+        uBox.className = 'math-feedback success rpg-unlock-toast';
+        uBox.textContent = m.unlockBanner;
+        out.appendChild(uBox);
+      }
       const okBtn = document.createElement('button');
       okBtn.type = 'button';
       okBtn.className = 'primary-btn';
@@ -2811,12 +2936,18 @@ export class StoryModalUI {
           m.hp = Math.max(0, m.hp - castPower);
           m.turnsLeft -= 1;
           m.riddle = null;
-          this.pacing.recordExerciseSolve(spell.id, {
-            solveSeconds: Math.max(0.2, (performance.now() - miniStartMs) / 1000),
-            expectedSeconds: riddle.expectedSeconds,
-            retries: m.feedback?.kind === 'error' ? 1 : 0,
-            usedHint: false,
-          });
+          const miniOutcome = this.pacing.recordExerciseSolve(
+            spell.id,
+            {
+              solveSeconds: Math.max(0.2, (performance.now() - miniStartMs) / 1000),
+              expectedSeconds: riddle.expectedSeconds,
+              retries: m.feedback?.kind === 'error' ? 1 : 0,
+              usedHint: false,
+            },
+            CURRICULUM_SPELLS,
+          );
+          const miniNote = this.formatMasteryUnlockNote(spell, miniOutcome, lang);
+          if (miniNote) m.unlockBanner = miniNote;
           this.callbacks.onMiniBossHitVisual(m.shardId);
           this.callbacks.onSoundSuccess();
           if (m.hp <= 0) {

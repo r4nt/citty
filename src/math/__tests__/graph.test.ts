@@ -167,6 +167,63 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
     expect(gs.rpgTierById.get('g1-add-10')).toBe('mastered');
     expect(gs.rpgTierById.get('g1-bridge-10')).toBe('practicing');
   });
+
+  it('syncs battle spells with Skill Tree progression (hiding locked Fraction Prism), reports newly unlocked spells on mastery, and supports Free-Pick mode', () => {
+    const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
+    engine.reset();
+
+    // Default = Tree Progression Mode (unlockAllMode = false): locked Grade 6 Fraction Prism is NOT in battle spells!
+    expect(engine.unlockAllMode).toBe(false);
+    const initialBattleTracks = engine.getBattleTrackSummaries(CURRICULUM_SPELLS).map((s) => s.track.id);
+    expect(initialBattleTracks).toContain('add-sub');
+    expect(initialBattleTracks).not.toContain('fractions');
+
+    // Ready-to-Learn starts with root spells (and NOT g6-equiv-frac!)
+    const initialReady = engine.getReadyToLearnSpells(CURRICULUM_SPELLS).map((r) => r.spell.id);
+    expect(initialReady).toContain('g1-add-10');
+    expect(initialReady).not.toContain('g6-equiv-frac');
+
+    // Master g2-mult & g2-div-rem (3x fast hint-free each) -> g6-equiv-frac (Fraction Mirror / Fraction Prism) unlocks!
+    for (let i = 0; i < 3; i++) {
+      engine.recordExerciseSolve(
+        'g2-mult',
+        { solveSeconds: 5, expectedSeconds: 10, retries: 0, usedHint: false },
+        CURRICULUM_SPELLS,
+      );
+    }
+    let lastOutcome = engine.recordExerciseSolve(
+      'g2-div-rem',
+      { solveSeconds: 5, expectedSeconds: 10, retries: 0, usedHint: false },
+      CURRICULUM_SPELLS,
+    );
+    expect(lastOutcome.justMastered).toBe(false);
+    engine.recordExerciseSolve(
+      'g2-div-rem',
+      { solveSeconds: 5, expectedSeconds: 10, retries: 0, usedHint: false },
+      CURRICULUM_SPELLS,
+    );
+    lastOutcome = engine.recordExerciseSolve(
+      'g2-div-rem',
+      { solveSeconds: 5, expectedSeconds: 10, retries: 0, usedHint: false },
+      CURRICULUM_SPELLS,
+    );
+    expect(lastOutcome.justMastered).toBe(true);
+    expect(lastOutcome.newlyUnlockedIds).toContain('g6-equiv-frac');
+    expect(lastOutcome.allLearnedMastered).toBe(true);
+
+    // Now Fraction Mirror appears in Ready-to-Learn AND Fraction Prism is freed up for Battles!
+    const readyNow = engine.getReadyToLearnSpells(CURRICULUM_SPELLS);
+    const fracReady = readyNow.find((r) => r.spell.id === 'g6-equiv-frac');
+    expect(fracReady).toBeDefined();
+    expect(fracReady!.isNew).toBe(true);
+    expect(fracReady!.trackSpellName?.en).toBe('Fraction Prism');
+    expect(engine.getBattleTrackSummaries(CURRICULUM_SPELLS).map((s) => s.track.id)).toContain('fractions');
+
+    // Free-Pick Mode immediately exposes all 11 tracks even on a fresh reset!
+    engine.reset();
+    engine.setUnlockAllMode(true);
+    expect(engine.getBattleTrackSummaries(CURRICULUM_SPELLS).length).toBe(11);
+  });
 });
 
 describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () => {

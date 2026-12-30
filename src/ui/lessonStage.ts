@@ -59,7 +59,10 @@ export function renderCollapsibleTrackPicker(opts: TrackPickerOptions): HTMLElem
   const wrap = document.createElement('div');
   wrap.className = 'track-picker-wrap';
 
-  const summaries = opts.pacing.getTrackSummaries(CURRICULUM_SPELLS);
+  const summaries =
+    opts.mode === 'spell'
+      ? opts.pacing.getBattleTrackSummaries(CURRICULUM_SPELLS)
+      : opts.pacing.getTrackSummaries(CURRICULUM_SPELLS);
   const activeTrack = getTrackForSpellId(opts.activeSpellId);
   const activeSummary = summaries.find((s) => s.track.id === activeTrack?.track.id) ?? summaries[0];
   const activeAff = getSpellAffinity(opts.activeSpellId, opts.affinity);
@@ -119,6 +122,7 @@ export function renderCollapsibleTrackPicker(opts: TrackPickerOptions): HTMLElem
       chip.className = `track-chip ${isCurrent ? 'active' : ''} ${chipAff === 'weak' ? 'track-chip-weak' : chipAff === 'immune' ? 'track-chip-immune' : ''}`;
       chip.style.setProperty('--track-color', s.track.color);
       const chipName = opts.mode === 'spell' ? pick(s.track.spellName, lang) : pick(s.track.name, lang);
+      const spellTitle = pick(s.currentSpell.name, lang);
       let meta: string;
       if (opts.mode === 'spell') {
         if (chipAff === 'immune') {
@@ -128,9 +132,9 @@ export function renderCollapsibleTrackPicker(opts: TrackPickerOptions): HTMLElem
             affinity: 'weak',
             isBoss: opts.isBoss,
           });
-          meta = `💥 ⚡ ${weakPower} (${opts.isBoss ? '2×' : '1.5×'})`;
+          meta = `${spellTitle} · 💥 ⚡ ${weakPower} (${opts.isBoss ? '2×' : '1.5×'})`;
         } else {
-          meta = `${lang === 'de' ? 'St.' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ⚡ ${s.battlePower}`;
+          meta = `${spellTitle} · ⚡ ${s.battlePower}`;
         }
       } else {
         meta = `${lang === 'de' ? 'St.' : 'Lv.'} ${s.progress.rungIndex + 1}/${s.track.spellIds.length} · ${pick(UI_STRINGS.gradeLabel, lang)} ${s.currentSpell.grade}`;
@@ -233,7 +237,7 @@ export function renderImmuneGate(opts: {
       : 'Switch to a spell that breaks through the shield:';
   box.appendChild(sub);
 
-  const summaries = opts.pacing.getTrackSummaries(CURRICULUM_SPELLS);
+  const summaries = opts.pacing.getBattleTrackSummaries(CURRICULUM_SPELLS);
   const weakOptions = summaries.filter(
     (s) =>
       opts.affinity.weakTracks.includes(s.track.id) &&

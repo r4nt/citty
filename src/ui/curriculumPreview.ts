@@ -342,7 +342,7 @@ export class CurriculumPreviewUI {
   private startBattle(): void {
     this.battleOutcome = 'playing';
     this.battleFeedback = null;
-    const summaries = this.pacing.getTrackSummaries(CURRICULUM_SPELLS);
+    const summaries = this.pacing.getBattleTrackSummaries(CURRICULUM_SPELLS);
     const availableTracks = summaries.map((s) => s.track.id);
     const learnedCandidates = CURRICULUM_SPELLS.map((spell, spellIndex) => ({
       spell,
@@ -845,12 +845,16 @@ export class CurriculumPreviewUI {
           ans.equationSolveMode === 'direct' ||
           (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
         this.lastSolveSeconds = Math.max(0.5, (performance.now() - this.riddleStartMs) / 1000);
-        this.pacing.recordExerciseSolve(spell.id, {
-          solveSeconds: this.lastSolveSeconds,
-          expectedSeconds: riddle.expectedSeconds,
-          retries: this.riddleRetries,
-          usedHint: dummyHintUsed,
-        });
+        this.pacing.recordExerciseSolve(
+          spell.id,
+          {
+            solveSeconds: this.lastSolveSeconds,
+            expectedSeconds: riddle.expectedSeconds,
+            retries: this.riddleRetries,
+            usedHint: dummyHintUsed,
+          },
+          CURRICULUM_SPELLS,
+        );
         this.lastSpellPower = this.pacing.getScaledSpellPower(spell, this.currentIntensity, {
           isStoryPuzzle: riddle.riddleStyle === 'word-problem',
           isDirectEquation: usedDirect,
@@ -1043,8 +1047,18 @@ export class CurriculumPreviewUI {
           this.cardIndex = 0;
           this.enterDummyStage();
         },
+        onToggleUnlockAllMode: (next) => {
+          this.callbacks.onSoundClick?.();
+          this.pacing.setUnlockAllMode(next);
+          this.render();
+        },
       },
       this.pacing.spellMastery,
+      {
+        unlockAllMode: this.pacing.unlockAllMode,
+        readyToLearn: this.pacing.getReadyToLearnSpells(CURRICULUM_SPELLS),
+        allLearnedMastered: this.pacing.areAllLearnedSpellsMastered(CURRICULUM_SPELLS),
+      },
     );
     this.bodyEl.appendChild(graphEl);
   }
@@ -1717,12 +1731,16 @@ export class CurriculumPreviewUI {
           note: res.note,
         });
         if (res.correct) {
-          this.pacing.recordExerciseSolve(spell.id, {
-            solveSeconds: sbElapsedMs / 1000,
-            expectedSeconds: riddle.expectedSeconds,
-            retries: this.battleFeedback?.kind === 'error' ? 1 : 0,
-            usedHint: sandboxHintUsed,
-          });
+          this.pacing.recordExerciseSolve(
+            spell.id,
+            {
+              solveSeconds: sbElapsedMs / 1000,
+              expectedSeconds: riddle.expectedSeconds,
+              retries: this.battleFeedback?.kind === 'error' ? 1 : 0,
+              usedHint: sandboxHintUsed,
+            },
+            CURRICULUM_SPELLS,
+          );
           const usedDirect =
           ans.equationSolveMode === 'direct' ||
           (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
@@ -1764,7 +1782,7 @@ export class CurriculumPreviewUI {
             this.bossWeakTrack,
           );
           const nextSummary = this.pacing
-            .getTrackSummaries(CURRICULUM_SPELLS)
+            .getBattleTrackSummaries(CURRICULUM_SPELLS)
             .find((s) => s.track.id === this.bossWeakTrack);
           if (nextSummary) {
             this.battleSpellIdx = nextSummary.currentSpellIndex;

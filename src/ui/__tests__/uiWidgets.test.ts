@@ -369,6 +369,17 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(logicNodes).toBeLessThan(CURRICULUM_SPELLS.length);
     grimoireEl.querySelector<HTMLButtonElement>('[data-action="jump-active"]')!.click();
     expect(grimoireEl.querySelector('.graph-inspector .mini-btn-primary')).not.toBeNull();
+    expect(grimoireEl.querySelector('.graph-inspector .rpg-track-badge')).not.toBeNull();
+
+    // Ready-to-Learn toggle reveals ready cards, and Progression/Free-Pick mode toggles cleanly!
+    grimoireEl.querySelector<HTMLButtonElement>('[data-action="ready-toggle"]')!.click();
+    expect(grimoireEl.querySelectorAll('.rpg-ready-card').length).toBeGreaterThan(0);
+    const modeBtn = grimoireEl.querySelector<HTMLButtonElement>('[data-action="progression-mode"]')!;
+    expect(modeBtn.textContent).toContain('Tree');
+    modeBtn.click();
+    expect(grimoireEl.querySelector('[data-action="progression-mode"]')?.textContent).toContain('Free-Pick');
+    grimoireEl.querySelector<HTMLButtonElement>('[data-action="progression-mode"]')!.click();
+
     grimoireEl.querySelector<HTMLButtonElement>('[data-branch-filter="all"]')!.click();
     expect(grimoireEl.querySelectorAll('.svg-graph-node').length).toBe(CURRICULUM_SPELLS.length);
 
