@@ -266,6 +266,84 @@ export function createEquationState(spec: EquationSpec): EquationState {
   };
 }
 
+/** Creates a single-sided tile state for interactive step-by-step algebraic term simplification. */
+export function createTermSimplifyState(tiles: readonly EquationTermInit[]): EquationState {
+  return {
+    left: tiles.map(fromInit),
+    right: [],
+    targetX: 0,
+    history: [],
+    pendingSideOp: null,
+  };
+}
+
+/** True when a term has no brackets/pending ops, no removable +0, and at most one x-tile & one constant tile. */
+export function isTermFullySimplified(state: EquationState): boolean {
+  const tiles = state.left;
+  if (tiles.length === 0) return false;
+  let xCount = 0;
+  let cCount = 0;
+  for (const t of tiles) {
+    if (isRemovableZeroTile(tiles, t)) return false;
+    if (t.kind === 'x') xCount++;
+    else if (t.kind === 'const') cCount++;
+    else return false;
+  }
+  return xCount <= 1 && cCount <= 1;
+}
+
+/** Serializes a simplified tile array into a canonical term string for validateAnswer (e.g. "2x + 14"). */
+export function serializeSimplifiedTerm(tiles: readonly EqTile[]): string {
+  if (tiles.length === 0) return '0';
+  return tiles
+    .map((t, i) => formatTile(t, i === 0))
+    .join(' ')
+    .replace(/−/g, '-');
+}
+
+/** Context-aware next-step hint for single-sided step-by-step term simplification. */
+export function getTermStepHint(state: EquationState): BiText {
+  const tiles = state.left;
+  const zeroTile = tiles.find((t) => isRemovableZeroTile(tiles, t));
+  if (zeroTile) {
+    return {
+      de: 'Tippe auf „+ 0“ — Plus 0 ändert nichts und fällt einfach weg!',
+      en: 'Tap “+ 0” — adding 0 changes nothing, so it vanishes!',
+    };
+  }
+  const br = tiles.find((t): t is Extract<EqTile, { kind: 'bracket' }> => t.kind === 'bracket');
+  if (br) {
+    if (br.mult.n === -1 && br.mult.d === 1) {
+      return {
+        de: 'Tippe auf die gelbe Minusklammer — das Minus davor dreht JEDES Vorzeichen drinnen um!',
+        en: 'Tap the amber minus-bracket — the minus outside flips EVERY sign inside!',
+      };
+    }
+    return {
+      de: 'Tippe auf die gelbe Klammer-Kachel, um sie auszumultiplizieren!',
+      en: 'Tap the amber bracket tile to expand it!',
+    };
+  }
+  const xCount = tiles.filter((t) => t.kind === 'x').length;
+  const cCount = tiles.filter((t) => t.kind === 'const').length;
+  if (xCount >= 2) {
+    return {
+      de: 'Tippe zwei x-Kacheln nacheinander an, um sie zusammenzufassen!',
+      en: 'Tap two x-tiles one after another to combine them!',
+    };
+  }
+  if (cCount >= 2) {
+    return {
+      de: 'Tippe zwei Zahlen-Kacheln nacheinander an, um sie zusammenzurechnen!',
+      en: 'Tap two number tiles one after another to combine them!',
+    };
+  }
+  return {
+    de: 'Fertig vereinfacht! Tippe unten auf „✓ Prüfen & Bestätigen“!',
+    en: 'Fully simplified! Tap “✓ Check & Confirm” below!',
+  };
+}
+
 export function isZeroConstTile(tile: EqTile): boolean {
   return tile.kind === 'const' && ratIsZero(tile.value);
 }
@@ -317,6 +395,12 @@ function formatInnerBracket(xCoeff: Rat, constVal: Rat): string {
 
 function formatBracketCore(mult: Rat, xCoeff: Rat, constVal: Rat, isFirstOnSide: boolean): string {
   const inner = formatInnerBracket(xCoeff, constVal);
+  if (mult.n === -1 && mult.d === 1) {
+    return `− (${inner})`;
+  }
+  if (mult.n === 1 && mult.d === 1) {
+    return !isFirstOnSide ? `+ (${inner})` : `(${inner})`;
+  }
   const absStr = formatRatAbs(mult);
   const signPrefix =
     mult.n < 0 ? `− ${absStr}` : !isFirstOnSide ? `+ ${absStr}` : absStr;

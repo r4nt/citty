@@ -48,7 +48,7 @@ import {
 } from './equationSolver';
 import { preventAwkwardMathBreaks } from './lessonFormatter';
 import {
-  isInteractiveMathKind,
+  isInteractiveExpected,
   renderBattleAffinityStrip,
   renderBranchingPathsStrip,
   renderCharacterLessonStage,
@@ -797,7 +797,7 @@ export class CurriculumPreviewUI {
     container.appendChild(prompt);
 
     const exprText = resolveExpr(riddle.expression, lang);
-    if (exprText.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
+    if (exprText.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
       const expr = document.createElement('div');
       expr.className = 'riddle-expression';
       expr.textContent = preventAwkwardMathBreaks(exprText);
@@ -1658,7 +1658,7 @@ export class CurriculumPreviewUI {
     pr.textContent = pick(riddle.prompt, lang);
     riddleCard.appendChild(pr);
     const battleExprText = resolveExpr(riddle.expression, lang);
-    if (battleExprText.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
+    if (battleExprText.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
       ex.textContent = preventAwkwardMathBreaks(battleExprText);

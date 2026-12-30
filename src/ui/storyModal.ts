@@ -43,7 +43,7 @@ import {
 } from './equationSolver';
 import { preventAwkwardMathBreaks } from './lessonFormatter';
 import {
-  isInteractiveMathKind,
+  isInteractiveExpected,
   renderBattleAffinityStrip,
   renderBranchingPathsStrip,
   renderCharacterLessonStage,
@@ -1878,7 +1878,7 @@ export class StoryModalUI {
       pr.textContent = pick(riddle.prompt, lang);
       spellCard.appendChild(pr);
       const dummyExpr = resolveExpr(riddle.expression, lang);
-      if (dummyExpr.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
+      if (dummyExpr.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
         const ex = document.createElement('div');
         ex.className = 'riddle-expression';
         ex.textContent = preventAwkwardMathBreaks(dummyExpr);
@@ -2179,7 +2179,7 @@ export class StoryModalUI {
     pr.textContent = pick(riddle.prompt, lang);
     card.appendChild(pr);
     const exprStr = resolveExpr(riddle.expression, lang);
-    if (exprStr.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
+    if (exprStr.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
       ex.textContent = preventAwkwardMathBreaks(exprStr);
@@ -2467,7 +2467,7 @@ export class StoryModalUI {
     pr.textContent = pick(riddle.prompt, lang);
     card.appendChild(pr);
     const exprStr = resolveExpr(riddle.expression, lang);
-    if (exprStr.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
+    if (exprStr.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
       ex.textContent = preventAwkwardMathBreaks(exprStr);
@@ -2732,7 +2732,7 @@ export class StoryModalUI {
     pr.textContent = pick(riddle.prompt, lang);
     card.appendChild(pr);
     const exprStr = resolveExpr(riddle.expression, lang);
-    if (exprStr.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
+    if (exprStr.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
       ex.textContent = preventAwkwardMathBreaks(exprStr);
@@ -3120,7 +3120,7 @@ export class StoryModalUI {
     pr.textContent = pick(riddle.prompt, lang);
     card.appendChild(pr);
     const exprStr = resolveExpr(riddle.expression, lang);
-    if (exprStr.trim().length > 0 && !isInteractiveMathKind(riddle.expected.kind)) {
+    if (exprStr.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
       ex.textContent = preventAwkwardMathBreaks(exprStr);

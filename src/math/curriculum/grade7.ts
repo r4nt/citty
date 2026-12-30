@@ -58,7 +58,14 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         return {
           prompt: { de: 'Fasse die gleichartigen Terme zusammen!', en: 'Combine the like terms!' },
           expression: `${a}x + ${b}x = ?`,
-          expected: { kind: 'term', termExpr: `${a + b}x` },
+          expected: {
+            kind: 'term',
+            termExpr: `${a + b}x`,
+            termTiles: [
+              { kind: 'x', coeff: a },
+              { kind: 'x', coeff: b },
+            ],
+          },
           hint: {
             de: `${a} Kisten x plus ${b} Kisten x sind zusammen ${a + b}x.`,
             en: `${a} x-boxes plus ${b} x-boxes make ${a + b}x.`,
@@ -74,7 +81,16 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         return {
           prompt: { de: 'Vereinfache den Term!', en: 'Simplify the expression!' },
           expression: `${a}x + ${c1} + ${b}x + ${c2}`,
-          expected: { kind: 'term', termExpr: `${a + b}x + ${c1 + c2}` },
+          expected: {
+            kind: 'term',
+            termExpr: `${a + b}x + ${c1 + c2}`,
+            termTiles: [
+              { kind: 'x', coeff: a },
+              { kind: 'const', value: c1 },
+              { kind: 'x', coeff: b },
+              { kind: 'const', value: c2 },
+            ],
+          },
           hint: {
             de: `Erst die x-Terme (${a}x + ${b}x), dann die Zahlen (${c1} + ${c2})!`,
             en: `First combine x-terms (${a}x + ${b}x), then plain numbers (${c1} + ${c2})!`,
@@ -90,7 +106,16 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         return {
           prompt: { de: 'Fasse auch Minus-Terme sauber zusammen!', en: 'Combine positive and negative terms cleanly!' },
           expression: `${a}x + ${c1} − ${b}x − ${c2}`,
-          expected: { kind: 'term', termExpr: `${a - b}x + ${c1 - c2}` },
+          expected: {
+            kind: 'term',
+            termExpr: `${a - b}x + ${c1 - c2}`,
+            termTiles: [
+              { kind: 'x', coeff: a },
+              { kind: 'const', value: c1 },
+              { kind: 'x', coeff: -b },
+              { kind: 'const', value: -c2 },
+            ],
+          },
           hint: {
             de: `(${a} − ${b})x und (${c1} − ${c2}) getrennt rechnen!`,
             en: `Compute (${a} − ${b})x and (${c1} − ${c2}) separately!`,
@@ -191,7 +216,11 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         return {
           prompt: { de: 'Multipliziere die Klammer aus!', en: 'Expand the parentheses!' },
           expression: `${k} · (${a === 1 ? '' : a}x + ${b})`,
-          expected: { kind: 'term', termExpr: `${k * a}x + ${k * b}` },
+          expected: {
+            kind: 'term',
+            termExpr: `${k * a}x + ${k * b}`,
+            termTiles: [{ kind: 'bracket', mult: k, xCoeff: a, constVal: b }],
+          },
           hint: {
             de: `Multipliziere beide Teile in der Klammer mit ${k}: ${k * a}x + ${k * b}!`,
             en: `Multiply both parts inside by ${k}: ${k * a}x + ${k * b}!`,
@@ -206,7 +235,14 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
         return {
           prompt: { de: 'Löse die Minusklammer auf und vereinfache!', en: 'Remove the minus-brackets and simplify!' },
           expression: `${a}x − (${b}x + ${c})`,
-          expected: { kind: 'term', termExpr: `${a - b}x - ${c}` },
+          expected: {
+            kind: 'term',
+            termExpr: `${a - b}x - ${c}`,
+            termTiles: [
+              { kind: 'x', coeff: a },
+              { kind: 'bracket', mult: -1, xCoeff: b, constVal: c },
+            ],
+          },
           hint: {
             de: `Minus vor der Klammer dreht +${c} zu −${c}: ${a}x − ${b}x − ${c}!`,
             en: `Minus outside flips +${c} to −${c}: ${a}x − ${b}x − ${c}!`,
@@ -241,7 +277,14 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
       return {
         prompt: { de: 'Multipliziere beide Klammern aus und fasse zusammen!', en: 'Expand both brackets and combine!' },
         expression: `${k1}(x + ${c1}) − ${k2}(x − ${c2})`,
-        expected: { kind: 'term', termExpr: `${xCoeff === 1 ? '' : xCoeff}x + ${k1 * c1 + k2 * c2}` },
+        expected: {
+          kind: 'term',
+          termExpr: `${xCoeff === 1 ? '' : xCoeff}x + ${k1 * c1 + k2 * c2}`,
+          termTiles: [
+            { kind: 'bracket', mult: k1, xCoeff: 1, constVal: c1 },
+            { kind: 'bracket', mult: -k2, xCoeff: 1, constVal: -c2 },
+          ],
+        },
         hint: {
           de: `${k1}x + ${k1 * c1} − ${k2}x + ${k2 * c2} → (−${k2}) · (−${c2}) = +${k2 * c2}!`,
           en: `${k1}x + ${k1 * c1} − ${k2}x + ${k2 * c2} → (−${k2}) · (−${c2}) = +${k2 * c2}!`,

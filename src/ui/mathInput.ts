@@ -2,6 +2,7 @@ import { Lang, pick, UI_STRINGS } from '../i18n/strings';
 import type { ExpectedAnswer } from '../math/types';
 import type { StructuredUserAnswer } from '../math/validator';
 import { createEquationSolverWidget, type EquationSolveMode } from './equationSolver';
+import { createTermSimplifierWidget } from './termSimplifier';
 import { createWrittenDivWidget, createWrittenMultWidget } from './writtenCalcWidget';
 
 export interface StructuredInputOptions {
@@ -30,6 +31,9 @@ export function createStructuredMathInput(
     return createEquationSolverWidget(expected.equationSpec, lang, onSubmit, {
       onSolveModeChange: options?.onEquationModeChange,
     });
+  }
+  if (expected.kind === 'term' && expected.termTiles && expected.termTiles.length > 0) {
+    return createTermSimplifierWidget(expected.termTiles, lang, onSubmit);
   }
   if (expected.kind === 'written-div' && expected.writtenDivSpec) {
     return createWrittenDivWidget(expected.writtenDivSpec, lang, onSubmit);

@@ -32,6 +32,11 @@ export function isInteractiveMathKind(kind: InputKind): boolean {
   return kind === 'equation' || kind === 'written-div' || kind === 'written-mult';
 }
 
+/** True when an ExpectedAnswer renders its own interactive tile/equation board (including step-by-step terms). */
+export function isInteractiveExpected(expected: { kind: InputKind; termTiles?: readonly unknown[] }): boolean {
+  return isInteractiveMathKind(expected.kind) || Boolean(expected.kind === 'term' && expected.termTiles?.length);
+}
+
 export interface TrackPickerOptions {
   pacing: AdaptivePacingEngine;
   activeSpellId: string;

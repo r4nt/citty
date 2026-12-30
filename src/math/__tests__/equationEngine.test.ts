@@ -7,6 +7,7 @@ import {
   combineTwoTiles,
   computeScaleTilt,
   createEquationState,
+  createTermSimplifyState,
   flipTrayCard,
   formatTile,
   formatTrayCard,
@@ -15,12 +16,15 @@ import {
   getEquationStepHint,
   getGuidedCoachStep,
   getSingleTileChallenge,
+  getTermStepHint,
   GuidedCoachUiSnapshot,
   isEquationSolved,
   isRemovableZeroTile,
+  isTermFullySimplified,
   parseAndValidateUserEquation,
   parseRatInput,
   rat,
+  serializeSimplifiedTerm,
   undoEquationStep,
   verifyAndResolveChallenge,
 } from '../equationEngine';
@@ -849,5 +853,44 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     expect(parseRatInput(',5')).toEqual({ rat: rat(1, 2), isSimplified: true });
     expect(parseRatInput('1.2.3')).toBeNull();
     expect(parseRatInput('1/4')?.rat).toEqual(rat(1, 4));
+  });
+
+  it('supports step-by-step algebraic term simplification (g7-terms & g7-expand-factor) with clean minus-bracket formatting and 1-tap zero cleanup', () => {
+    // 7x − (2x + 5) -> expand minus-bracket -> 7x − 2x − 5 -> combine -> 5x − 5
+    const st = createTermSimplifyState([
+      { kind: 'x', coeff: 7 },
+      { kind: 'bracket', mult: -1, xCoeff: 2, constVal: 5 },
+    ]);
+    expect(formatTile(st.left[1], false)).toBe('− (2x + 5)');
+    expect(isTermFullySimplified(st)).toBe(false);
+    expect(getTermStepHint(st).en.toLowerCase()).toContain('minus');
+
+    const brCh = getSingleTileChallenge(st, 'left', st.left[1].id);
+    expect(brCh.ok && 'challenge' in brCh).toBe(true);
+    if (!brCh.ok || !('challenge' in brCh)) throw new Error('expected bracket challenge');
+    expect(verifyAndResolveChallenge(st, brCh.challenge, { xCoeff: -2, constVal: -5 }).outcome).toBe('expanded');
+    expect(st.left.length).toBe(3);
+    expect(isTermFullySimplified(st)).toBe(false);
+
+    const xCh = getCombineChallenge(st, 'left', st.left[0].id, st.left[1].id);
+    expect(xCh.ok && 'challenge' in xCh).toBe(true);
+    if (!xCh.ok || !('challenge' in xCh)) throw new Error('expected x combine');
+    expect(verifyAndResolveChallenge(st, xCh.challenge, { val: 5 }).outcome).toBe('combined');
+    expect(isTermFullySimplified(st)).toBe(true);
+    expect(serializeSimplifiedTerm(st.left)).toBe('5x - 5');
+
+    // Cancelling constants leaves `+ 0`, so not simplified until `+ 0` is tapped away!
+    const stZero = createTermSimplifyState([
+      { kind: 'x', coeff: 5 },
+      { kind: 'const', value: 4 },
+      { kind: 'x', coeff: -2 },
+      { kind: 'const', value: -4 },
+    ]);
+    expect(combineTwoTiles(stZero, 'left', stZero.left[0].id, stZero.left[2].id).outcome).toBe('combined');
+    expect(combineTwoTiles(stZero, 'left', stZero.left[1].id, stZero.left[2].id).outcome).toBe('cancelled');
+    expect(isTermFullySimplified(stZero)).toBe(false);
+    expect(clickSingleTile(stZero, 'left', stZero.left[1].id).outcome).toBe('zero-vanished');
+    expect(isTermFullySimplified(stZero)).toBe(true);
+    expect(serializeSimplifiedTerm(stZero.left)).toBe('3x');
   });
 });

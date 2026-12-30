@@ -94,6 +94,8 @@ export interface ExpectedAnswer {
   den?: number;
   /** Used for algebraic term (linear expression in x, a, b) */
   termExpr?: string;
+  /** Optional initial clickable tiles for interactive step-by-step term simplification (kind: 'term'). */
+  termTiles?: readonly EquationTermInit[];
   /** Used for interactive step-by-step equation solver */
   equationSpec?: EquationSpec;
   /** Used for interactive step-by-step written division (Schriftliches Dividieren) */

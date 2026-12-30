@@ -1037,4 +1037,90 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     preview.close();
     pacing.reset();
   });
+
+  it('supports Step-by-Step interactive tiles (and Direct toggle) across higher-level Algebra (g7-terms, g7-expand-factor & g7-equations)', () => {
+    const g7Terms = CURRICULUM_SPELLS.find((s) => s.id === 'g7-terms')!;
+    const g7Expand = CURRICULUM_SPELLS.find((s) => s.id === 'g7-expand-factor')!;
+    const g7Eq = CURRICULUM_SPELLS.find((s) => s.id === 'g7-equations')!;
+
+    // 1. g7-terms (-1, 0, +1) & g7-expand-factor (-1, 0, +2) all provide interactive termTiles!
+    for (const lvl of [-1, 0, 1] as const) {
+      expect(g7Terms.generate(lvl).expected.termTiles?.length).toBeGreaterThanOrEqual(2);
+    }
+    for (const lvl of [-1, 0, 2] as const) {
+      expect(g7Expand.generate(lvl).expected.termTiles?.length).toBeGreaterThanOrEqual(1);
+    }
+
+    // 2. Step-by-Step widget solves 4(x + 2) − 2(x − 3) -> 2x + 14!
+    let termAns: StructuredUserAnswer | null = null;
+    const tw = createStructuredMathInput(
+      {
+        kind: 'term',
+        termExpr: '2x + 14',
+        termTiles: [
+          { kind: 'bracket', mult: 4, xCoeff: 1, constVal: 2 },
+          { kind: 'bracket', mult: -2, xCoeff: 1, constVal: -3 },
+        ],
+      },
+      'en',
+      (a) => {
+        termAns = a;
+      },
+    );
+    document.body.appendChild(tw.element);
+    expect(tw.element.querySelector('.eq-term-board')).not.toBeNull();
+    expect(tw.element.querySelector('[data-term-mode="steps"]')).not.toBeNull();
+    expect(tw.element.querySelector('[data-term-mode="direct"]')).not.toBeNull();
+
+    const tapDigit = (d: string) => {
+      const btn = [...tw.element.querySelectorAll<HTMLButtonElement>('.eq-digit-key')].find(
+        (b) => b.textContent?.trim() === d,
+      )!;
+      btn.click();
+    };
+    // Expand first bracket: 4(x + 2) -> 4x + 8
+    tw.element.querySelectorAll<HTMLButtonElement>('.eq-tile')[0].click();
+    tapDigit('4');
+    tw.element.querySelectorAll<HTMLButtonElement>('.eq-resolve-slot')[1].click();
+    tapDigit('8');
+    tw.element.querySelector<HTMLButtonElement>('.eq-confirm-btn')!.click();
+
+    // Expand second bracket: −2(x − 3) -> -2x + 6
+    tw.element.querySelectorAll<HTMLButtonElement>('.eq-tile')[2].click();
+    tapDigit('2');
+    tapDigit('±');
+    tw.element.querySelectorAll<HTMLButtonElement>('.eq-resolve-slot')[1].click();
+    tapDigit('6');
+    tw.element.querySelector<HTMLButtonElement>('.eq-confirm-btn')!.click();
+
+    // Combine 4x & −2x -> 2x
+    let tiles = tw.element.querySelectorAll<HTMLButtonElement>('.eq-tile');
+    tiles[0].click();
+    tiles[2].click();
+    tapDigit('2');
+    tw.element.querySelector<HTMLButtonElement>('.eq-confirm-btn')!.click();
+
+    // Combine +8 & +6 -> 14
+    tiles = tw.element.querySelectorAll<HTMLButtonElement>('.eq-tile');
+    tiles[1].click();
+    tiles[2].click();
+    tapDigit('1');
+    tapDigit('4');
+    tw.element.querySelector<HTMLButtonElement>('.eq-confirm-btn')!.click();
+
+    // Confirm simplified term!
+    tw.element.querySelector<HTMLButtonElement>('.eq-confirm-btn')!.click();
+    expect(termAns).toEqual({ text: '2x + 14' });
+    tw.dispose();
+
+    // 3. All 4 intensities of g7-equations (-1..+2) render the full visual tilting Balance Scale + Card Tray!
+    for (const lvl of [-1, 0, 1, 2] as const) {
+      const r = g7Eq.generate(lvl);
+      const ew = createStructuredMathInput(r.expected, 'en', () => {});
+      expect(ew.element.querySelector('.eq-scale-board')).not.toBeNull();
+      expect(ew.element.querySelector('.eq-scale-svg')).not.toBeNull();
+      expect(ew.element.querySelector('.eq-tray-panel')).not.toBeNull();
+      ew.dispose();
+    }
+  });
 });
