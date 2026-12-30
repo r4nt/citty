@@ -229,7 +229,7 @@ body,
 }
 
 .grimoire-panel.grimoire-wide {
-  width: min(97vw, 1480px);
+  width: min(97vw, 1580px);
   height: min(94vh, 960px);
 }
 
@@ -1893,10 +1893,24 @@ body,
   border-radius: 14px;
   background: radial-gradient(circle at 50% 8%, rgba(28, 40, 74, 0.9), rgba(7, 11, 24, 0.98));
   border: 1px solid rgba(255, 255, 255, 0.14);
-  padding: 10px;
+  padding: 8px;
   -webkit-overflow-scrolling: touch;
   cursor: grab;
   user-select: none;
+}
+
+.skill-graph-viewport.fit-mode {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+@media (max-width: 680px) {
+  .skill-graph-viewport.fit-mode {
+    overflow-x: auto;
+  }
+  .rpg-skill-tree-svg.fit-width.multi-pillar {
+    min-width: 780px;
+  }
 }
 
 .skill-graph-viewport.panning {

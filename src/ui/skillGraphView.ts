@@ -62,17 +62,17 @@ const BRANCH_TITLES: Record<MathBranch, { de: string; en: string; color: string;
   measures: { de: 'Größen & Maßstab', en: 'Measures', color: '#ffd25a', icon: '⏰' },
 };
 
-const NODE_W = 156;
-const NODE_H = 60;
-const NODE_GAP_X = 14;
-const NODE_GAP_Y = 30;
-const PILLAR_PAD_X = 16;
-const PILLAR_GAP = 16;
-const LEFT_TIER_GUTTER = 68;
-const RIGHT_MARGIN = 18;
-const TOP_HEADER = 60;
-const TIER_PAD_Y = 20;
-const TIER_GAP_Y = 16;
+const NODE_W = 132;
+const NODE_H = 56;
+const NODE_GAP_X = 8;
+const NODE_GAP_Y = 24;
+const PILLAR_PAD_X = 10;
+const PILLAR_GAP = 10;
+const LEFT_TIER_GUTTER = 48;
+const RIGHT_MARGIN = 10;
+const TOP_HEADER = 54;
+const TIER_PAD_Y = 16;
+const TIER_GAP_Y = 12;
 const MAX_COLS_PER_PILLAR = 2;
 
 /**
@@ -293,8 +293,8 @@ export function renderInteractiveSkillGraph(
   let branchFilter: MathBranch | 'all' = 'all';
   let selectedId: string | null = null;
   let edgeFilter: 'all' | 'trains' = 'all';
-  let zoom = 0.92;
-  let userManuallyZoomed = false;
+  let fitMode = true;
+  let zoom = 1.0;
 
   const getFilteredSpells = (): readonly SpellDef[] =>
     branchFilter === 'all' ? spells : spells.filter((s) => s.branch === branchFilter);
@@ -311,13 +311,12 @@ export function renderInteractiveSkillGraph(
     else lockedCount++;
   }
 
-  const computeAutoFitZoom = (): number => {
-    const availW = viewport.clientWidth > 120 ? viewport.clientWidth - 20 : 1220;
-    const rawFit = availW / Math.max(1, layout.width);
-    if (branchFilter !== 'all') {
-      return Math.max(0.85, Math.min(1.12, Math.round(rawFit * 100) / 100));
-    }
-    return Math.max(0.76, Math.min(1.04, Math.round(rawFit * 100) / 100));
+  const getEffectiveZoom = (): number => {
+    if (!fitMode) return zoom;
+    const svg = viewport.querySelector<SVGSVGElement>('svg');
+    if (svg && svg.clientWidth > 0) return svg.clientWidth / Math.max(1, layout.width);
+    const availW = viewport.clientWidth > 80 ? viewport.clientWidth - 20 : layout.width;
+    return Math.min(1.15, availW / Math.max(1, layout.width));
   };
 
   // Compact RPG Toolbar: 3-color legend + zoom controls on row 1, Branch filter pills + Next Active on row 2
@@ -373,8 +372,7 @@ export function renderInteractiveSkillGraph(
         if (selectedId && !layout.nodeById.has(selectedId)) {
           selectedId = null;
         }
-        userManuallyZoomed = false;
-        zoom = computeAutoFitZoom();
+        fitMode = true;
         syncZoomLabel();
         renderBranchPills();
         renderSvg();
@@ -437,8 +435,9 @@ export function renderInteractiveSkillGraph(
   const scrollNodeIntoView = (spellId: string): void => {
     const nl = layout.nodeById.get(spellId);
     if (!nl) return;
-    const cx = (nl.x + nl.width / 2) * zoom;
-    const cy = (nl.y + nl.height / 2) * zoom;
+    const effZoom = getEffectiveZoom();
+    const cx = (nl.x + nl.width / 2) * effZoom;
+    const cy = (nl.y + nl.height / 2) * effZoom;
     const targetLeft = Math.max(0, cx - viewport.clientWidth / 2);
     const targetTop = Math.max(0, cy - viewport.clientHeight / 2);
     viewport.scrollTo({ left: targetLeft, top: targetTop, behavior: 'smooth' });
@@ -487,11 +486,11 @@ export function renderInteractiveSkillGraph(
         const meta = BRANCH_TITLES[pillar.branch];
         const cx = pillar.x + pillar.width / 2;
         return `
-          <rect x="${pillar.x}" y="44" width="${pillar.width}" height="${layout.height - 52}" rx="16"
+          <rect x="${pillar.x}" y="40" width="${pillar.width}" height="${layout.height - 46}" rx="14"
             fill="rgba(15, 23, 42, 0.56)" stroke="rgba(148,163,184,0.14)" stroke-width="1" />
-          <rect x="${pillar.x + 8}" y="8" width="${pillar.width - 16}" height="32" rx="10"
-            fill="rgba(22, 33, 62, 0.94)" stroke="${meta.color}" stroke-opacity="0.6" stroke-width="1.4" />
-          <text x="${cx}" y="29" text-anchor="middle" font-size="13" font-weight="800" fill="${meta.color}">${escapeXml(`${meta.icon} ${pick(meta, lang)}`)}</text>
+          <rect x="${pillar.x + 6}" y="6" width="${pillar.width - 12}" height="30" rx="9"
+            fill="rgba(22, 33, 62, 0.94)" stroke="${meta.color}" stroke-opacity="0.6" stroke-width="1.3" />
+          <text x="${cx}" y="25" text-anchor="middle" font-size="12" font-weight="800" fill="${meta.color}">${escapeXml(`${meta.icon} ${pick(meta, lang)}`)}</text>
         `;
       })
       .join('');
@@ -501,11 +500,11 @@ export function renderInteractiveSkillGraph(
       .map((row) => {
         const midY = row.y + row.height / 2;
         return `
-          <line x1="${LEFT_TIER_GUTTER - 4}" y1="${row.y}" x2="${layout.width - RIGHT_MARGIN}" y2="${row.y}"
+          <line x1="${LEFT_TIER_GUTTER - 3}" y1="${row.y}" x2="${layout.width - RIGHT_MARGIN}" y2="${row.y}"
             stroke="rgba(148,163,184,0.15)" stroke-dasharray="4 5" />
-          <rect x="6" y="${midY - 15}" width="52" height="30" rx="9"
-            fill="rgba(15, 23, 42, 0.9)" stroke="rgba(148,163,184,0.28)" stroke-width="1.1" />
-          <text x="32" y="${midY + 4}" text-anchor="middle" font-size="12" font-weight="800" fill="#e2e8f0">${lang === 'de' ? `Kl. ${row.grade}` : `Gr. ${row.grade}`}</text>
+          <rect x="4" y="${midY - 13}" width="40" height="26" rx="8"
+            fill="rgba(15, 23, 42, 0.9)" stroke="rgba(148,163,184,0.28)" stroke-width="1" />
+          <text x="24" y="${midY + 4}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#e2e8f0">${lang === 'de' ? `Kl.${row.grade}` : `Gr.${row.grade}`}</text>
         `;
       })
       .join('');
@@ -599,7 +598,7 @@ export function renderInteractiveSkillGraph(
         const opacity = dimmed ? 0.24 : tier === 'locked' ? 0.76 : 1;
         const strokeWidth = isSel ? 3.2 : tier === 'locked' ? 1.4 : 2.1;
         const strokeColor = isSel ? '#ffffff' : st.stroke;
-        const title = truncateLabel(pick(n.spell.name, lang), 18);
+        const title = truncateLabel(pick(n.spell.name, lang), 16);
 
         const rec = spellMastery?.get(n.spell.id);
         const cleanCount =
@@ -613,24 +612,24 @@ export function renderInteractiveSkillGraph(
         // 3 RPG Mastery Gems along bottom-right of each node!
         const gemsSvg = Array.from({ length: MASTERY_CLEAN_SOLVES_REQUIRED }, (_, idx) => {
           const lit = idx < cleanCount;
-          const cx = n.width - 32 + idx * 10.5;
-          const cy = n.height - 10;
+          const cx = n.width - 28 + idx * 9.5;
+          const cy = n.height - 9;
           const fill = lit
             ? tier === 'mastered'
               ? '#ffd25a'
               : '#38bdf8'
             : 'rgba(15, 23, 42, 0.88)';
           const gemStroke = lit ? '#ffffff' : st.stroke;
-          return `<circle cx="${cx}" cy="${cy}" r="3.6" fill="${fill}" stroke="${gemStroke}" stroke-width="1" />`;
+          return `<circle cx="${cx}" cy="${cy}" r="3.3" fill="${fill}" stroke="${gemStroke}" stroke-width="0.95" />`;
         }).join('');
 
         return `
           <g class="svg-graph-node rpg-node-${tier}" data-spell-id="${n.spell.id}" data-rpg-tier="${tier}" transform="translate(${n.x}, ${n.y})" opacity="${opacity}" style="cursor:pointer" ${st.filter ? `filter="${st.filter}"` : ''}>
-            <rect width="${n.width}" height="${n.height}" rx="13" fill="${st.fill}" stroke="${strokeColor}" stroke-width="${strokeWidth}" />
-            <text x="10" y="17" font-size="10.5" font-weight="800" fill="${st.meta}">${escapeXml(metaLine)}</text>
-            <text x="${n.width - 10}" y="17" text-anchor="end" font-size="9" font-weight="700" fill="${st.meta}" opacity="0.85">${escapeXml(n.spell.lehrplanRef)}</text>
-            <text x="10" y="37" font-size="12.5" font-weight="800" fill="${st.text}">${escapeXml(title)}</text>
-            <text x="10" y="${n.height - 7}" font-size="9.5" font-weight="700" fill="${st.meta}" opacity="0.9">${
+            <rect width="${n.width}" height="${n.height}" rx="12" fill="${st.fill}" stroke="${strokeColor}" stroke-width="${strokeWidth}" />
+            <text x="8" y="16" font-size="9.5" font-weight="800" fill="${st.meta}">${escapeXml(metaLine)}</text>
+            <text x="${n.width - 8}" y="16" text-anchor="end" font-size="8.5" font-weight="700" fill="${st.meta}" opacity="0.85">${escapeXml(n.spell.lehrplanRef)}</text>
+            <text x="8" y="34" font-size="11.5" font-weight="800" fill="${st.text}">${escapeXml(title)}</text>
+            <text x="8" y="${n.height - 6}" font-size="8.8" font-weight="700" fill="${st.meta}" opacity="0.9">${
               tier === 'mastered'
                 ? lang === 'de'
                   ? 'Gemeistert'
@@ -647,11 +646,15 @@ export function renderInteractiveSkillGraph(
       })
       .join('');
 
-    const scaledW = Math.round(layout.width * zoom);
-    const scaledH = Math.round(layout.height * zoom);
+    viewport.classList.toggle('fit-mode', fitMode);
+    const maxFitW = Math.round(layout.width * 1.15);
+    const multiCls = layout.pillars.length > 2 ? 'multi-pillar' : '';
+    const svgSizeAttrs = fitMode
+      ? `class="skill-graph-svg rpg-skill-tree-svg fit-width ${multiCls}" style="width:100%;max-width:${maxFitW}px;height:auto;"`
+      : `class="skill-graph-svg rpg-skill-tree-svg ${multiCls}" width="${Math.round(layout.width * zoom)}" height="${Math.round(layout.height * zoom)}"`;
 
     viewport.innerHTML = `
-      <svg class="skill-graph-svg rpg-skill-tree-svg" width="${scaledW}" height="${scaledH}" viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="Interactive RPG Skill Tree">
+      <svg ${svgSizeAttrs} viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="Interactive RPG Skill Tree">
         <defs>
           <linearGradient id="rpg-node-mastered" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#5e4213" />
@@ -794,7 +797,6 @@ export function renderInteractiveSkillGraph(
           if (!layout.nodeById.has(req.id)) {
             branchFilter = 'all';
             layout = computeSkillGraphLayout(getFilteredSpells(), globalIndexById);
-            if (!userManuallyZoomed) zoom = computeAutoFitZoom();
             syncZoomLabel();
             renderBranchPills();
           }
@@ -857,7 +859,11 @@ export function renderInteractiveSkillGraph(
   const zoomInBtn = topRow.querySelector<HTMLButtonElement>('[data-action="zoom-in"]')!;
 
   const syncZoomLabel = () => {
-    zoomFitBtn.textContent = `⤢ ${Math.round(zoom * 100)}%`;
+    zoomFitBtn.textContent = fitMode
+      ? lang === 'de'
+        ? '⤢ Passend'
+        : '⤢ Fit'
+      : `⤢ ${Math.round(zoom * 100)}%`;
   };
 
   jumpActiveBtn.addEventListener('click', () => {
@@ -889,20 +895,22 @@ export function renderInteractiveSkillGraph(
     renderSvg();
   });
   zoomOutBtn.addEventListener('click', () => {
-    userManuallyZoomed = true;
-    zoom = Math.max(0.5, Math.round((zoom - 0.12) * 100) / 100);
+    const base = getEffectiveZoom();
+    fitMode = false;
+    zoom = Math.max(0.45, Math.round((base - 0.14) * 100) / 100);
     syncZoomLabel();
     renderSvg();
   });
   zoomInBtn.addEventListener('click', () => {
-    userManuallyZoomed = true;
-    zoom = Math.min(1.4, Math.round((zoom + 0.12) * 100) / 100);
+    const base = getEffectiveZoom();
+    fitMode = false;
+    zoom = Math.min(1.45, Math.round((base + 0.14) * 100) / 100);
     syncZoomLabel();
     renderSvg();
   });
   zoomFitBtn.addEventListener('click', () => {
-    userManuallyZoomed = false;
-    zoom = computeAutoFitZoom();
+    fitMode = true;
+    zoom = 1.0;
     syncZoomLabel();
     renderSvg();
   });
@@ -911,19 +919,6 @@ export function renderInteractiveSkillGraph(
   syncZoomLabel();
   renderSvg();
   renderInspector();
-
-  // Auto-fit once mounted in the DOM so the tree uses the full wide Spellbook panel cleanly!
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(() => {
-      if (userManuallyZoomed || !viewport.isConnected || viewport.clientWidth <= 120) return;
-      const fit = computeAutoFitZoom();
-      if (Math.abs(fit - zoom) > 0.02) {
-        zoom = fit;
-        syncZoomLabel();
-        renderSvg();
-      }
-    });
-  }
 
   return root;
 }
