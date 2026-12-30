@@ -335,14 +335,13 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     );
     document.body.appendChild(graphEl);
     expect(graphEl.querySelectorAll('g.svg-graph-node').length).toBe(CURRICULUM_SPELLS.length);
-    graphEl.querySelector<HTMLButtonElement>('[data-action="zoom-in"]')!.click();
     graphEl
       .querySelector<SVGGElement>('g.svg-graph-node.rpg-node-practicing')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     graphEl.querySelector<HTMLButtonElement>('.graph-inspector .mini-btn-primary')!.click();
     expect(learnedIdx).toBeGreaterThanOrEqual(0);
 
-    // 2. Spellbook Preview Modal defaults directly to the Top-Down RPG Skill Tree!
+    // 2. Spellbook Preview Modal defaults directly to the clean Top-Down RPG Skill Tree (zero top toolbar clutter!)
     const pacing = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
     pacing.reset();
     const preview = new CurriculumPreviewUI(document.body, {
@@ -355,28 +354,19 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(grimoireEl.querySelector('.grimoire-panel.grimoire-wide')).not.toBeNull();
     expect(grimoireEl.querySelector('.grimoire-body.grimoire-body-tree')).not.toBeNull();
     expect(grimoireEl.querySelector('.rpg-skill-tree-svg')).not.toBeNull();
-    expect(grimoireEl.querySelector('.rpg-legend-3color')).not.toBeNull();
+    expect(grimoireEl.querySelector('.rpg-tree-toolbar')).toBeNull();
+    expect(grimoireEl.querySelector('.rpg-ready-strip')).toBeNull();
     expect(grimoireEl.querySelectorAll('.rpg-node-practicing').length).toBeGreaterThan(0);
     expect(grimoireEl.querySelectorAll('.rpg-node-locked').length).toBeGreaterThan(0);
+    expect(grimoireEl.querySelectorAll('.svg-graph-node').length).toBe(CURRICULUM_SPELLS.length);
 
-    // Branch filter pills narrow to a single RPG pillar cleanly, and there is NO top clutter strip!
-    expect(grimoireEl.querySelector('.rpg-ready-strip')).toBeNull();
-    expect(grimoireEl.querySelector('[data-action="progression-mode"]')).toBeNull();
-    const logicFilter = grimoireEl.querySelector<HTMLButtonElement>('[data-branch-filter="logic"]')!;
-    expect(logicFilter).not.toBeNull();
-    logicFilter.click();
-    const logicNodes = grimoireEl.querySelectorAll('.svg-graph-node').length;
-    expect(logicNodes).toBeGreaterThan(5);
-    expect(logicNodes).toBeLessThan(CURRICULUM_SPELLS.length);
+    // Clicking a practicing node shows Learn + Master Now + Track badge!
     grimoireEl
       .querySelector<SVGGElement>('g.svg-graph-node.rpg-node-practicing')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(grimoireEl.querySelector('.graph-inspector .mini-btn-primary')).not.toBeNull();
     expect(grimoireEl.querySelector('.graph-inspector .rpg-master-now-btn')).not.toBeNull();
     expect(grimoireEl.querySelector('.graph-inspector .rpg-track-badge')).not.toBeNull();
-
-    grimoireEl.querySelector<HTMLButtonElement>('[data-branch-filter="all"]')!.click();
-    expect(grimoireEl.querySelectorAll('.svg-graph-node').length).toBe(CURRICULUM_SPELLS.length);
 
     // Simplified Spellbook: ONLY 2 main tabs (🌳 Skill Tree + 🗺️ Town Map)!
     const tabs = grimoireEl.querySelectorAll<HTMLButtonElement>('.grimoire-tab');

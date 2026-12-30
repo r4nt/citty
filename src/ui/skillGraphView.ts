@@ -305,107 +305,17 @@ export function renderInteractiveSkillGraph(
   const root = document.createElement('div');
   root.className = 'skill-graph-shell';
 
-  let branchFilter: MathBranch | 'all' = 'all';
   let selectedId: string | null = null;
-  const edgeFilter: 'all' | 'trains' = 'all';
-  let fitMode = true;
-  let zoom = 1.0;
-
   const unlockAllMode = Boolean(progression?.unlockAllMode);
 
-  const getFilteredSpells = (): readonly SpellDef[] =>
-    branchFilter === 'all' ? spells : spells.filter((s) => s.branch === branchFilter);
-
-  let layout: SkillGraphLayout = computeSkillGraphLayout(getFilteredSpells(), globalIndexById);
-
-  // Count the 3 clear RPG tiers across the full visible set
-  let masteredCount = 0;
-  let practicingCount = 0;
-  let lockedCount = 0;
-  for (const tier of graphState.rpgTierById.values()) {
-    if (tier === 'mastered') masteredCount++;
-    else if (tier === 'practicing') practicingCount++;
-    else lockedCount++;
-  }
-
-  const getEffectiveZoom = (): number => {
-    if (!fitMode) return zoom;
-    const svg = viewport.querySelector<SVGSVGElement>('svg');
-    if (svg && svg.clientWidth > 0) return svg.clientWidth / Math.max(1, layout.width);
-    const availW = viewport.clientWidth > 80 ? viewport.clientWidth - 20 : layout.width;
-    return Math.min(1.15, availW / Math.max(1, layout.width));
+  /** Visual RPG tier respecting Free-Pick mode: in Free-Pick, locked nodes appear unlocked (cyan) so a 🔒 node NEVER offers Learn! */
+  const getDisplayTier = (spellId: string): RpgSkillTier => {
+    const raw = graphState.rpgTierById.get(spellId) ?? 'locked';
+    if (unlockAllMode && raw === 'locked') return 'practicing';
+    return raw;
   };
 
-  // Ultra-clean single compact RPG strip: 3-color counters + Branch icon pills + zoom
-  const toolbar = document.createElement('div');
-  toolbar.className = 'rpg-tree-toolbar rpg-tree-toolbar-minimal';
-
-  const legendWrap = document.createElement('div');
-  legendWrap.className = 'graph-legend-inline rpg-legend-3color';
-  legendWrap.innerHTML = `
-    <span class="rpg-leg-chip rpg-leg-mastered" title="${lang === 'de' ? 'Gemeistert (3× schnell ohne Tipp)' : 'Mastered (3× fast, no hints)'}"><i style="background:#ffd25a"></i> <strong>${masteredCount}</strong></span>
-    <span class="rpg-leg-chip rpg-leg-practicing" title="${lang === 'de' ? 'Lernbar / Am Üben' : 'Ready / Practicing'}"><i style="background:#38bdf8"></i> <strong>${practicingCount}</strong></span>
-    <span class="rpg-leg-chip rpg-leg-locked" title="${lang === 'de' ? 'Gesperrt (Sprung-Prüfung möglich)' : 'Locked (Skip-Ahead challenge)'}"><i style="background:#475569"></i> <strong>${lockedCount}</strong></span>
-  `;
-
-  const branchRow = document.createElement('div');
-  branchRow.className = 'rpg-branch-filter-row';
-
-  const renderBranchPills = (): void => {
-    branchRow.innerHTML = '';
-    const availableBranches = BRANCH_ORDER.filter((b) => spells.some((s) => s.branch === b));
-    const entries: { id: MathBranch | 'all'; label: string; title: string; color?: string }[] = [
-      {
-        id: 'all',
-        label: lang === 'de' ? 'Alle' : 'All',
-        title: lang === 'de' ? `Alle Zweige (${spells.length})` : `All Branches (${spells.length})`,
-      },
-      ...availableBranches.map((b) => ({
-        id: b,
-        label: `${BRANCH_TITLES[b].icon} ${pick(BRANCH_TITLES[b], lang)}`,
-        title: pick(BRANCH_TITLES[b], lang),
-        color: BRANCH_TITLES[b].color,
-      })),
-    ];
-    for (const entry of entries) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `rpg-branch-pill ${branchFilter === entry.id ? 'active' : ''}`;
-      btn.dataset.branchFilter = entry.id;
-      btn.textContent = entry.label;
-      btn.title = entry.title;
-      if (entry.color && branchFilter === entry.id) {
-        btn.style.borderColor = entry.color;
-        btn.style.color = entry.color;
-      }
-      btn.addEventListener('click', () => {
-        if (branchFilter === entry.id) return;
-        branchFilter = entry.id;
-        layout = computeSkillGraphLayout(getFilteredSpells(), globalIndexById);
-        if (selectedId && !layout.nodeById.has(selectedId)) {
-          selectedId = null;
-        }
-        fitMode = true;
-        syncZoomLabel();
-        renderBranchPills();
-        renderSvg();
-        renderInspector();
-        viewport.scrollTo({ left: 0, top: 0 });
-      });
-      branchRow.appendChild(btn);
-    }
-  };
-
-  const zoomControls = document.createElement('div');
-  zoomControls.className = 'graph-zoom-controls';
-  zoomControls.innerHTML = `
-    <button type="button" class="mini-btn" data-action="zoom-out" title="Zoom out">−</button>
-    <button type="button" class="mini-btn" data-action="zoom-fit" title="Fit width">⤢</button>
-    <button type="button" class="mini-btn" data-action="zoom-in" title="Zoom in">+</button>
-  `;
-
-  toolbar.append(legendWrap, branchRow, zoomControls);
-  root.appendChild(toolbar);
+  const layout: SkillGraphLayout = computeSkillGraphLayout(spells, globalIndexById);
 
   const viewport = document.createElement('div');
   viewport.className = 'skill-graph-viewport rpg-tree-viewport';
@@ -414,6 +324,13 @@ export function renderInteractiveSkillGraph(
   const inspector = document.createElement('div');
   inspector.className = 'graph-inspector';
   root.appendChild(inspector);
+
+  const getEffectiveZoom = (): number => {
+    const svg = viewport.querySelector<SVGSVGElement>('svg');
+    if (svg && svg.clientWidth > 0) return svg.clientWidth / Math.max(1, layout.width);
+    const availW = viewport.clientWidth > 80 ? viewport.clientWidth - 20 : layout.width;
+    return Math.min(1.15, availW / Math.max(1, layout.width));
+  };
 
   // Smooth click-and-drag panning on the skill tree viewport!
   let panActive = false;
@@ -532,14 +449,13 @@ export function renderInteractiveSkillGraph(
 
     // 3. Top-Down RPG Skill Tree Branches (colored cleanly by the 3 states!)
     const edgesSvg = layout.edges
-      .filter((e) => edgeFilter === 'all' || e.kind === 'trains')
       .map((e) => {
         const from = layout.nodeById.get(e.fromId);
         const to = layout.nodeById.get(e.toId);
         if (!from || !to) return '';
         const d = buildTopDownPath(from, to);
-        const fromTier = graphState.rpgTierById.get(e.fromId) ?? 'locked';
-        const toTier = graphState.rpgTierById.get(e.toId) ?? 'locked';
+        const fromTier = getDisplayTier(e.fromId);
+        const toTier = getDisplayTier(e.toId);
         const isActive = hasSelection && hlNodes.has(e.fromId) && hlNodes.has(e.toId);
 
         let stroke = '#475569';
@@ -611,7 +527,7 @@ export function renderInteractiveSkillGraph(
 
     const nodesSvg = layout.nodes
       .map((n) => {
-        const tier = graphState.rpgTierById.get(n.spell.id) ?? 'locked';
+        const tier = getDisplayTier(n.spell.id);
         const detailedStatus = graphState.statusById.get(n.spell.id) ?? 'locked';
         const st = tierStyle[tier];
         const isSel = selectedId === n.spell.id;
@@ -671,12 +587,10 @@ export function renderInteractiveSkillGraph(
       })
       .join('');
 
-    viewport.classList.toggle('fit-mode', fitMode);
+    viewport.classList.add('fit-mode');
     const maxFitW = Math.round(layout.width * 1.15);
     const multiCls = layout.pillars.length > 2 ? 'multi-pillar' : '';
-    const svgSizeAttrs = fitMode
-      ? `class="skill-graph-svg rpg-skill-tree-svg fit-width ${multiCls}" style="width:100%;max-width:${maxFitW}px;height:auto;"`
-      : `class="skill-graph-svg rpg-skill-tree-svg ${multiCls}" width="${Math.round(layout.width * zoom)}" height="${Math.round(layout.height * zoom)}"`;
+    const svgSizeAttrs = `class="skill-graph-svg rpg-skill-tree-svg fit-width ${multiCls}" style="width:100%;max-width:${maxFitW}px;height:auto;"`;
 
     viewport.innerHTML = `
       <svg ${svgSizeAttrs} viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="Interactive RPG Skill Tree">
@@ -731,8 +645,8 @@ export function renderInteractiveSkillGraph(
         const sid = gEl.dataset.spellId;
         const nl = sid ? layout.nodeById.get(sid) : undefined;
         if (!nl) return;
-        const tier = graphState.rpgTierById.get(nl.spell.id) ?? 'locked';
-        if (tier === 'locked' && !unlockAllMode && callbacks.onChallengeSkip) {
+        const tier = getDisplayTier(nl.spell.id);
+        if (tier === 'locked' && callbacks.onChallengeSkip) {
           callbacks.onChallengeSkip(nl.spellIndex);
         } else {
           callbacks.onLearnSpell(nl.spellIndex);
@@ -764,7 +678,7 @@ export function renderInteractiveSkillGraph(
     const nl = layout.nodeById.get(selectedId);
     if (!nl) return;
     const s = nl.spell;
-    const tier = graphState.rpgTierById.get(s.id) ?? 'locked';
+    const tier = getDisplayTier(s.id);
     const detailedStatus = graphState.statusById.get(s.id) ?? 'locked';
     const viaId = graphState.trainedImplicit.get(s.id);
     const viaSpell = viaId ? allById.get(viaId) : null;
@@ -830,16 +744,10 @@ export function renderInteractiveSkillGraph(
       for (const req of reqSpells) {
         const chip = document.createElement('button');
         chip.type = 'button';
-        const reqTier = graphState.rpgTierById.get(req.id) ?? 'locked';
+        const reqTier = getDisplayTier(req.id);
         chip.className = `rpg-req-chip rpg-pill-${reqTier}`;
         chip.textContent = `${reqTier === 'mastered' ? '★' : reqTier === 'practicing' ? '⚔' : '🔒'} ${pick(req.name, lang)}`;
         chip.addEventListener('click', () => {
-          if (!layout.nodeById.has(req.id)) {
-            branchFilter = 'all';
-            layout = computeSkillGraphLayout(getFilteredSpells(), globalIndexById);
-            syncZoomLabel();
-            renderBranchPills();
-          }
           selectedId = req.id;
           renderSvg();
           renderInspector();
@@ -853,16 +761,18 @@ export function renderInteractiveSkillGraph(
     const actions = document.createElement('div');
     actions.className = 'graph-inspector-actions';
 
-    if (tier === 'locked' && !unlockAllMode && callbacks.onChallengeSkip) {
-      const challengeBtn = document.createElement('button');
-      challengeBtn.type = 'button';
-      challengeBtn.className = 'mini-btn mini-btn-primary rpg-challenge-btn';
-      challengeBtn.textContent =
-        lang === 'de'
-          ? '⚡ Prüfung zum Überspringen (3× schnell)'
-          : '⚡ Challenge to Skip Ahead (3× fast)';
-      challengeBtn.addEventListener('click', () => callbacks.onChallengeSkip?.(nl.spellIndex));
-      actions.appendChild(challengeBtn);
+    if (tier === 'locked') {
+      if (callbacks.onChallengeSkip) {
+        const challengeBtn = document.createElement('button');
+        challengeBtn.type = 'button';
+        challengeBtn.className = 'mini-btn mini-btn-primary rpg-challenge-btn';
+        challengeBtn.textContent =
+          lang === 'de'
+            ? '⚡ Prüfung zum Überspringen (3× schnell)'
+            : '⚡ Challenge to Skip Ahead (3× fast)';
+        challengeBtn.addEventListener('click', () => callbacks.onChallengeSkip?.(nl.spellIndex));
+        actions.appendChild(challengeBtn);
+      }
     } else if (tier !== 'mastered') {
       const learnBtn = document.createElement('button');
       learnBtn.type = 'button';
@@ -925,37 +835,6 @@ export function renderInteractiveSkillGraph(
     inspector.append(info, actions);
   };
 
-  // Wire zoom buttons
-  const zoomOutBtn = zoomControls.querySelector<HTMLButtonElement>('[data-action="zoom-out"]')!;
-  const zoomFitBtn = zoomControls.querySelector<HTMLButtonElement>('[data-action="zoom-fit"]')!;
-  const zoomInBtn = zoomControls.querySelector<HTMLButtonElement>('[data-action="zoom-in"]')!;
-
-  const syncZoomLabel = () => {
-    zoomFitBtn.textContent = fitMode ? '⤢' : `${Math.round(zoom * 100)}%`;
-  };
-  zoomOutBtn.addEventListener('click', () => {
-    const base = getEffectiveZoom();
-    fitMode = false;
-    zoom = Math.max(0.45, Math.round((base - 0.14) * 100) / 100);
-    syncZoomLabel();
-    renderSvg();
-  });
-  zoomInBtn.addEventListener('click', () => {
-    const base = getEffectiveZoom();
-    fitMode = false;
-    zoom = Math.min(1.45, Math.round((base + 0.14) * 100) / 100);
-    syncZoomLabel();
-    renderSvg();
-  });
-  zoomFitBtn.addEventListener('click', () => {
-    fitMode = true;
-    zoom = 1.0;
-    syncZoomLabel();
-    renderSvg();
-  });
-
-  renderBranchPills();
-  syncZoomLabel();
   renderSvg();
   renderInspector();
 
