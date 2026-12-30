@@ -104,7 +104,7 @@ export function startAutoUpdateChecker(options: AutoUpdateOptions): () => void {
 
   // Immediate check on startup so stale cached mobile tabs self-heal in <1s!
   void checkNow(true);
-  const timer = window.setInterval(() => void checkNow(false), 90_000);
+  const timer = window.setInterval(() => void checkNow(false), 30_000);
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('focus', onFocus);
 
@@ -112,5 +112,87 @@ export function startAutoUpdateChecker(options: AutoUpdateOptions): () => void {
     window.clearInterval(timer);
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('focus', onFocus);
+  };
+}
+
+/** Convenience helper returning both a stop callback and a manual check/apply hook when modals close. */
+export function createAutoUpdateController(options: AutoUpdateOptions): {
+  stop: () => void;
+  notifyIdle: () => void;
+} {
+  let checking = false;
+  let lastCheckAt = 0;
+  let pendingVersion: string | null = null;
+
+  const applyUpdate = (version: string) => {
+    try {
+      sessionStorage.setItem(RELOAD_GUARD_KEY, version);
+    } catch {
+      // Ignore storage restrictions
+    }
+    window.location.replace(buildCacheBustedUrl(window.location.href, version));
+  };
+
+  const checkNow = async (force = false) => {
+    const now = Date.now();
+    if (checking) return;
+    if (!force && now - lastCheckAt < 10_000) return;
+    checking = true;
+    lastCheckAt = now;
+
+    try {
+      const resp = await fetch(`./version.json?t=${now}`, { cache: 'no-store' });
+      if (!resp.ok) return;
+      const data = (await resp.json()) as { version?: string };
+      let lastReloaded: string | null = null;
+      try {
+        lastReloaded = sessionStorage.getItem(RELOAD_GUARD_KEY);
+      } catch {
+        lastReloaded = null;
+      }
+
+      if (!shouldTriggerAutoUpdate(options.currentVersion, data.version, lastReloaded)) {
+        return;
+      }
+      const nextVer = data.version!.trim();
+      pendingVersion = nextVer;
+
+      if (!options.isBusy()) {
+        options.onUpdateReady(nextVer, () => applyUpdate(nextVer), true);
+        window.setTimeout(() => applyUpdate(nextVer), 450);
+      } else {
+        options.onUpdateReady(nextVer, () => applyUpdate(nextVer), false);
+      }
+    } catch {
+      // Offline or transient network error
+    } finally {
+      checking = false;
+    }
+  };
+
+  const onVisibility = () => {
+    if (document.visibilityState === 'visible') {
+      if (pendingVersion && !options.isBusy()) applyUpdate(pendingVersion);
+      else void checkNow(false);
+    }
+  };
+  const onFocus = () => void checkNow(false);
+
+  void checkNow(true);
+  const timer = window.setInterval(() => void checkNow(false), 30_000);
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('focus', onFocus);
+
+  return {
+    stop: () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onFocus);
+    },
+    notifyIdle: () => {
+      if (pendingVersion && !options.isBusy()) {
+        applyUpdate(pendingVersion);
+      }
+    },
   };
 }

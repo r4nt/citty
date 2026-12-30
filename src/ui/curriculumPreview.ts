@@ -90,6 +90,7 @@ export class CurriculumPreviewUI {
   private lastUnlockBanner: string | null = null;
   private lastFeedback: { kind: 'error' | 'info' | 'success'; text: string } | null = null;
   private challengeStreak = 0;
+  private challengeMode: 'skip' | 'mastery' = 'skip';
   private challengeStatus: 'playing' | 'won' | 'failed' = 'playing';
   private challengeFailReason = '';
   private activeInput: StructuredInputWidget | null = null;
@@ -257,16 +258,20 @@ export class CurriculumPreviewUI {
     this.render();
   }
 
-  private startChallenge(spellIndex: number): void {
+  private startChallenge(spellIndex: number, mode: 'skip' | 'mastery' = 'skip'): void {
     this.activeSpellIndex = Math.max(0, Math.min(CURRICULUM_SPELLS.length - 1, spellIndex));
     const spell = CURRICULUM_SPELLS[this.activeSpellIndex];
-    this.challengeStreak = 0;
+    this.challengeMode = mode;
+    this.challengeStreak =
+      mode === 'mastery'
+        ? Math.min(CHALLENGE_REQUIRED_STREAK - 1, this.pacing.getSpellMastery(spell.id).cleanFastSolves)
+        : 0;
     this.challengeStatus = 'playing';
     this.challengeFailReason = '';
     this.lastUnlockBanner = null;
     this.lastFeedback = null;
-    this.currentIntensity = 0;
-    this.currentRiddle = spell.generate(0);
+    this.currentIntensity = mode === 'mastery' ? this.pacing.getMasteryIntensity(spell.id) : 0;
+    this.currentRiddle = spell.generate(this.currentIntensity);
     this.riddleStartMs = performance.now();
     this.riddleRetries = 0;
     this.showSettings = false;
@@ -332,21 +337,6 @@ export class CurriculumPreviewUI {
     }
     this.tabsEl.appendChild(tabsGroup);
 
-    // Subtle Grade Range chip in the tab bar (tapping opens ⚙️ Settings directly!)
-    const gradeChip = document.createElement('button');
-    gradeChip.type = 'button';
-    gradeChip.className = 'mini-btn grimoire-grade-chip';
-    gradeChip.textContent =
-      lang === 'de'
-        ? `🎓 Kl. ${this.pacing.minGrade}–${this.pacing.maxGrade} · ⚙️`
-        : `🎓 Gr. ${this.pacing.minGrade}–${this.pacing.maxGrade} · ⚙️`;
-    gradeChip.addEventListener('click', () => {
-      this.showSettings = !this.showSettings;
-      if (this.showSettings) this.subView = 'none';
-      this.render();
-    });
-    this.tabsEl.appendChild(gradeChip);
-
     this.bodyEl.innerHTML = '';
     if (this.showSettings) {
       this.renderSettingsDrawer();
@@ -384,11 +374,17 @@ export class CurriculumPreviewUI {
           this.callbacks.onSoundClick?.();
           this.startPractice(Math.max(0, globalIdx), Boolean(wordProblemOnly));
         },
+        onMasteryTrial: (localIndex) => {
+          const sp = visibleSpells[localIndex];
+          const globalIdx = sp ? findGlobalSpellIndex(CURRICULUM_SPELLS, sp.id) : 0;
+          this.callbacks.onSoundClick?.();
+          this.startChallenge(Math.max(0, globalIdx), 'mastery');
+        },
         onChallengeSkip: (localIndex) => {
           const sp = visibleSpells[localIndex];
           const globalIdx = sp ? findGlobalSpellIndex(CURRICULUM_SPELLS, sp.id) : 0;
           this.callbacks.onSoundClick?.();
-          this.startChallenge(Math.max(0, globalIdx));
+          this.startChallenge(Math.max(0, globalIdx), 'skip');
         },
         onToggleUnlockAllMode: (next) => {
           this.callbacks.onSoundClick?.();
@@ -482,6 +478,15 @@ export class CurriculumPreviewUI {
       onTryDummy: () => {
         this.startPractice(this.activeSpellIndex, false);
       },
+      onStartMasteryTrial: this.pacing.isSpellMastered(spell.id)
+        ? undefined
+        : () => {
+            this.startChallenge(this.activeSpellIndex, 'mastery');
+          },
+      masteryRemaining: Math.max(
+        1,
+        CHALLENGE_REQUIRED_STREAK - this.pacing.getSpellMastery(spell.id).cleanFastSolves,
+      ),
       learnedSpellIds: this.pacing.learnedSpellIds,
       allowedSpellIds: this.pacing.getAllowedSpellIds(CURRICULUM_SPELLS),
       onSoundSuccess: () => this.callbacks.onSoundSuccess?.(),
@@ -746,13 +751,26 @@ export class CurriculumPreviewUI {
       const active = this.challengeStatus === 'playing' && i === this.challengeStreak;
       return `<span class="rpg-challenge-gem ${done ? 'done' : active ? 'active' : ''}">${done ? '★' : i + 1}</span>`;
     }).join('');
+    const isMasteryMode = this.challengeMode === 'mastery';
     challengeBar.innerHTML = `
-      <div class="rpg-challenge-title">⚡ ${lang === 'de' ? 'Sprung-Prüfung' : 'Challenge to Skip Ahead'}: <strong>${pick(spell.name, lang)}</strong></div>
+      <div class="rpg-challenge-title">⚡ ${
+        isMasteryMode
+          ? lang === 'de'
+            ? 'Meister-Prüfung'
+            : 'Mastery Trial'
+          : lang === 'de'
+            ? 'Sprung-Prüfung'
+            : 'Challenge to Skip Ahead'
+      }: <strong>${pick(spell.name, lang)}</strong></div>
       <div class="rpg-challenge-gems">${gems}</div>
       <div class="rpg-challenge-sub">${
-        lang === 'de'
-          ? 'Löse 3 Aufgaben hintereinander beim 1. Versuch (ohne Tipp & zügig), um diesen Zauber sofort zu meistern!'
-          : 'Solve 3 in a row on the 1st try (no hints & briskly) to master this spell right away and unlock its children!'
+        isMasteryMode
+          ? lang === 'de'
+            ? 'Löse zügig & ohne Tipp bis 3/3, um diesen Zauber zu meistern und die nächsten freizuschalten!'
+            : 'Solve cleanly & briskly to 3/3 to master this spell and unlock its next spells!'
+          : lang === 'de'
+            ? 'Löse 3 Aufgaben hintereinander beim 1. Versuch (ohne Tipp & zügig), um diesen Zauber sofort zu meistern!'
+            : 'Solve 3 in a row on the 1st try (no hints & briskly) to master this spell right away and unlock its children!'
       }</div>
     `;
     spellCard.appendChild(challengeBar);
@@ -795,7 +813,7 @@ export class CurriculumPreviewUI {
       retryBtn.type = 'button';
       retryBtn.className = 'primary-btn';
       retryBtn.textContent = lang === 'de' ? '↻ Nochmal versuchen' : '↻ Retry Challenge';
-      retryBtn.addEventListener('click', () => this.startChallenge(this.activeSpellIndex));
+      retryBtn.addEventListener('click', () => this.startChallenge(this.activeSpellIndex, this.challengeMode));
       const treeBtn = document.createElement('button');
       treeBtn.type = 'button';
       treeBtn.className = 'icon-btn';
@@ -895,7 +913,36 @@ export class CurriculumPreviewUI {
 
         this.challengeStreak += 1;
         this.callbacks.onSoundSuccess?.();
-        if (this.challengeStreak >= CHALLENGE_REQUIRED_STREAK) {
+        if (this.challengeMode === 'mastery') {
+          const outcome = this.pacing.recordExerciseSolve(
+            spell.id,
+            {
+              solveSeconds: Math.min(solveSec, riddle.expectedSeconds),
+              expectedSeconds: riddle.expectedSeconds,
+              retries: 0,
+              usedHint: false,
+            },
+            CURRICULUM_SPELLS,
+          );
+          if (outcome.justMastered || this.challengeStreak >= CHALLENGE_REQUIRED_STREAK) {
+            this.lastUnlockBanner = this.formatMasteryUnlockNote(spell, outcome, lang);
+            this.challengeStreak = CHALLENGE_REQUIRED_STREAK;
+            this.challengeStatus = 'won';
+            this.render();
+          } else {
+            this.currentIntensity = this.pacing.getMasteryIntensity(spell.id);
+            this.currentRiddle = spell.generate(this.currentIntensity);
+            this.riddleStartMs = performance.now();
+            this.lastFeedback = {
+              kind: 'success',
+              text:
+                lang === 'de'
+                  ? `★ Super! ${this.challengeStreak} / ${CHALLENGE_REQUIRED_STREAK} — weiter so!`
+                  : `★ Nice! ${this.challengeStreak} / ${CHALLENGE_REQUIRED_STREAK} — keep going!`,
+            };
+            this.render();
+          }
+        } else if (this.challengeStreak >= CHALLENGE_REQUIRED_STREAK) {
           const outcome = this.pacing.grantChallengeMastery(spell.id, CURRICULUM_SPELLS);
           this.lastUnlockBanner = this.formatMasteryUnlockNote(spell, outcome, lang);
           this.challengeStatus = 'won';

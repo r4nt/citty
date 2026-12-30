@@ -280,6 +280,10 @@ export interface CharacterLessonOptions {
   onDecline?: () => void;
   /** Called when user finishes the last card and clicks "Try on Training Dummy!" */
   onTryDummy: () => void;
+  /** Optional primary CTA on final lesson card: launch 3-gem Mastery Trial straight away! */
+  onStartMasteryTrial?: () => void;
+  /** Number of clean fast solves remaining to master this spell (1..3). */
+  masteryRemaining?: number;
   /** Pure RPG Skill Tree mode: hide track-jumping ← Easier / Harder → buttons inside lessons */
   hideRungJump?: boolean;
   learnedSpellIds?: ReadonlySet<string>;
@@ -553,6 +557,27 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
     nextBtn.textContent = pick(UI_STRINGS.nextStep, lang);
     nextBtn.addEventListener('click', () => opts.onCardIndexChange(safeIdx + 1));
     actions.appendChild(nextBtn);
+  } else if (opts.onStartMasteryTrial) {
+    const practiceBtn = document.createElement('button');
+    practiceBtn.type = 'button';
+    practiceBtn.className = 'icon-btn';
+    practiceBtn.textContent = lang === 'de' ? '🎯 Entspannt üben' : '🎯 Practice';
+    practiceBtn.addEventListener('click', () => opts.onTryDummy());
+
+    const left = Math.max(1, Math.min(3, opts.masteryRemaining ?? 3));
+    const masterBtn = document.createElement('button');
+    masterBtn.type = 'button';
+    masterBtn.className = 'primary-btn rpg-master-cta';
+    masterBtn.textContent =
+      left === 3
+        ? lang === 'de'
+          ? '⚡ Jetzt meistern (3× schnell)'
+          : '⚡ Master Now (3× fast)'
+        : lang === 'de'
+          ? `⚡ Jetzt meistern (${left} übrig)`
+          : `⚡ Master Now (${left} left)`;
+    masterBtn.addEventListener('click', () => opts.onStartMasteryTrial?.());
+    actions.append(practiceBtn, masterBtn);
   } else {
     const tryBtn = document.createElement('button');
     tryBtn.type = 'button';

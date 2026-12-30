@@ -2,7 +2,6 @@ import { getLang, pick, UI_STRINGS } from '../i18n/strings';
 import {
   computeSkillGraphState,
   getTrackForSpellId,
-  hasWordProblem,
   MASTERY_CLEAN_SOLVES_REQUIRED,
   RpgSkillTier,
   SkillGraphState,
@@ -258,6 +257,9 @@ function truncateLabel(s: string, maxChars: number): string {
 export interface SkillGraphViewCallbacks {
   onLearnSpell: (spellIndex: number) => void;
   onPracticeDummy: (spellIndex: number, wordProblemOnly?: boolean) => void;
+  /** Launch the 3-gem Mastery Trial on an unlocked/practicing node! */
+  onMasteryTrial?: (spellIndex: number) => void;
+  /** Launch 3-in-a-row Challenge to Skip Ahead on a locked node! */
   onChallengeSkip?: (spellIndex: number) => void;
   onToggleUnlockAllMode?: (next: boolean) => void;
 }
@@ -305,11 +307,11 @@ export function renderInteractiveSkillGraph(
 
   let branchFilter: MathBranch | 'all' = 'all';
   let selectedId: string | null = null;
-  let edgeFilter: 'all' | 'trains' = 'all';
+  const edgeFilter: 'all' | 'trains' = 'all';
   let fitMode = true;
   let zoom = 1.0;
 
-  let unlockAllMode = Boolean(progression?.unlockAllMode);
+  const unlockAllMode = Boolean(progression?.unlockAllMode);
 
   const getFilteredSpells = (): readonly SpellDef[] =>
     branchFilter === 'all' ? spells : spells.filter((s) => s.branch === branchFilter);
@@ -334,43 +336,16 @@ export function renderInteractiveSkillGraph(
     return Math.min(1.15, availW / Math.max(1, layout.width));
   };
 
-  // Compact RPG Toolbar: 3-color legend + zoom controls on row 1, Branch filter pills + Next Active on row 2
+  // Ultra-clean single compact RPG strip: 3-color counters + Branch icon pills + zoom
   const toolbar = document.createElement('div');
-  toolbar.className = 'rpg-tree-toolbar';
+  toolbar.className = 'rpg-tree-toolbar rpg-tree-toolbar-minimal';
 
-  const topRow = document.createElement('div');
-  topRow.className = 'graph-toolbar-row';
-  topRow.style.marginTop = '0';
-  topRow.innerHTML = `
-    <div class="graph-legend-inline rpg-legend-3color">
-      <span class="rpg-leg-chip rpg-leg-mastered"><i style="background:#ffd25a"></i> ${lang === 'de' ? 'Gemeistert (≥3× schnell ohne Tipp)' : 'Mastered (≥3× fast, no hints)'} <strong>${masteredCount}</strong></span>
-      <span class="rpg-leg-chip rpg-leg-practicing"><i style="background:#38bdf8"></i> ${lang === 'de' ? 'Am Üben' : 'Practicing'} <strong>${practicingCount}</strong></span>
-      <span class="rpg-leg-chip rpg-leg-locked"><i style="background:#475569"></i> ${lang === 'de' ? 'Gesperrt' : 'Not yet freed'} <strong>${lockedCount}</strong></span>
-    </div>
-    <div class="graph-zoom-controls">
-      ${
-        callbacks.onToggleUnlockAllMode
-          ? `<button type="button" class="mini-btn rpg-mode-toggle ${unlockAllMode ? 'free-pick' : ''}" data-action="progression-mode" title="${
-              lang === 'de'
-                ? 'Umschalten zwischen Talentbaum-Fortschritt und Freier Auswahl aller Zauber'
-                : 'Switch between Skill Tree Progression and Free-Pick All Spells'
-            }">${
-              unlockAllMode
-                ? lang === 'de'
-                  ? '🔓 Frei wählbar'
-                  : '🔓 Free-Pick'
-                : lang === 'de'
-                  ? '🌳 Baum-Modus'
-                  : '🌳 Tree Mode'
-            }</button>`
-          : ''
-      }
-      <button type="button" class="mini-btn" data-action="jump-active">🎯 ${lang === 'de' ? 'Nächster' : 'Next Active'}</button>
-      <button type="button" class="mini-btn" data-action="edge-toggle">${lang === 'de' ? 'Alle Pfade' : 'All Paths'}</button>
-      <button type="button" class="mini-btn" data-action="zoom-out" title="Zoom out">−</button>
-      <button type="button" class="mini-btn" data-action="zoom-fit" title="Fit width">⤢ Fit</button>
-      <button type="button" class="mini-btn" data-action="zoom-in" title="Zoom in">+</button>
-    </div>
+  const legendWrap = document.createElement('div');
+  legendWrap.className = 'graph-legend-inline rpg-legend-3color';
+  legendWrap.innerHTML = `
+    <span class="rpg-leg-chip rpg-leg-mastered" title="${lang === 'de' ? 'Gemeistert (3× schnell ohne Tipp)' : 'Mastered (3× fast, no hints)'}"><i style="background:#ffd25a"></i> <strong>${masteredCount}</strong></span>
+    <span class="rpg-leg-chip rpg-leg-practicing" title="${lang === 'de' ? 'Lernbar / Am Üben' : 'Ready / Practicing'}"><i style="background:#38bdf8"></i> <strong>${practicingCount}</strong></span>
+    <span class="rpg-leg-chip rpg-leg-locked" title="${lang === 'de' ? 'Gesperrt (Sprung-Prüfung möglich)' : 'Locked (Skip-Ahead challenge)'}"><i style="background:#475569"></i> <strong>${lockedCount}</strong></span>
   `;
 
   const branchRow = document.createElement('div');
@@ -379,11 +354,16 @@ export function renderInteractiveSkillGraph(
   const renderBranchPills = (): void => {
     branchRow.innerHTML = '';
     const availableBranches = BRANCH_ORDER.filter((b) => spells.some((s) => s.branch === b));
-    const entries: { id: MathBranch | 'all'; label: string; color?: string }[] = [
-      { id: 'all', label: lang === 'de' ? `🌳 Alle Zweige (${spells.length})` : `🌳 All Branches (${spells.length})` },
+    const entries: { id: MathBranch | 'all'; label: string; title: string; color?: string }[] = [
+      {
+        id: 'all',
+        label: lang === 'de' ? 'Alle' : 'All',
+        title: lang === 'de' ? `Alle Zweige (${spells.length})` : `All Branches (${spells.length})`,
+      },
       ...availableBranches.map((b) => ({
         id: b,
         label: `${BRANCH_TITLES[b].icon} ${pick(BRANCH_TITLES[b], lang)}`,
+        title: pick(BRANCH_TITLES[b], lang),
         color: BRANCH_TITLES[b].color,
       })),
     ];
@@ -393,6 +373,7 @@ export function renderInteractiveSkillGraph(
       btn.className = `rpg-branch-pill ${branchFilter === entry.id ? 'active' : ''}`;
       btn.dataset.branchFilter = entry.id;
       btn.textContent = entry.label;
+      btn.title = entry.title;
       if (entry.color && branchFilter === entry.id) {
         btn.style.borderColor = entry.color;
         btn.style.color = entry.color;
@@ -415,7 +396,15 @@ export function renderInteractiveSkillGraph(
     }
   };
 
-  toolbar.append(topRow, branchRow);
+  const zoomControls = document.createElement('div');
+  zoomControls.className = 'graph-zoom-controls';
+  zoomControls.innerHTML = `
+    <button type="button" class="mini-btn" data-action="zoom-out" title="Zoom out">−</button>
+    <button type="button" class="mini-btn" data-action="zoom-fit" title="Fit width">⤢</button>
+    <button type="button" class="mini-btn" data-action="zoom-in" title="Zoom in">+</button>
+  `;
+
+  toolbar.append(legendWrap, branchRow, zoomControls);
   root.appendChild(toolbar);
 
   const viewport = document.createElement('div');
@@ -796,11 +785,15 @@ export function renderInteractiveSkillGraph(
             : `★ Mastered (${MASTERY_CLEAN_SOLVES_REQUIRED}/${MASTERY_CLEAN_SOLVES_REQUIRED})`
           : tier === 'practicing'
             ? lang === 'de'
-              ? `⚔️ Am Üben · ${cleanCount}/${MASTERY_CLEAN_SOLVES_REQUIRED} schnell ohne Tipp`
-              : `⚔️ Practicing · ${cleanCount}/${MASTERY_CLEAN_SOLVES_REQUIRED} fast & hint-free`
-            : lang === 'de'
-              ? '🔒 Noch nicht freigeschaltet'
-              : '🔒 Not yet freed up';
+              ? `⚔️ Lernbar · ${cleanCount}/${MASTERY_CLEAN_SOLVES_REQUIRED} gemeistert`
+              : `⚔️ Ready · ${cleanCount}/${MASTERY_CLEAN_SOLVES_REQUIRED} mastered`
+            : unlockAllMode
+              ? lang === 'de'
+                ? '🔓 Freiwahl aktiv'
+                : '🔓 Free-Pick'
+              : lang === 'de'
+                ? '🔒 Gesperrt · Überspringbar mit 3× Prüfung'
+                : '🔒 Locked · Skip ahead with 3× challenge';
 
     const info = document.createElement('div');
     info.className = 'graph-inspector-info';
@@ -870,29 +863,51 @@ export function renderInteractiveSkillGraph(
           : '⚡ Challenge to Skip Ahead (3× fast)';
       challengeBtn.addEventListener('click', () => callbacks.onChallengeSkip?.(nl.spellIndex));
       actions.appendChild(challengeBtn);
-    } else {
+    } else if (tier !== 'mastered') {
       const learnBtn = document.createElement('button');
       learnBtn.type = 'button';
       learnBtn.className = 'mini-btn mini-btn-primary';
-      learnBtn.textContent = `✨ ${pick(UI_STRINGS.learnSpell, lang)}`;
+      learnBtn.textContent = `📖 ${pick(UI_STRINGS.learnSpell, lang)}`;
       learnBtn.addEventListener('click', () => callbacks.onLearnSpell(nl.spellIndex));
       actions.appendChild(learnBtn);
+
+      if (callbacks.onMasteryTrial) {
+        const left = Math.max(1, MASTERY_CLEAN_SOLVES_REQUIRED - cleanCount);
+        const masterBtn = document.createElement('button');
+        masterBtn.type = 'button';
+        masterBtn.className = 'mini-btn rpg-challenge-btn rpg-master-now-btn';
+        masterBtn.textContent =
+          left === MASTERY_CLEAN_SOLVES_REQUIRED
+            ? lang === 'de'
+              ? '⚡ Jetzt meistern (3× schnell)'
+              : '⚡ Master Now (3× fast)'
+            : lang === 'de'
+              ? `⚡ Jetzt meistern (${left} übrig)`
+              : `⚡ Master Now (${left} left)`;
+        masterBtn.addEventListener('click', () => callbacks.onMasteryTrial?.(nl.spellIndex));
+        actions.appendChild(masterBtn);
+      }
 
       const dummyBtn = document.createElement('button');
       dummyBtn.type = 'button';
       dummyBtn.className = 'mini-btn';
+      dummyBtn.textContent = `🎯 ${lang === 'de' ? 'Üben' : 'Practice'}`;
+      dummyBtn.addEventListener('click', () => callbacks.onPracticeDummy(nl.spellIndex, false));
+      actions.appendChild(dummyBtn);
+    } else {
+      const dummyBtn = document.createElement('button');
+      dummyBtn.type = 'button';
+      dummyBtn.className = 'mini-btn mini-btn-primary';
       dummyBtn.textContent = `🎯 ${pick(UI_STRINGS.practiceAgain, lang)}`;
       dummyBtn.addEventListener('click', () => callbacks.onPracticeDummy(nl.spellIndex, false));
       actions.appendChild(dummyBtn);
 
-      if (hasWordProblem(s.id)) {
-        const wpBtn = document.createElement('button');
-        wpBtn.type = 'button';
-        wpBtn.className = 'mini-btn';
-        wpBtn.textContent = pick(UI_STRINGS.tryWordProblemBtn, lang);
-        wpBtn.addEventListener('click', () => callbacks.onPracticeDummy(nl.spellIndex, true));
-        actions.appendChild(wpBtn);
-      }
+      const learnBtn = document.createElement('button');
+      learnBtn.type = 'button';
+      learnBtn.className = 'mini-btn';
+      learnBtn.textContent = `📖 ${lang === 'de' ? 'Lektion' : 'Lesson'}`;
+      learnBtn.addEventListener('click', () => callbacks.onLearnSpell(nl.spellIndex));
+      actions.appendChild(learnBtn);
     }
 
     const closeSelBtn = document.createElement('button');
@@ -910,55 +925,14 @@ export function renderInteractiveSkillGraph(
     inspector.append(info, actions);
   };
 
-  // Wire toolbar buttons
-  const progModeBtn = topRow.querySelector<HTMLButtonElement>('[data-action="progression-mode"]');
-  const jumpActiveBtn = topRow.querySelector<HTMLButtonElement>('[data-action="jump-active"]')!;
-  const edgeBtn = topRow.querySelector<HTMLButtonElement>('[data-action="edge-toggle"]')!;
-  const zoomOutBtn = topRow.querySelector<HTMLButtonElement>('[data-action="zoom-out"]')!;
-  const zoomFitBtn = topRow.querySelector<HTMLButtonElement>('[data-action="zoom-fit"]')!;
-  const zoomInBtn = topRow.querySelector<HTMLButtonElement>('[data-action="zoom-in"]')!;
-
-  progModeBtn?.addEventListener('click', () => {
-    unlockAllMode = !unlockAllMode;
-    callbacks.onToggleUnlockAllMode?.(unlockAllMode);
-  });
+  // Wire zoom buttons
+  const zoomOutBtn = zoomControls.querySelector<HTMLButtonElement>('[data-action="zoom-out"]')!;
+  const zoomFitBtn = zoomControls.querySelector<HTMLButtonElement>('[data-action="zoom-fit"]')!;
+  const zoomInBtn = zoomControls.querySelector<HTMLButtonElement>('[data-action="zoom-in"]')!;
 
   const syncZoomLabel = () => {
-    zoomFitBtn.textContent = fitMode
-      ? lang === 'de'
-        ? '⤢ Passend'
-        : '⤢ Fit'
-      : `⤢ ${Math.round(zoom * 100)}%`;
+    zoomFitBtn.textContent = fitMode ? '⤢' : `${Math.round(zoom * 100)}%`;
   };
-
-  jumpActiveBtn.addEventListener('click', () => {
-    // Jump to the next practicing node (preferring one already in progress, else first frontier node)
-    const practicingNodes = layout.nodes.filter(
-      (n) => graphState.rpgTierById.get(n.spell.id) === 'practicing',
-    );
-    const inProgress = practicingNodes.find(
-      (n) => (spellMastery?.get(n.spell.id)?.totalSolves ?? 0) > 0,
-    );
-    const target = inProgress ?? practicingNodes[0];
-    if (!target) return;
-    selectedId = target.spell.id;
-    renderSvg();
-    renderInspector();
-    scrollNodeIntoView(target.spell.id);
-  });
-
-  edgeBtn.addEventListener('click', () => {
-    edgeFilter = edgeFilter === 'all' ? 'trains' : 'all';
-    edgeBtn.textContent =
-      edgeFilter === 'all'
-        ? lang === 'de'
-          ? 'Alle Pfade'
-          : 'All Paths'
-        : lang === 'de'
-          ? 'Nur Mittrainiert'
-          : 'Trains Only';
-    renderSvg();
-  });
   zoomOutBtn.addEventListener('click', () => {
     const base = getEffectiveZoom();
     fitMode = false;

@@ -4504,3 +4504,25 @@ body,
   border-color: rgba(98, 255, 208, 0.65);
   color: #a7f3d0;
 }
+
+
+.rpg-tree-toolbar-minimal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+.rpg-tree-toolbar-minimal .rpg-branch-filter-row {
+  flex: 1 1 auto;
+  justify-content: center;
+  margin-top: 0;
+}
+
+.rpg-master-cta {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24) !important;
+  color: #1e1b4b !important;
+  font-weight: 900;
+}

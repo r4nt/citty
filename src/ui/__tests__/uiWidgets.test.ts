@@ -335,10 +335,9 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     );
     document.body.appendChild(graphEl);
     expect(graphEl.querySelectorAll('g.svg-graph-node').length).toBe(CURRICULUM_SPELLS.length);
-    graphEl.querySelector<HTMLButtonElement>('[data-action="edge-toggle"]')!.click();
     graphEl.querySelector<HTMLButtonElement>('[data-action="zoom-in"]')!.click();
     graphEl
-      .querySelector<SVGGElement>('g.svg-graph-node')!
+      .querySelector<SVGGElement>('g.svg-graph-node.rpg-node-practicing')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     graphEl.querySelector<HTMLButtonElement>('.graph-inspector .mini-btn-primary')!.click();
     expect(learnedIdx).toBeGreaterThanOrEqual(0);
@@ -360,24 +359,21 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(grimoireEl.querySelectorAll('.rpg-node-practicing').length).toBeGreaterThan(0);
     expect(grimoireEl.querySelectorAll('.rpg-node-locked').length).toBeGreaterThan(0);
 
-    // Branch filter pills narrow to a single RPG pillar cleanly, and Next Active selects a practicing node!
+    // Branch filter pills narrow to a single RPG pillar cleanly, and there is NO top clutter strip!
+    expect(grimoireEl.querySelector('.rpg-ready-strip')).toBeNull();
+    expect(grimoireEl.querySelector('[data-action="progression-mode"]')).toBeNull();
     const logicFilter = grimoireEl.querySelector<HTMLButtonElement>('[data-branch-filter="logic"]')!;
     expect(logicFilter).not.toBeNull();
     logicFilter.click();
     const logicNodes = grimoireEl.querySelectorAll('.svg-graph-node').length;
     expect(logicNodes).toBeGreaterThan(5);
     expect(logicNodes).toBeLessThan(CURRICULUM_SPELLS.length);
-    grimoireEl.querySelector<HTMLButtonElement>('[data-action="jump-active"]')!.click();
+    grimoireEl
+      .querySelector<SVGGElement>('g.svg-graph-node.rpg-node-practicing')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(grimoireEl.querySelector('.graph-inspector .mini-btn-primary')).not.toBeNull();
+    expect(grimoireEl.querySelector('.graph-inspector .rpg-master-now-btn')).not.toBeNull();
     expect(grimoireEl.querySelector('.graph-inspector .rpg-track-badge')).not.toBeNull();
-
-    // Progression/Free-Pick mode toggles cleanly, and there is NO cluttered Ready-to-Learn strip on top!
-    expect(grimoireEl.querySelector('.rpg-ready-strip')).toBeNull();
-    const modeBtn = grimoireEl.querySelector<HTMLButtonElement>('[data-action="progression-mode"]')!;
-    expect(modeBtn.textContent).toContain('Tree');
-    modeBtn.click();
-    expect(grimoireEl.querySelector('[data-action="progression-mode"]')?.textContent).toContain('Free-Pick');
-    grimoireEl.querySelector<HTMLButtonElement>('[data-action="progression-mode"]')!.click();
 
     grimoireEl.querySelector<HTMLButtonElement>('[data-branch-filter="all"]')!.click();
     expect(grimoireEl.querySelectorAll('.svg-graph-node').length).toBe(CURRICULUM_SPELLS.length);
@@ -386,28 +382,45 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     const tabs = grimoireEl.querySelectorAll<HTMLButtonElement>('.grimoire-tab');
     expect(tabs.length).toBe(2);
 
-    // Clicking a 🔒 Locked node reveals "⚡ Challenge to Skip Ahead" and opens the 3-gem Challenge runner!
+    // Clicking a 🔒 Locked node shows ONLY "⚡ Challenge to Skip Ahead" (never Learn!) and opens the 3-gem Challenge runner!
     grimoireEl
       .querySelector<SVGGElement>('g.svg-graph-node.rpg-node-locked')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     const challengeBtn = grimoireEl.querySelector<HTMLButtonElement>('.rpg-challenge-btn')!;
     expect(challengeBtn).not.toBeNull();
+    expect(grimoireEl.querySelector('.rpg-master-now-btn')).toBeNull();
+    expect(grimoireEl.querySelector('.graph-inspector')?.textContent).not.toContain('Learn Spell');
     challengeBtn.click();
     expect(grimoireEl.querySelector('.rpg-challenge-bar')).not.toBeNull();
     expect(grimoireEl.querySelectorAll('.rpg-challenge-gem').length).toBe(3);
 
-    // Return to Skill Tree, click a Practicing node -> inline Lesson (no track-jumping nav!)
+    // Return to Skill Tree, click a Practicing node -> "⚡ Master Now (3× fast)" launches the 3-gem Mastery Trial!
     grimoireEl.querySelector<HTMLButtonElement>('.rpg-subview-bar .mini-btn')!.click();
     expect(grimoireEl.querySelector('.rpg-skill-tree-svg')).not.toBeNull();
-    grimoireEl.querySelector<HTMLButtonElement>('[data-action="jump-active"]')!.click();
+    grimoireEl
+      .querySelector<SVGGElement>('g.svg-graph-node.rpg-node-practicing')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    grimoireEl.querySelector<HTMLButtonElement>('.rpg-master-now-btn')!.click();
+    expect(grimoireEl.querySelector('.rpg-challenge-title')?.textContent).toContain('Mastery Trial');
+
+    // Back to Tree, click Learn -> inline Lesson (no track-jumping nav!)
+    grimoireEl.querySelector<HTMLButtonElement>('.rpg-subview-bar .mini-btn')!.click();
+    grimoireEl
+      .querySelector<SVGGElement>('g.svg-graph-node.rpg-node-practicing')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     grimoireEl.querySelector<HTMLButtonElement>('.graph-inspector .mini-btn-primary')!.click();
     expect(grimoireEl.querySelector('.lesson-rung-nav')).toBeNull();
     expect(grimoireEl.querySelector('.rpg-subview-bar')).not.toBeNull();
 
-    // Open ⚙️ Settings / Parent Drawer: Grade Range + Progression Mode + Play Insights & JSON Export!
+    // Open ⚙️ Settings / Parent Drawer: Grade Range + Progression Mode toggle + Play Insights & JSON Export!
     document.querySelector<HTMLButtonElement>('.grimoire-settings-btn')!.click();
     expect(document.querySelector('.grimoire-settings-panel')).not.toBeNull();
     expect(document.querySelector('[data-grade-bound="min"]')).not.toBeNull();
+    const settingsModeBtn = document.querySelector<HTMLButtonElement>('[data-action="settings-progression-mode"]')!;
+    expect(settingsModeBtn.textContent).toContain('Tree Mode');
+    settingsModeBtn.click();
+    expect(document.querySelector('[data-action="settings-progression-mode"]')?.textContent).toContain('Free-Pick');
+    document.querySelector<HTMLButtonElement>('[data-action="settings-progression-mode"]')!.click();
     expect(document.querySelector('.insights-panel')).not.toBeNull();
     expect(document.querySelectorAll('.insights-kpi').length).toBe(4);
     expect(getPlayEvents().length).toBeGreaterThan(0);

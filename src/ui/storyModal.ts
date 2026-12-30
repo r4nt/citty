@@ -124,6 +124,7 @@ type ModalMode =
       lastSolveSec: number;
       lastPower: number;
       wasMeetOllie?: boolean;
+      challengeMode?: 'skip' | 'mastery';
       challengeStreak?: number;
       challengeStatus?: 'playing' | 'won' | 'failed';
       challengeFailReason?: string;
@@ -1686,12 +1687,35 @@ export class StoryModalUI {
             m.unlockBanner = null;
             this.render();
           },
+          onMasteryTrial: (localIndex) => {
+            const sp = visibleSpells[localIndex];
+            const globalIdx = sp ? findGlobalSpellIndex(CURRICULUM_SPELLS, sp.id) : 0;
+            const chosenSpell = CURRICULUM_SPELLS[Math.max(0, globalIdx)];
+            this.callbacks.onSoundClick();
+            m.spellIndex = Math.max(0, globalIdx);
+            m.challengeMode = 'mastery';
+            m.intensity = this.pacing.getMasteryIntensity(chosenSpell.id);
+            m.challengeStreak = Math.min(
+              MASTERY_CLEAN_SOLVES_REQUIRED - 1,
+              this.pacing.getSpellMastery(chosenSpell.id).cleanFastSolves,
+            );
+            m.challengeStatus = 'playing';
+            m.challengeFailReason = '';
+            m.riddle = chosenSpell.generate(m.intensity);
+            m.startMs = performance.now();
+            m.retries = 0;
+            m.stage = 'challenge';
+            m.feedback = null;
+            m.unlockBanner = null;
+            this.render();
+          },
           onChallengeSkip: (localIndex) => {
             const sp = visibleSpells[localIndex];
             const globalIdx = sp ? findGlobalSpellIndex(CURRICULUM_SPELLS, sp.id) : 0;
             const chosenSpell = CURRICULUM_SPELLS[Math.max(0, globalIdx)];
             this.callbacks.onSoundClick();
             m.spellIndex = Math.max(0, globalIdx);
+            m.challengeMode = 'skip';
             m.intensity = 0;
             m.challengeStreak = 0;
             m.challengeStatus = 'playing';
@@ -1754,13 +1778,26 @@ export class StoryModalUI {
         const active = status === 'playing' && i === streak;
         return `<span class="rpg-challenge-gem ${done ? 'done' : active ? 'active' : ''}">${done ? '★' : i + 1}</span>`;
       }).join('');
+      const isMasteryMode = m.challengeMode === 'mastery';
       challengeBar.innerHTML = `
-        <div class="rpg-challenge-title">⚡ ${lang === 'de' ? 'Sprung-Prüfung' : 'Challenge to Skip Ahead'}: <strong>${pick(spell.name, lang)}</strong></div>
+        <div class="rpg-challenge-title">⚡ ${
+          isMasteryMode
+            ? lang === 'de'
+              ? 'Meister-Prüfung'
+              : 'Mastery Trial'
+            : lang === 'de'
+              ? 'Sprung-Prüfung'
+              : 'Challenge to Skip Ahead'
+        }: <strong>${pick(spell.name, lang)}</strong></div>
         <div class="rpg-challenge-gems">${gems}</div>
         <div class="rpg-challenge-sub">${
-          lang === 'de'
-            ? 'Löse 3 Aufgaben hintereinander beim 1. Versuch (ohne Tipp & zügig), um diesen Zauber sofort zu meistern!'
-            : 'Solve 3 in a row on the 1st try (no hints & briskly) to master this spell right away and unlock its children!'
+          isMasteryMode
+            ? lang === 'de'
+              ? 'Löse zügig & ohne Tipp bis 3/3, um diesen Zauber zu meistern und die nächsten freizuschalten!'
+              : 'Solve cleanly & briskly to 3/3 to master this spell and unlock its next spells!'
+            : lang === 'de'
+              ? 'Löse 3 Aufgaben hintereinander beim 1. Versuch (ohne Tipp & zügig), um diesen Zauber sofort zu meistern!'
+              : 'Solve 3 in a row on the 1st try (no hints & briskly) to master this spell right away and unlock its children!'
         }</div>
       `;
       challengeCard.appendChild(challengeBar);
@@ -1824,10 +1861,14 @@ export class StoryModalUI {
         retryBtn.className = 'primary-btn';
         retryBtn.textContent = lang === 'de' ? '↻ Nochmal versuchen' : '↻ Retry Challenge';
         retryBtn.addEventListener('click', () => {
-          m.challengeStreak = 0;
+          m.challengeStreak =
+            m.challengeMode === 'mastery'
+              ? Math.min(CHALLENGE_NEEDED - 1, this.pacing.getSpellMastery(spell.id).cleanFastSolves)
+              : 0;
           m.challengeStatus = 'playing';
           m.challengeFailReason = '';
-          m.riddle = spell.generate(0);
+          m.intensity = m.challengeMode === 'mastery' ? this.pacing.getMasteryIntensity(spell.id) : 0;
+          m.riddle = spell.generate(m.intensity);
           m.startMs = performance.now();
           m.feedback = null;
           this.render();
@@ -1916,7 +1957,38 @@ export class StoryModalUI {
           m.challengeStreak = (m.challengeStreak ?? 0) + 1;
           this.callbacks.onDummyCastVisual();
           this.callbacks.onSoundSuccess();
-          if (m.challengeStreak >= CHALLENGE_NEEDED) {
+          if (m.challengeMode === 'mastery') {
+            m.wasMeetOllie = m.wasMeetOllie || this.phase === 'meet_ollie';
+            const outcome = this.pacing.recordExerciseSolve(
+              spell.id,
+              {
+                solveSeconds: Math.min(solveSec, riddle.expectedSeconds),
+                expectedSeconds: riddle.expectedSeconds,
+                retries: 0,
+                usedHint: false,
+              },
+              CURRICULUM_SPELLS,
+            );
+            this.refreshPhase();
+            if (outcome.justMastered || m.challengeStreak >= CHALLENGE_NEEDED) {
+              m.unlockBanner = this.formatMasteryUnlockNote(spell, outcome, lang);
+              m.challengeStreak = CHALLENGE_NEEDED;
+              m.challengeStatus = 'won';
+              this.render();
+            } else {
+              m.intensity = this.pacing.getMasteryIntensity(spell.id);
+              m.riddle = spell.generate(m.intensity);
+              m.startMs = performance.now();
+              m.feedback = {
+                kind: 'success',
+                text:
+                  lang === 'de'
+                    ? `★ Super! ${m.challengeStreak} / ${CHALLENGE_NEEDED} — weiter so!`
+                    : `★ Nice! ${m.challengeStreak} / ${CHALLENGE_NEEDED} — keep going!`,
+              };
+              this.render();
+            }
+          } else if (m.challengeStreak >= CHALLENGE_NEEDED) {
             m.wasMeetOllie = this.phase === 'meet_ollie';
             const outcome = this.pacing.grantChallengeMastery(spell.id, CURRICULUM_SPELLS);
             m.unlockBanner = this.formatMasteryUnlockNote(spell, outcome, lang);
@@ -2004,6 +2076,29 @@ export class StoryModalUI {
           m.feedback = null;
           this.render();
         },
+        onStartMasteryTrial: this.pacing.isSpellMastered(spell.id)
+          ? undefined
+          : () => {
+              m.challengeMode = 'mastery';
+              m.intensity = this.pacing.getMasteryIntensity(spell.id);
+              m.challengeStreak = Math.min(
+                MASTERY_CLEAN_SOLVES_REQUIRED - 1,
+                this.pacing.getSpellMastery(spell.id).cleanFastSolves,
+              );
+              m.challengeStatus = 'playing';
+              m.challengeFailReason = '';
+              m.riddle = spell.generate(m.intensity);
+              m.startMs = performance.now();
+              m.retries = 0;
+              m.feedback = null;
+              m.unlockBanner = null;
+              m.stage = 'challenge';
+              this.render();
+            },
+        masteryRemaining: Math.max(
+          1,
+          MASTERY_CLEAN_SOLVES_REQUIRED - this.pacing.getSpellMastery(spell.id).cleanFastSolves,
+        ),
         learnedSpellIds: this.pacing.learnedSpellIds,
         allowedSpellIds: this.pacing.getAllowedSpellIds(CURRICULUM_SPELLS),
         onSoundSuccess: () => this.callbacks.onSoundSuccess(),
@@ -2209,6 +2304,35 @@ export class StoryModalUI {
       const actions = document.createElement('div');
       actions.className = 'lesson-actions';
       if (m.wasMeetOllie) {
+        if (!this.pacing.isSpellMastered(spell.id)) {
+          const left = Math.max(
+            1,
+            MASTERY_CLEAN_SOLVES_REQUIRED - this.pacing.getSpellMastery(spell.id).cleanFastSolves,
+          );
+          const masterNowBtn = document.createElement('button');
+          masterNowBtn.type = 'button';
+          masterNowBtn.className = 'icon-btn rpg-challenge-btn';
+          masterNowBtn.textContent =
+            lang === 'de' ? `⚡ Weiter meistern (${left} übrig)` : `⚡ Keep Mastering (${left} left)`;
+          masterNowBtn.addEventListener('click', () => {
+            this.callbacks.onSoundClick();
+            m.challengeMode = 'mastery';
+            m.intensity = this.pacing.getMasteryIntensity(spell.id);
+            m.challengeStreak = Math.min(
+              MASTERY_CLEAN_SOLVES_REQUIRED - 1,
+              this.pacing.getSpellMastery(spell.id).cleanFastSolves,
+            );
+            m.challengeStatus = 'playing';
+            m.challengeFailReason = '';
+            m.riddle = spell.generate(m.intensity);
+            m.startMs = performance.now();
+            m.retries = 0;
+            m.feedback = null;
+            m.stage = 'challenge';
+            this.render();
+          });
+          actions.appendChild(masterNowBtn);
+        }
         const contBtn = document.createElement('button');
         contBtn.type = 'button';
         contBtn.className = 'primary-btn';

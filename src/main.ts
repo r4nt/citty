@@ -1,6 +1,6 @@
 import './style.css';
 import type * as THREE from 'three';
-import { startAutoUpdateChecker } from './game/autoUpdate';
+import { createAutoUpdateController } from './game/autoUpdate';
 import { recordPlayEvent } from './game/telemetry';
 import { CittyGame, InteractableTarget } from './game/game';
 import type { CodeLockId, ShardId } from './game/creatures';
@@ -76,7 +76,7 @@ async function bootstrap(): Promise<void> {
     appVersion,
   });
 
-  startAutoUpdateChecker({
+  const autoUpdate = createAutoUpdateController({
     currentVersion: appVersion,
     isBusy: () => Boolean(story?.isOpen() || grimoire?.isOpened()),
     onUpdateReady: (_ver, applyUpdate, autoApplying) => {
@@ -136,6 +136,7 @@ async function bootstrap(): Promise<void> {
     const paused = Boolean(grimoire?.isOpened() || story?.isOpen());
     game.setInputPaused(paused);
     if (paused) touchControls.reset();
+    else autoUpdate.notifyIdle();
     updateInteractButton();
   };
 
