@@ -224,6 +224,41 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
     engine.setUnlockAllMode(true);
     expect(engine.getBattleTrackSummaries(CURRICULUM_SPELLS).length).toBe(11);
   });
+
+  it('scales Option 1C mastery intensity within a spell and grants instant mastery + downstream unlocks on Challenge-to-Skip-Ahead', () => {
+    const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
+    engine.reset();
+
+    // 0/3 & 1/3 -> Standard (0), Overcharged -> Charged (+1)
+    expect(engine.getMasteryIntensity('g7-equations', false)).toBe(0);
+    expect(engine.getMasteryIntensity('g7-equations', true)).toBe(1);
+
+    engine.recordExerciseSolve(
+      'g7-equations',
+      { solveSeconds: 6, expectedSeconds: 12, retries: 0, usedHint: false },
+      CURRICULUM_SPELLS,
+    );
+    expect(engine.getMasteryIntensity('g7-equations', false)).toBe(0);
+
+    // 2/3 clean solves -> Charged (+1), Overcharged -> Heroic (+2)
+    engine.recordExerciseSolve(
+      'g7-equations',
+      { solveSeconds: 6, expectedSeconds: 12, retries: 0, usedHint: false },
+      CURRICULUM_SPELLS,
+    );
+    expect(engine.getMasteryIntensity('g7-equations', false)).toBe(1);
+    expect(engine.getMasteryIntensity('g7-equations', true)).toBe(2);
+
+    // Challenge-to-Skip-Ahead on a locked node (g2-div-rem) immediately masters it (3/3),
+    // cascades `trains` basics gold, and unlocks downstream children (e.g. g6-equiv-frac)!
+    engine.reset();
+    expect(engine.isSpellMastered('g2-div-rem')).toBe(false);
+    const skipOutcome = engine.grantChallengeMastery('g2-div-rem', CURRICULUM_SPELLS);
+    expect(skipOutcome.justMastered).toBe(true);
+    expect(engine.isSpellMastered('g2-div-rem')).toBe(true);
+    expect(engine.learnedSpellIds.has('g2-div-rem')).toBe(true);
+    expect(skipOutcome.newlyUnlockedIds).toContain('g6-equiv-frac');
+  });
 });
 
 describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () => {

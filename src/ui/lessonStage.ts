@@ -275,11 +275,13 @@ export interface CharacterLessonOptions {
   onPickAnother?: () => void;
   onCardIndexChange: (nextCardIndex: number) => void;
   /** Called when user clicks "← Easier Lesson" or "Harder Lesson →" on the track bar */
-  onJumpToRung: (nextGlobalSpellIndex: number) => void;
+  onJumpToRung?: (nextGlobalSpellIndex: number) => void;
   /** Called when user clicks "Too hard, smaller steps" */
-  onDecline: () => void;
+  onDecline?: () => void;
   /** Called when user finishes the last card and clicks "Try on Training Dummy!" */
   onTryDummy: () => void;
+  /** Pure RPG Skill Tree mode: hide track-jumping ← Easier / Harder → buttons inside lessons */
+  hideRungJump?: boolean;
   learnedSpellIds?: ReadonlySet<string>;
   /** Optional active Grade Range allowed spell IDs so Easier/Harder & Next Paths never leave the chosen grades. */
   allowedSpellIds?: ReadonlySet<string>;
@@ -320,7 +322,7 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
     return `<span class="lesson-dot ${cls}"></span>`;
   }).join('');
 
-  if (trackInfo) {
+  if (trackInfo && !opts.hideRungJump && opts.onJumpToRung) {
     const { track } = trackInfo;
     const effectiveIds = opts.allowedSpellIds
       ? track.spellIds.filter((id) => opts.allowedSpellIds!.has(id))
@@ -352,7 +354,7 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
           fromSpellId: spell.id,
           toSpellId: easierId ?? undefined,
         });
-        opts.onJumpToRung(easierIdx);
+        opts.onJumpToRung?.(easierIdx);
       });
     } else {
       easierBtn.innerHTML = `<span class="lesson-rung-dir">← ${lang === 'de' ? 'Start' : 'Start'}</span>`;
@@ -380,7 +382,7 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
           fromSpellId: spell.id,
           toSpellId: harderId ?? undefined,
         });
-        opts.onJumpToRung(harderIdx);
+        opts.onJumpToRung?.(harderIdx);
       });
     } else {
       harderBtn.innerHTML = `<span class="lesson-rung-dir">${lang === 'de' ? 'Max.' : 'Top'} ✓</span>`;
@@ -508,24 +510,32 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
     const backToChoose = document.createElement('button');
     backToChoose.type = 'button';
     backToChoose.className = 'ghost-link-btn';
-    backToChoose.textContent = lang === 'de' ? '← Andere Wahl' : '← Pick Another';
+    backToChoose.textContent = opts.hideRungJump
+      ? lang === 'de'
+        ? '← 🌳 Talentbaum'
+        : '← 🌳 Skill Tree'
+      : lang === 'de'
+        ? '← Andere Wahl'
+        : '← Pick Another';
     backToChoose.addEventListener('click', () => opts.onPickAnother?.());
     actions.appendChild(backToChoose);
   }
 
-  const declineBtn = document.createElement('button');
-  declineBtn.type = 'button';
-  declineBtn.className = 'ghost-link-btn decline-btn';
-  declineBtn.textContent = pick(UI_STRINGS.declineSpell, lang);
-  declineBtn.addEventListener('click', () => {
-    recordPlayEvent({
-      type: 'lesson_nav',
-      action: 'decline',
-      fromSpellId: spell.id,
+  if (opts.onDecline && !opts.hideRungJump) {
+    const declineBtn = document.createElement('button');
+    declineBtn.type = 'button';
+    declineBtn.className = 'ghost-link-btn decline-btn';
+    declineBtn.textContent = pick(UI_STRINGS.declineSpell, lang);
+    declineBtn.addEventListener('click', () => {
+      recordPlayEvent({
+        type: 'lesson_nav',
+        action: 'decline',
+        fromSpellId: spell.id,
+      });
+      opts.onDecline?.();
     });
-    opts.onDecline();
-  });
-  actions.appendChild(declineBtn);
+    actions.appendChild(declineBtn);
+  }
 
   if (safeIdx > 0) {
     const prevBtn = document.createElement('button');
@@ -555,11 +565,11 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
   container.appendChild(actions);
 
   // At a track ceiling, place branching Next Paths AFTER the lesson content (on the final card) so it never pushes the teacher down!
-  if (trackInfo && ceilingHarderIdx < 0 && safeIdx === totalCards - 1) {
+  if (trackInfo && !opts.hideRungJump && opts.onJumpToRung && ceilingHarderIdx < 0 && safeIdx === totalCards - 1) {
     const branchBar = renderBranchingPathsStrip(
       spell.id,
       opts.learnedSpellIds,
-      (nextIdx) => opts.onJumpToRung(nextIdx),
+      (nextIdx) => opts.onJumpToRung?.(nextIdx),
       opts.allowedSpellIds,
     );
     if (branchBar) container.appendChild(branchBar);

@@ -38,6 +38,7 @@ async function bootstrap(): Promise<void> {
   const btnMeow = document.getElementById('btn-meow')!;
   const btnMute = document.getElementById('btn-mute')!;
   const btnHome = document.getElementById('btn-home')!;
+  const btnFullscreen = document.getElementById('btn-fullscreen') as HTMLButtonElement | null;
 
   let speechTimer = 0;
   let activeInteractable: InteractableTarget | null = null;
@@ -463,6 +464,77 @@ async function bootstrap(): Promise<void> {
     }
     syncCompassObjective();
   });
+
+  if (btnFullscreen) {
+    type WebkitFullscreenDoc = Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    type WebkitFullscreenEl = HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    const fsDoc = document as WebkitFullscreenDoc;
+    const fsRoot = document.documentElement as WebkitFullscreenEl;
+
+    const isFullscreenNow = (): boolean =>
+      Boolean(document.fullscreenElement || fsDoc.webkitFullscreenElement);
+
+    const syncFullscreenBtn = () => {
+      const active = isFullscreenNow();
+      btnFullscreen.classList.toggle('active', active);
+      btnFullscreen.textContent = active ? '⤡' : '⛶';
+      const lang = getLang();
+      btnFullscreen.title = active
+        ? lang === 'de'
+          ? 'Vollbild beenden'
+          : 'Exit Fullscreen'
+        : lang === 'de'
+          ? 'Vollbild'
+          : 'Fullscreen';
+    };
+
+    document.addEventListener('fullscreenchange', syncFullscreenBtn);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenBtn);
+    onLangChange(syncFullscreenBtn);
+    syncFullscreenBtn();
+
+    btnFullscreen.addEventListener('click', async () => {
+      const lang = getLang();
+      try {
+        if (isFullscreenNow()) {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (fsDoc.webkitExitFullscreen) await fsDoc.webkitExitFullscreen();
+          return;
+        }
+        if (fsRoot.requestFullscreen) {
+          await fsRoot.requestFullscreen();
+          return;
+        }
+        if (fsRoot.webkitRequestFullscreen) {
+          await fsRoot.webkitRequestFullscreen();
+          return;
+        }
+      } catch {
+        // Fall through to iOS / unsupported hint below
+      }
+      const isStandalone =
+        window.matchMedia?.('(display-mode: standalone)')?.matches ||
+        Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+      keeperSpeaker.textContent = lang === 'de' ? '📱 Vollbild-Tipp' : '📱 Fullscreen Tip';
+      keeperText.textContent = isStandalone
+        ? lang === 'de'
+          ? 'Du spielst bereits im Vollbild-App-Modus!'
+          : 'You are already playing in full-screen app mode!'
+        : lang === 'de'
+          ? 'Auf dem iPhone: Tippe unten in Safari auf Teilen (□↑) → „Zum Home-Bildschirm“, dann startet Citty im echten Vollbild!'
+          : 'On iPhone Safari: tap Share (□↑) → “Add to Home Screen” to launch Citty in true full-screen!';
+      keeperToast.classList.add('visible');
+      window.clearTimeout(speechTimer);
+      speechTimer = window.setTimeout(() => {
+        keeperToast.classList.remove('visible');
+      }, 6000);
+    });
+  }
 
   try {
     await game.init((loaded, total) => {

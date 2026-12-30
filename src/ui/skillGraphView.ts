@@ -258,6 +258,7 @@ function truncateLabel(s: string, maxChars: number): string {
 export interface SkillGraphViewCallbacks {
   onLearnSpell: (spellIndex: number) => void;
   onPracticeDummy: (spellIndex: number, wordProblemOnly?: boolean) => void;
+  onChallengeSkip?: (spellIndex: number) => void;
   onToggleUnlockAllMode?: (next: boolean) => void;
 }
 
@@ -265,6 +266,8 @@ export interface SkillGraphProgressionOptions {
   unlockAllMode?: boolean;
   readyToLearn?: readonly ReadyToLearnSpell[];
   allLearnedMastered?: boolean;
+  /** True when opened via a Teacher in Town ("Pick a next available spell to learn!"). */
+  learnMode?: boolean;
 }
 
 /**
@@ -333,9 +336,10 @@ export function renderInteractiveSkillGraph(
 
   const newReadyCount = readyList.filter((r) => r.isNew).length;
   const allLearnedMastered = Boolean(progression?.allLearnedMastered);
+  const learnMode = Boolean(progression?.learnMode);
   let unlockAllMode = Boolean(progression?.unlockAllMode);
-  // Auto-open the Ready-to-Learn strip when all currently learned spells are mastered!
-  let showReadyPanel = allLearnedMastered && readyList.length > 0;
+  // Auto-open the Ready-to-Learn strip when in Teacher Learn Mode or when all learned spells are mastered!
+  let showReadyPanel = (learnMode || allLearnedMastered) && readyList.length > 0;
 
   const getFilteredSpells = (): readonly SpellDef[] =>
     branchFilter === 'all' ? spells : spells.filter((s) => s.branch === branchFilter);
@@ -887,7 +891,13 @@ export function renderInteractiveSkillGraph(
         ev.stopPropagation();
         const sid = gEl.dataset.spellId;
         const nl = sid ? layout.nodeById.get(sid) : undefined;
-        if (nl) callbacks.onLearnSpell(nl.spellIndex);
+        if (!nl) return;
+        const tier = graphState.rpgTierById.get(nl.spell.id) ?? 'locked';
+        if (tier === 'locked' && !unlockAllMode && callbacks.onChallengeSkip) {
+          callbacks.onChallengeSkip(nl.spellIndex);
+        } else {
+          callbacks.onLearnSpell(nl.spellIndex);
+        }
       });
     });
     viewport.querySelector('svg')?.addEventListener('click', () => {
@@ -1000,27 +1010,39 @@ export function renderInteractiveSkillGraph(
     const actions = document.createElement('div');
     actions.className = 'graph-inspector-actions';
 
-    const learnBtn = document.createElement('button');
-    learnBtn.type = 'button';
-    learnBtn.className = 'mini-btn mini-btn-primary';
-    learnBtn.textContent = `✨ ${pick(UI_STRINGS.learnSpell, lang)}`;
-    learnBtn.addEventListener('click', () => callbacks.onLearnSpell(nl.spellIndex));
-    actions.appendChild(learnBtn);
+    if (tier === 'locked' && !unlockAllMode && callbacks.onChallengeSkip) {
+      const challengeBtn = document.createElement('button');
+      challengeBtn.type = 'button';
+      challengeBtn.className = 'mini-btn mini-btn-primary rpg-challenge-btn';
+      challengeBtn.textContent =
+        lang === 'de'
+          ? '⚡ Prüfung zum Überspringen (3× schnell)'
+          : '⚡ Challenge to Skip Ahead (3× fast)';
+      challengeBtn.addEventListener('click', () => callbacks.onChallengeSkip?.(nl.spellIndex));
+      actions.appendChild(challengeBtn);
+    } else {
+      const learnBtn = document.createElement('button');
+      learnBtn.type = 'button';
+      learnBtn.className = 'mini-btn mini-btn-primary';
+      learnBtn.textContent = `✨ ${pick(UI_STRINGS.learnSpell, lang)}`;
+      learnBtn.addEventListener('click', () => callbacks.onLearnSpell(nl.spellIndex));
+      actions.appendChild(learnBtn);
 
-    const dummyBtn = document.createElement('button');
-    dummyBtn.type = 'button';
-    dummyBtn.className = 'mini-btn';
-    dummyBtn.textContent = `🎯 ${pick(UI_STRINGS.practiceAgain, lang)}`;
-    dummyBtn.addEventListener('click', () => callbacks.onPracticeDummy(nl.spellIndex, false));
-    actions.appendChild(dummyBtn);
+      const dummyBtn = document.createElement('button');
+      dummyBtn.type = 'button';
+      dummyBtn.className = 'mini-btn';
+      dummyBtn.textContent = `🎯 ${pick(UI_STRINGS.practiceAgain, lang)}`;
+      dummyBtn.addEventListener('click', () => callbacks.onPracticeDummy(nl.spellIndex, false));
+      actions.appendChild(dummyBtn);
 
-    if (hasWordProblem(s.id)) {
-      const wpBtn = document.createElement('button');
-      wpBtn.type = 'button';
-      wpBtn.className = 'mini-btn';
-      wpBtn.textContent = pick(UI_STRINGS.tryWordProblemBtn, lang);
-      wpBtn.addEventListener('click', () => callbacks.onPracticeDummy(nl.spellIndex, true));
-      actions.appendChild(wpBtn);
+      if (hasWordProblem(s.id)) {
+        const wpBtn = document.createElement('button');
+        wpBtn.type = 'button';
+        wpBtn.className = 'mini-btn';
+        wpBtn.textContent = pick(UI_STRINGS.tryWordProblemBtn, lang);
+        wpBtn.addEventListener('click', () => callbacks.onPracticeDummy(nl.spellIndex, true));
+        actions.appendChild(wpBtn);
+      }
     }
 
     const closeSelBtn = document.createElement('button');

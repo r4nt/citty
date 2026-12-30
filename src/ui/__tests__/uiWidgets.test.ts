@@ -383,29 +383,32 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     grimoireEl.querySelector<HTMLButtonElement>('[data-branch-filter="all"]')!.click();
     expect(grimoireEl.querySelectorAll('.svg-graph-node').length).toBe(CURRICULUM_SPELLS.length);
 
-    // Switch to Adaptive Learn tab -> decluttered view!
-    preview.open('adaptive');
-    expect(grimoireEl.querySelector('.grimoire-panel.grimoire-wide')).toBeNull();
-    expect(grimoireEl.querySelector('.pace-banner')).toBeNull();
-    expect(grimoireEl.querySelector('.track-picker-trigger')).not.toBeNull();
-    expect(grimoireEl.querySelectorAll('.track-chip').length).toBe(0);
-    // Expanding the track drawer reveals all 11 tracks, and selecting one auto-collapses it!
-    grimoireEl.querySelector<HTMLButtonElement>('.track-picker-trigger')!.click();
-    expect(grimoireEl.querySelectorAll('.track-chip').length).toBe(11);
-    grimoireEl.querySelector<HTMLButtonElement>('.track-chip')!.click();
-    expect(grimoireEl.querySelectorAll('.track-chip').length).toBe(0);
-    // Switch tabs cleanly
+    // Simplified Spellbook: ONLY 2 main tabs (🌳 Skill Tree + 🗺️ Town Map)!
     const tabs = grimoireEl.querySelectorAll<HTMLButtonElement>('.grimoire-tab');
-    expect(tabs.length).toBe(5);
-    tabs[3].click(); // All Spells browser
-    expect(grimoireEl.querySelectorAll('.curriculum-card').length).toBe(CURRICULUM_SPELLS.length);
-    tabs[4].click(); // Battle Sandbox
-    expect(grimoireEl.querySelector('.spell-toolbar')).not.toBeNull();
-    expect(grimoireEl.querySelector('.practice-mode-toggle')).not.toBeNull();
-    expect(grimoireEl.querySelector('.word-problem-badge')).toBeNull();
+    expect(tabs.length).toBe(2);
 
-    // Open 📊 Local Play Insights panel, verify stats + Download / Copy / Clear buttons!
-    document.querySelector<HTMLButtonElement>('.grimoire-insights-btn')!.click();
+    // Clicking a 🔒 Locked node reveals "⚡ Challenge to Skip Ahead" and opens the 3-gem Challenge runner!
+    grimoireEl
+      .querySelector<SVGGElement>('g.svg-graph-node.rpg-node-locked')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const challengeBtn = grimoireEl.querySelector<HTMLButtonElement>('.rpg-challenge-btn')!;
+    expect(challengeBtn).not.toBeNull();
+    challengeBtn.click();
+    expect(grimoireEl.querySelector('.rpg-challenge-bar')).not.toBeNull();
+    expect(grimoireEl.querySelectorAll('.rpg-challenge-gem').length).toBe(3);
+
+    // Return to Skill Tree, click a Practicing node -> inline Lesson (no track-jumping nav!)
+    grimoireEl.querySelector<HTMLButtonElement>('.rpg-subview-bar .mini-btn')!.click();
+    expect(grimoireEl.querySelector('.rpg-skill-tree-svg')).not.toBeNull();
+    grimoireEl.querySelector<HTMLButtonElement>('[data-action="jump-active"]')!.click();
+    grimoireEl.querySelector<HTMLButtonElement>('.graph-inspector .mini-btn-primary')!.click();
+    expect(grimoireEl.querySelector('.lesson-rung-nav')).toBeNull();
+    expect(grimoireEl.querySelector('.rpg-subview-bar')).not.toBeNull();
+
+    // Open ⚙️ Settings / Parent Drawer: Grade Range + Progression Mode + Play Insights & JSON Export!
+    document.querySelector<HTMLButtonElement>('.grimoire-settings-btn')!.click();
+    expect(document.querySelector('.grimoire-settings-panel')).not.toBeNull();
+    expect(document.querySelector('[data-grade-bound="min"]')).not.toBeNull();
     expect(document.querySelector('.insights-panel')).not.toBeNull();
     expect(document.querySelectorAll('.insights-kpi').length).toBe(4);
     expect(getPlayEvents().length).toBeGreaterThan(0);
@@ -419,7 +422,7 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     preview.close();
     expect(preview.isOpened()).toBe(false);
 
-    // 3. Story Modal: Boutique + Roaming Monster Battle (+2 ⚡ Story Toggle!) + Teacher Lesson
+    // 3. Story Modal: Boutique + Roaming Monster Battle (Option 1C Overcharge + Story Toggle) + Teacher RPG Skill Tree
     const story = new StoryModalUI(document.body, pacing, {
       onOpenChanged: vi.fn(),
       onCollarEnchanted: vi.fn(),
@@ -449,29 +452,29 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(document.querySelector('.spell-toolbar')).not.toBeNull();
     expect(document.querySelector('.track-picker-trigger')).not.toBeNull();
     expect(document.querySelectorAll('.track-chip').length).toBe(0);
+    expect(document.querySelector('.rpg-overcharge-btn')).not.toBeNull();
+    expect(document.querySelector('.dial-btn')).toBeNull();
     expect(document.querySelector('.practice-mode-toggle')).not.toBeNull();
     expect(document.querySelector('.word-problem-badge')).toBeNull();
-    // Auto-adjusted for maximum impact (Overkill 💥 ⚡ 9), and Story Puzzle (+30% ⚡) boosts it to ⚡ 12!
+    // Auto-overcharged to clear HP, and Story Puzzle (+30% ⚡) boosts power further!
     const beforePill = document.querySelector('.intensity-pill')!.textContent!;
-    expect(beforePill).toContain('⚡ 9');
+    const beforePow = Number(beforePill.match(/⚡\s*(\d+)/)?.[1] ?? 0);
+    expect(beforePow).toBeGreaterThanOrEqual(5);
     document.querySelectorAll<HTMLButtonElement>('.practice-mode-pill')[1].click();
     const afterPill = document.querySelector('.intensity-pill')!.textContent!;
-    expect(afterPill).toContain('⚡ 12');
+    const afterPow = Number(afterPill.match(/⚡\s*(\d+)/)?.[1] ?? 0);
+    expect(afterPow).toBeGreaterThan(beforePow);
 
-    // Open Teacher Lesson & verify "🔄 Different Spells" deals fresh spells + category pill renders
+    // Open Teacher -> opens the wide RPG Skill Tree directly in Learn Mode with Ready-to-Learn open!
     const eqIdx = findGlobalSpellIndex(CURRICULUM_SPELLS, 'g7-equations');
     expect(eqIdx).toBeGreaterThan(0);
     story.openTeacher({ de: 'Mortimer', en: 'Mortimer' }, { de: 'Haus', en: 'Cottage' });
-    const firstChoices = [...document.querySelectorAll<HTMLButtonElement>('.spell-choice-card')].map(
-      (c) => c.textContent,
-    );
-    expect(firstChoices.length).toBeGreaterThan(0);
-    document.querySelector<HTMLButtonElement>('.teacher-shuffle-btn')!.click();
-    const nextChoices = [...document.querySelectorAll<HTMLButtonElement>('.spell-choice-card')].map(
-      (c) => c.textContent,
-    );
-    expect(nextChoices).not.toEqual(firstChoices);
-    document.querySelector<HTMLButtonElement>('.spell-choice-card')!.click();
+    expect(document.querySelector('.story-panel.grimoire-wide')).not.toBeNull();
+    expect(document.querySelector('.rpg-skill-tree-svg')).not.toBeNull();
+    expect(document.querySelectorAll('.rpg-ready-card').length).toBeGreaterThan(0);
+    // Clicking Learn on a Ready-to-Learn card opens the spell lesson cleanly (no wide panel, category pill shown)!
+    document.querySelector<HTMLButtonElement>('.rpg-ready-card .mini-btn-primary')!.click();
+    expect(document.querySelector('.story-panel.grimoire-wide')).toBeNull();
     expect(document.querySelector('.spell-category-pill')).not.toBeNull();
     story.close();
   });
@@ -1053,19 +1056,20 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(pacing.maxGrade).toBe(4);
     story.close();
 
-    // Opening Spellbook reflects Grades 2..4 and lets the user change it later!
+    // Opening Spellbook reflects Grades 2..4 in the Skill Tree and lets you change it inside ⚙️ Settings!
     const preview = new CurriculumPreviewUI(document.body, {});
-    preview.open('browser');
+    preview.open('graph');
     const grimoireEl = document.getElementById('grimoire-overlay')!;
-    const browserCards = grimoireEl.querySelectorAll('.curriculum-card');
     const expectedGr2to4 = CURRICULUM_SPELLS.filter((s) => s.grade >= 2 && s.grade <= 4).length;
-    expect(browserCards.length).toBe(expectedGr2to4);
-    // Change maxGrade to 5 right inside the Spellbook!
+    expect(grimoireEl.querySelectorAll('.svg-graph-node').length).toBe(expectedGr2to4);
+    // Open ⚙️ Settings and change maxGrade to 5, then return to Skill Tree!
+    grimoireEl.querySelector<HTMLButtonElement>('.grimoire-settings-btn')!.click();
     const sbMax = grimoireEl.querySelector<HTMLSelectElement>('[data-grade-bound="max"]')!;
     sbMax.value = '5';
     sbMax.dispatchEvent(new Event('change'));
+    grimoireEl.querySelector<HTMLButtonElement>('.grimoire-tab')!.click();
     const expectedGr2to5 = CURRICULUM_SPELLS.filter((s) => s.grade >= 2 && s.grade <= 5).length;
-    expect(grimoireEl.querySelectorAll('.curriculum-card').length).toBe(expectedGr2to5);
+    expect(grimoireEl.querySelectorAll('.svg-graph-node').length).toBe(expectedGr2to5);
     preview.close();
     pacing.reset();
   });

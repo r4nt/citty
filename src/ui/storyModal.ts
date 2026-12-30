@@ -7,11 +7,10 @@ import {
   findGlobalSpellIndex,
   generateWordProblem,
   getTrackForSpellId,
-  getTrackLinearStep,
   hasWordProblem,
+  MASTERY_CLEAN_SOLVES_REQUIRED,
   SKILL_TRACKS,
   SkillTrackId,
-  stepInsideTrack,
 } from '../math/curriculum';
 import { AdaptivePacingEngine, SolveMasteryOutcome } from '../math/pacing';
 import {
@@ -31,7 +30,6 @@ import {
   MathBranch,
   MathRiddle,
   resolveExpr,
-  SkullRating,
   SpellDef,
 } from '../math/types';
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
@@ -45,7 +43,6 @@ import { preventAwkwardMathBreaks } from './lessonFormatter';
 import {
   isInteractiveExpected,
   renderBattleAffinityStrip,
-  renderBranchingPathsStrip,
   renderCharacterLessonStage,
   renderCollapsibleTrackPicker,
   renderGradeRangeControl,
@@ -53,6 +50,7 @@ import {
   renderPracticeModeToggle,
 } from './lessonStage';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
+import { renderInteractiveSkillGraph } from './skillGraphView';
 
 export type StoryPhase =
   | 'prologue_woods'
@@ -65,14 +63,6 @@ export type StoryPhase =
   | 'ch2_break_codes'
   | 'ch2_boss_ready'
   | 'chapter2_complete';
-
-const BRANCH_ICON: Record<MathBranch, string> = {
-  arithmetic: '➕',
-  measures: '⏰',
-  geometry: '📐',
-  fractions: '🍕',
-  logic: '🔮',
-};
 
 const STORY_STORAGE_KEY = 'citty_story_v2';
 
@@ -124,7 +114,7 @@ type ModalMode =
       teacherShop: BiText;
       preferredBranch?: MathBranch;
       spellIndex: number;
-      stage: 'choose' | 'lesson' | 'dummy' | 'rate';
+      stage: 'choose' | 'lesson' | 'dummy' | 'done' | 'challenge';
       cardIndex: number;
       intensity: IntensityLevel;
       storyMode?: boolean;
@@ -133,8 +123,10 @@ type ModalMode =
       retries: number;
       lastSolveSec: number;
       lastPower: number;
-      seenChoiceIds?: string[];
-      topicPickerOpen?: boolean;
+      wasMeetOllie?: boolean;
+      challengeStreak?: number;
+      challengeStatus?: 'playing' | 'won' | 'failed';
+      challengeFailReason?: string;
       unlockBanner?: string | null;
       feedback: { kind: 'error' | 'info' | 'success'; text: string } | null;
     }
@@ -146,6 +138,7 @@ type ModalMode =
       affinity: MonsterAffinityProfile;
       spellIndex: number;
       intensity: IntensityLevel;
+      overcharged?: boolean;
       storyMode?: boolean;
       riddle: MathRiddle | null;
       outcome: 'playing' | 'won' | 'overkill';
@@ -164,6 +157,7 @@ type ModalMode =
       weakTrack: SkillTrackId;
       spellIndex: number;
       intensity: IntensityLevel;
+      overcharged?: boolean;
       storyMode?: boolean;
       riddle: MathRiddle | null;
       outcome: 'playing' | 'won' | 'lost-turns' | 'lost-mistakes';
@@ -200,6 +194,7 @@ type ModalMode =
       weakTrack: SkillTrackId;
       spellIndex: number;
       intensity: IntensityLevel;
+      overcharged?: boolean;
       storyMode?: boolean;
       riddle: MathRiddle | null;
       outcome: 'playing' | 'won' | 'lost-turns' | 'lost-mistakes';
@@ -654,7 +649,7 @@ export class StoryModalUI {
     if (directDummyOnly && learned.length > 0) {
       const practiceIdx = learned[learned.length - 1];
       const pSpell = CURRICULUM_SPELLS[practiceIdx];
-      const intensity = this.pacing.getIntensity(pSpell.id);
+      const intensity = this.pacing.getMasteryIntensity(pSpell.id);
       this.openMode({
         kind: 'teacher',
         teacherName,
@@ -684,7 +679,7 @@ export class StoryModalUI {
       spellIndex: fallbackIdx,
       stage: 'choose',
       cardIndex: 0,
-      intensity: this.pacing.getIntensity(fallbackSpell.id),
+      intensity: this.pacing.getMasteryIntensity(fallbackSpell.id),
       riddle: null,
       startMs: performance.now(),
       retries: 0,
@@ -712,6 +707,9 @@ export class StoryModalUI {
     const overkillThreshold = Math.max(life + 2, Math.round(life * 1.25));
     const pick = this.pickRandomAutoAdjustedSpell(learned, affinity, life, overkillThreshold, false);
     const spell = CURRICULUM_SPELLS[pick.spellIndex];
+    const baseInt = this.pacing.getMasteryIntensity(spell.id, false);
+    const overcharged = pick.intensity > baseInt;
+    const startInt = overcharged ? this.pacing.getMasteryIntensity(spell.id, true) : baseInt;
     this.lastBattleSpellId = spell.id;
     this.openMode({
       kind: 'monster',
@@ -720,8 +718,9 @@ export class StoryModalUI {
       life,
       affinity,
       spellIndex: pick.spellIndex,
-      intensity: pick.intensity,
-      riddle: spell.generate(pick.intensity),
+      intensity: startInt,
+      overcharged,
+      riddle: spell.generate(startInt),
       outcome: 'playing',
       feedback: null,
     });
@@ -745,6 +744,9 @@ export class StoryModalUI {
       true,
     );
     const spell = CURRICULUM_SPELLS[pick.spellIndex];
+    const baseInt = this.pacing.getMasteryIntensity(spell.id, false);
+    const overcharged = pick.intensity > baseInt;
+    const startInt = overcharged ? this.pacing.getMasteryIntensity(spell.id, true) : baseInt;
     this.lastBattleSpellId = spell.id;
     this.openMode({
       kind: 'miniboss',
@@ -757,8 +759,9 @@ export class StoryModalUI {
       shieldedTracks: [],
       weakTrack,
       spellIndex: pick.spellIndex,
-      intensity: pick.intensity,
-      riddle: spell.generate(pick.intensity),
+      intensity: startInt,
+      overcharged,
+      riddle: spell.generate(startInt),
       outcome: 'playing',
       feedback: null,
     });
@@ -879,6 +882,9 @@ export class StoryModalUI {
       true,
     );
     const spell = CURRICULUM_SPELLS[pick.spellIndex];
+    const baseInt = this.pacing.getMasteryIntensity(spell.id, false);
+    const overcharged = pick.intensity > baseInt;
+    const startInt = overcharged ? this.pacing.getMasteryIntensity(spell.id, true) : baseInt;
     this.lastBattleSpellId = spell.id;
     this.openMode({
       kind: 'boss',
@@ -890,8 +896,9 @@ export class StoryModalUI {
       shieldedTracks: [],
       weakTrack,
       spellIndex: pick.spellIndex,
-      intensity: pick.intensity,
-      riddle: spell.generate(pick.intensity),
+      intensity: startInt,
+      overcharged,
+      riddle: spell.generate(startInt),
       outcome: 'playing',
       feedback: null,
     });
@@ -929,6 +936,9 @@ export class StoryModalUI {
       true,
     );
     const spell = CURRICULUM_SPELLS[pick.spellIndex];
+    const baseInt = this.pacing.getMasteryIntensity(spell.id, false);
+    const overcharged = pick.intensity > baseInt;
+    const startInt = overcharged ? this.pacing.getMasteryIntensity(spell.id, true) : baseInt;
     this.lastBattleSpellId = spell.id;
     this.openMode({
       kind: 'boss',
@@ -940,8 +950,9 @@ export class StoryModalUI {
       shieldedTracks: [],
       weakTrack,
       spellIndex: pick.spellIndex,
-      intensity: pick.intensity,
-      riddle: spell.generate(pick.intensity),
+      intensity: startInt,
+      overcharged,
+      riddle: spell.generate(startInt),
       outcome: 'playing',
       feedback: null,
     });
@@ -1136,10 +1147,27 @@ export class StoryModalUI {
     return `${pick(UI_STRINGS.intensityNames[nameKey], lang)} · ${weakMark}⚡ ${power}${storyBoost ? ' 📖' : ''}`;
   }
 
-  private renderTrackPowerDial(
+  private buildMasteryPipsHtml(spellId: string, lang: Lang): string {
+    const rec = this.pacing.getSpellMastery(spellId);
+    const done = Math.min(MASTERY_CLEAN_SOLVES_REQUIRED, rec.cleanFastSolves);
+    const mastered = this.pacing.isSpellMastered(spellId);
+    const pips = Array.from({ length: MASTERY_CLEAN_SOLVES_REQUIRED }, (_, i) =>
+      i < done ? '●' : '○',
+    ).join(' ');
+    return mastered
+      ? `<span class="rpg-pips-badge mastered">★ ${lang === 'de' ? 'Gemeistert' : 'Mastered'}</span>`
+      : `<span class="rpg-pips-badge">${pips} ${done}/${MASTERY_CLEAN_SOLVES_REQUIRED}</span>`;
+  }
+
+  /**
+   * Option 1C Battle Power Controls (strictly within THIS spell — never jumps tracks!):
+   * Shows the live Power Pill + a clean 1-tap `🔥 Overcharge` toggle (+1 tier up to +2)!
+   */
+  private renderBattlePowerControls(
     spell: SpellDef,
     intensity: IntensityLevel,
-    onStep: (nextSpellIdx: number, nextIntensity: IntensityLevel, changedRung: boolean) => void,
+    overcharged: boolean,
+    onToggleOvercharge: (nextOvercharged: boolean, nextIntensity: IntensityLevel) => void,
     storyBoost = false,
     directEquation = false,
     affinity: SpellAffinityKind = 'neutral',
@@ -1147,25 +1175,7 @@ export class StoryModalUI {
   ): HTMLElement {
     const lang = getLang();
     const wrap = document.createElement('div');
-    wrap.className = 'intensity-dial';
-
-    const allowedIds = this.pacing.getAllowedSpellIds(CURRICULUM_SPELLS);
-    const downStep = stepInsideTrack(spell.id, intensity, -1, allowedIds);
-    const upStep = stepInsideTrack(spell.id, intensity, 1, allowedIds);
-    const canDown = downStep.spellId !== spell.id || downStep.intensity !== intensity;
-    const canUp = upStep.spellId !== spell.id || upStep.intensity !== intensity;
-
-    const minus = document.createElement('button');
-    minus.type = 'button';
-    minus.className = 'dial-btn';
-    minus.textContent = '−';
-    minus.title = lang === 'de' ? 'Leichter' : 'Easier';
-    minus.disabled = !canDown;
-    minus.addEventListener('click', () => {
-      if (!canDown) return;
-      const idx = findGlobalSpellIndex(CURRICULUM_SPELLS, downStep.spellId);
-      if (idx >= 0) onStep(idx, downStep.intensity, downStep.changedRung);
-    });
+    wrap.className = 'intensity-dial rpg-battle-controls';
 
     const pill = document.createElement('span');
     pill.className = 'intensity-pill';
@@ -1177,26 +1187,56 @@ export class StoryModalUI {
     });
     pill.textContent = this.formatIntensityPillText(intensity, power, storyBoost, affinity);
 
-    const plus = document.createElement('button');
-    plus.type = 'button';
-    plus.className = 'dial-btn';
-    plus.textContent = '+';
-    plus.title = lang === 'de' ? 'Schwerer' : 'Harder';
-    plus.disabled = !canUp;
-    plus.addEventListener('click', () => {
-      if (!canUp) return;
-      const idx = findGlobalSpellIndex(CURRICULUM_SPELLS, upStep.spellId);
-      if (idx >= 0) onStep(idx, upStep.intensity, upStep.changedRung);
+    const overBtn = document.createElement('button');
+    overBtn.type = 'button';
+    overBtn.className = `mini-btn rpg-overcharge-btn ${overcharged ? 'active' : ''}`;
+    overBtn.setAttribute('aria-pressed', overcharged ? 'true' : 'false');
+    const boostedInt = this.pacing.getMasteryIntensity(spell.id, true);
+    const boostedPower = this.pacing.getScaledSpellPower(spell, boostedInt, {
+      isStoryPuzzle: storyBoost,
+      isDirectEquation: directEquation,
+      affinity,
+      isBoss,
+    });
+    overBtn.textContent = overcharged
+      ? lang === 'de'
+        ? '🔥 Überladen (an)'
+        : '🔥 Overcharged'
+      : lang === 'de'
+        ? `🔥 Überladen (⚡${boostedPower})`
+        : `🔥 Overcharge (⚡${boostedPower})`;
+    overBtn.title =
+      lang === 'de'
+        ? 'Verstärkt genau diesen Zauber um eine Stufe (+25 % Kraft)'
+        : 'Boost this exact spell by one tier (+25% power)';
+    overBtn.addEventListener('click', () => {
+      const next = !overcharged;
+      const nextInt = this.pacing.getMasteryIntensity(spell.id, next);
+      onToggleOvercharge(next, nextInt);
     });
 
-    wrap.append(minus, pill, plus);
+    wrap.append(pill, overBtn);
     return wrap;
+  }
+
+  private renderWarmupButton(lang: Lang, onWarmup: () => void): HTMLButtonElement {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mini-btn rpg-warmup-btn';
+    btn.textContent =
+      lang === 'de' ? '🐢 Sanfteres Aufwärm-Rätsel probieren' : '🐢 Try gentler warm-up riddle';
+    btn.addEventListener('click', onWarmup);
+    return btn;
   }
 
   private render(): void {
     this.disposeInput();
     this.panel.innerHTML = '';
     if (!this.mode) return;
+    this.panel.classList.toggle(
+      'grimoire-wide',
+      this.mode.kind === 'teacher' && this.mode.stage === 'choose',
+    );
 
     switch (this.mode.kind) {
       case 'prologue':
@@ -1590,7 +1630,7 @@ export class StoryModalUI {
     );
 
     const body = document.createElement('div');
-    body.className = 'grimoire-body';
+    body.className = m.stage === 'choose' ? 'grimoire-body grimoire-body-tree' : 'grimoire-body';
 
     if (m.stage === 'choose') {
       // If Chapter 1 is complete, offer a big gleaming button right here to start Chapter 2!
@@ -1611,181 +1651,299 @@ export class StoryModalUI {
         body.appendChild(ch2Banner);
       }
 
-      const seenSet = m.seenChoiceIds ? new Set(m.seenChoiceIds) : undefined;
-      let offers = this.pacing.getSpellChoices(CURRICULUM_SPELLS, m.preferredBranch, seenSet);
-      // If excluding seen IDs returned fewer than 4 and we had exclusions, wrap cleanly on next shuffle
-      if (offers.length === 0 && seenSet && seenSet.size > 0) {
-        m.seenChoiceIds = [];
-        offers = this.pacing.getSpellChoices(CURRICULUM_SPELLS, m.preferredBranch);
-      }
-
-      // Collapsible 1-line Topic Picker + "🔄 Different Spells" button so players can browse ANY track or re-roll!
-      const shuffleBtn = document.createElement('button');
-      shuffleBtn.type = 'button';
-      shuffleBtn.className = 'mini-btn teacher-shuffle-btn';
-      shuffleBtn.textContent = lang === 'de' ? '🔄 Andere Zauber' : '🔄 Different Spells';
-      shuffleBtn.addEventListener('click', () => {
-        this.callbacks.onSoundClick();
-        const prev = m.seenChoiceIds ?? [];
-        const nextSeen = [...prev, ...offers.map((o) => o.spell.id)];
-        // If we've cycled through nearly all unlearned spells, start fresh!
-        const nextOffers = this.pacing.getSpellChoices(
-          CURRICULUM_SPELLS,
-          m.preferredBranch,
-          new Set(nextSeen),
-        );
-        m.seenChoiceIds = nextOffers.length > 0 ? nextSeen : [];
-        this.render();
-      });
-
-      body.appendChild(
-        renderCollapsibleTrackPicker({
-          pacing: this.pacing,
-          activeSpellId: spell.id,
-          expanded: Boolean(m.topicPickerOpen),
-          mode: 'topic',
-          trailingEl: shuffleBtn,
-          onToggleExpanded: (next) => {
-            m.topicPickerOpen = next;
-            this.render();
-          },
-          onSelectTrack: (idx, nextInt) => {
+      // All teachers teach all skills via the RPG Skill Tree directly in Learn Mode!
+      const visibleSpells = CURRICULUM_SPELLS.filter((s) => this.pacing.isSpellInGradeRange(s));
+      const graphEl = renderInteractiveSkillGraph(
+        visibleSpells,
+        this.pacing.learnedSpellIds,
+        this.pacing.spellRatings,
+        {
+          onLearnSpell: (localIndex) => {
+            const sp = visibleSpells[localIndex];
+            const globalIdx = sp ? findGlobalSpellIndex(CURRICULUM_SPELLS, sp.id) : 0;
             this.callbacks.onSoundClick();
-            m.topicPickerOpen = false;
-            m.spellIndex = idx;
-            m.intensity = nextInt;
+            m.spellIndex = Math.max(0, globalIdx);
+            m.intensity = this.pacing.getMasteryIntensity(CURRICULUM_SPELLS[m.spellIndex].id);
             m.cardIndex = 0;
             m.stage = 'lesson';
             m.feedback = null;
+            m.unlockBanner = null;
             this.render();
           },
-        }),
-      );
-
-      // In Tree Progression Mode, highlight newly unlocked spells whose prerequisites are fulfilled!
-      if (!this.pacing.unlockAllMode) {
-        const ready = this.pacing.getReadyToLearnSpells(CURRICULUM_SPELLS).filter((r) => r.isNew);
-        const allDone = this.pacing.areAllLearnedSpellsMastered(CURRICULUM_SPELLS);
-        if (ready.length > 0) {
-          const readyBox = document.createElement('div');
-          readyBox.className = `rpg-teacher-ready ${allDone ? 'all-mastered' : ''}`;
-          const readyHead = document.createElement('div');
-          readyHead.className = 'rpg-ready-head';
-          readyHead.innerHTML = allDone
-            ? `<strong>🌟 ${
-                lang === 'de'
-                  ? 'Alle bisherigen Zauber gemeistert! Lerne jetzt einen neu freigeschalteten Zauber:'
-                  : 'All your active spells are Mastered! Learn a newly unlocked spell next:'
-              }</strong>`
-            : `<strong>🌳 ${
-                lang === 'de'
-                  ? 'Im Talentbaum freigeschaltet (bereit zum Lernen):'
-                  : 'Freed up in your Skill Tree (ready to learn):'
-              }</strong>`;
-          readyBox.appendChild(readyHead);
-
-          const chipRow = document.createElement('div');
-          chipRow.className = 'rpg-teacher-ready-row';
-          for (const item of ready.slice(0, 6)) {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'mini-btn rpg-teacher-ready-chip';
-            const trLbl = item.trackSpellName ? `${item.trackIcon} ${pick(item.trackSpellName, lang)}` : item.trackIcon;
-            btn.textContent = `${trLbl}: ${pick(item.spell.name, lang)} (⚡${item.spell.basePower})`;
-            btn.addEventListener('click', () => {
-              this.callbacks.onSoundClick();
-              m.spellIndex = item.spellIndex;
-              m.intensity = this.pacing.getIntensity(item.spell.id);
-              m.cardIndex = 0;
-              m.stage = 'lesson';
-              m.feedback = null;
-              this.render();
-            });
-            chipRow.appendChild(btn);
-          }
-          readyBox.appendChild(chipRow);
-          body.appendChild(readyBox);
-        }
-      }
-
-      if (offers.length > 0) {
-        const grid = document.createElement('div');
-        grid.className = 'spell-choice-grid';
-
-        for (const offer of offers) {
-          const s = offer.spell;
-          const card = document.createElement('button');
-          card.type = 'button';
-          card.className = `spell-choice-card choice-tier-${offer.tierKind}`;
-          card.style.setProperty('--spell-accent', s.accentColor);
-          card.innerHTML = `
-            <div class="choice-card-top">
-              <span class="choice-tier-badge">${pick(offer.tierLabel, lang)}</span>
-              <span class="spell-power-chip" style="font-size:0.92rem;padding:2px 9px">⚡ ${s.basePower}</span>
-            </div>
-            <div class="choice-card-name">${BRANCH_ICON[s.branch]} ${pick(s.name, lang)}</div>
-            <div class="choice-card-topic">${pick(s.topic, lang)}</div>
-            <div class="choice-card-grade">${pick(UI_STRINGS.gradeLabel, lang)} ${s.grade} · ${s.lehrplanRef}</div>
-          `;
-          card.addEventListener('click', () => {
+          onPracticeDummy: (localIndex, wordProblemOnly) => {
+            const sp = visibleSpells[localIndex];
+            const globalIdx = sp ? findGlobalSpellIndex(CURRICULUM_SPELLS, sp.id) : 0;
+            const chosenSpell = CURRICULUM_SPELLS[Math.max(0, globalIdx)];
             this.callbacks.onSoundClick();
-            m.spellIndex = offer.spellIndex;
-            m.intensity = this.pacing.getIntensity(s.id);
-            m.cardIndex = 0;
-            m.stage = 'lesson';
-            m.feedback = null;
-            this.render();
-          });
-          grid.appendChild(card);
-        }
-        body.appendChild(grid);
-      } else {
-        const doneNote = document.createElement('div');
-        doneNote.className = 'math-feedback info';
-        doneNote.textContent =
-          lang === 'de'
-            ? `Unglaublich! Du hast schon alle ${CURRICULUM_SPELLS.length} Zauber aus Klasse 1–7 gelernt! Übe sie jederzeit an der Puppe!`
-            : `Amazing! You already learned all ${CURRICULUM_SPELLS.length} spells from Grades 1–7! Practice any of them on the Training Dummy!`;
-        body.appendChild(doneNote);
-      }
-
-      const learned = this.getLearnedSpellIndices();
-      if (learned.length > 0) {
-        const practiceBox = document.createElement('div');
-        practiceBox.className = 'spell-stage-card';
-        const subTitle = document.createElement('div');
-        subTitle.className = 'riddle-prompt';
-        subTitle.textContent =
-          lang === 'de'
-            ? 'Oder übe einen gelernten Zauber an der Übungspuppe:'
-            : 'Or re-practice a learned spell on the Training Dummy:';
-        practiceBox.appendChild(subTitle);
-
-        const list = document.createElement('div');
-        list.className = 'practice-list';
-        for (const idx of learned) {
-          const s = CURRICULUM_SPELLS[idx];
-          const p = this.pacing.getScaledSpellPower(s, this.pacing.getIntensity(s.id));
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'mini-btn';
-          btn.textContent = `🎯 ${pick(s.name, lang)} (⚡ ${p})`;
-          btn.addEventListener('click', () => {
-            m.spellIndex = idx;
-            m.intensity = this.pacing.getIntensity(s.id);
-            m.riddle = s.generate(m.intensity);
+            m.spellIndex = Math.max(0, globalIdx);
+            m.intensity = this.pacing.getMasteryIntensity(chosenSpell.id);
+            m.storyMode = Boolean(wordProblemOnly && hasWordProblem(chosenSpell.id));
+            m.riddle = this.generateSpellOrStoryRiddle(chosenSpell, m.intensity, m.storyMode);
             m.startMs = performance.now();
             m.retries = 0;
             m.stage = 'dummy';
             m.feedback = null;
+            m.unlockBanner = null;
+            this.render();
+          },
+          onChallengeSkip: (localIndex) => {
+            const sp = visibleSpells[localIndex];
+            const globalIdx = sp ? findGlobalSpellIndex(CURRICULUM_SPELLS, sp.id) : 0;
+            const chosenSpell = CURRICULUM_SPELLS[Math.max(0, globalIdx)];
+            this.callbacks.onSoundClick();
+            m.spellIndex = Math.max(0, globalIdx);
+            m.intensity = 0;
+            m.challengeStreak = 0;
+            m.challengeStatus = 'playing';
+            m.challengeFailReason = '';
+            m.riddle = chosenSpell.generate(0);
+            m.startMs = performance.now();
+            m.retries = 0;
+            m.stage = 'challenge';
+            m.feedback = null;
+            m.unlockBanner = null;
+            this.render();
+          },
+          onToggleUnlockAllMode: (next) => {
+            this.callbacks.onSoundClick();
+            this.pacing.setUnlockAllMode(next);
+            this.render();
+          },
+        },
+        this.pacing.spellMastery,
+        {
+          unlockAllMode: this.pacing.unlockAllMode,
+          readyToLearn: this.pacing.getReadyToLearnSpells(CURRICULUM_SPELLS),
+          allLearnedMastered: this.pacing.areAllLearnedSpellsMastered(CURRICULUM_SPELLS),
+          learnMode: true,
+        },
+      );
+      body.appendChild(graphEl);
+      this.panel.appendChild(body);
+      return;
+    }
+
+    // Back-to-Skill-Tree shortcut bar on lesson / dummy / challenge / done
+    const backBar = document.createElement('div');
+    backBar.className = 'rpg-subview-bar';
+    const backToTreeBtn = document.createElement('button');
+    backToTreeBtn.type = 'button';
+    backToTreeBtn.className = 'mini-btn';
+    backToTreeBtn.textContent = lang === 'de' ? '← 🌳 Talentbaum' : '← 🌳 Skill Tree';
+    backToTreeBtn.addEventListener('click', () => {
+      this.callbacks.onSoundClick();
+      m.stage = 'choose';
+      m.feedback = null;
+      this.render();
+    });
+    backBar.appendChild(backToTreeBtn);
+    body.appendChild(backBar);
+
+    if (m.stage === 'challenge') {
+      const CHALLENGE_NEEDED = 3;
+      const streak = m.challengeStreak ?? 0;
+      const status = m.challengeStatus ?? 'playing';
+      const challengeCard = document.createElement('div');
+      challengeCard.className = 'spell-stage-card rpg-challenge-card';
+      challengeCard.style.setProperty('--spell-accent', '#fbbf24');
+
+      const challengeBar = document.createElement('div');
+      challengeBar.className = 'rpg-challenge-bar';
+      const gems = Array.from({ length: CHALLENGE_NEEDED }, (_, i) => {
+        const done = i < streak;
+        const active = status === 'playing' && i === streak;
+        return `<span class="rpg-challenge-gem ${done ? 'done' : active ? 'active' : ''}">${done ? '★' : i + 1}</span>`;
+      }).join('');
+      challengeBar.innerHTML = `
+        <div class="rpg-challenge-title">⚡ ${lang === 'de' ? 'Sprung-Prüfung' : 'Challenge to Skip Ahead'}: <strong>${pick(spell.name, lang)}</strong></div>
+        <div class="rpg-challenge-gems">${gems}</div>
+        <div class="rpg-challenge-sub">${
+          lang === 'de'
+            ? 'Löse 3 Aufgaben hintereinander beim 1. Versuch (ohne Tipp & zügig), um diesen Zauber sofort zu meistern!'
+            : 'Solve 3 in a row on the 1st try (no hints & briskly) to master this spell right away and unlock its children!'
+        }</div>
+      `;
+      challengeCard.appendChild(challengeBar);
+
+      if (status === 'won') {
+        const winBox = document.createElement('div');
+        winBox.className = 'battle-outcome won';
+        winBox.innerHTML = `
+          <div>🏆 ${lang === 'de' ? `Sprung-Prüfung bestanden! „${spell.name.de}“ ist jetzt gemeistert!` : `Challenge Cleared! “${spell.name.en}” is now Mastered!`}</div>
+          <div class="overkill-text">★ 3 / 3 · ${lang === 'de' ? 'Grundlagen & Folge-Zauber freigeschaltet!' : 'Foundations gold & child spells unlocked!'}</div>
+        `;
+        if (m.unlockBanner) {
+          const uBox = document.createElement('div');
+          uBox.className = 'math-feedback success rpg-unlock-toast';
+          uBox.textContent = m.unlockBanner;
+          winBox.appendChild(uBox);
+        }
+        const actions = document.createElement('div');
+        actions.className = 'lesson-actions';
+        if (m.wasMeetOllie) {
+          const contBtn = document.createElement('button');
+          contBtn.type = 'button';
+          contBtn.className = 'primary-btn';
+          contBtn.textContent = lang === 'de' ? '🦉 Weiter mit Ollie!' : '🦉 Continue with Ollie!';
+          contBtn.addEventListener('click', () => {
+            this.mode = { kind: 'ollie_shards_intro' };
             this.render();
           });
-          list.appendChild(btn);
+          actions.appendChild(contBtn);
+        } else {
+          const treeBtn = document.createElement('button');
+          treeBtn.type = 'button';
+          treeBtn.className = 'primary-btn';
+          treeBtn.textContent = lang === 'de' ? '🌳 Im Talentbaum ansehen' : '🌳 View in Skill Tree';
+          treeBtn.addEventListener('click', () => {
+            m.stage = 'choose';
+            this.render();
+          });
+          const closeBtn = document.createElement('button');
+          closeBtn.type = 'button';
+          closeBtn.className = 'icon-btn';
+          closeBtn.textContent = lang === 'de' ? '✓ Zurück in die Stadt' : '✓ Back to Town';
+          closeBtn.addEventListener('click', () => this.close());
+          actions.append(closeBtn, treeBtn);
         }
-        practiceBox.appendChild(list);
-        body.appendChild(practiceBox);
+        winBox.appendChild(actions);
+        challengeCard.appendChild(winBox);
+        body.appendChild(challengeCard);
+        this.panel.appendChild(body);
+        return;
       }
 
+      if (status === 'failed') {
+        const failBox = document.createElement('div');
+        failBox.className = 'battle-outcome lost';
+        failBox.innerHTML = `<div>${m.challengeFailReason ?? ''}</div>`;
+        const row = document.createElement('div');
+        row.className = 'lesson-actions';
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'primary-btn';
+        retryBtn.textContent = lang === 'de' ? '↻ Nochmal versuchen' : '↻ Retry Challenge';
+        retryBtn.addEventListener('click', () => {
+          m.challengeStreak = 0;
+          m.challengeStatus = 'playing';
+          m.challengeFailReason = '';
+          m.riddle = spell.generate(0);
+          m.startMs = performance.now();
+          m.feedback = null;
+          this.render();
+        });
+        const treeBtn = document.createElement('button');
+        treeBtn.type = 'button';
+        treeBtn.className = 'icon-btn';
+        treeBtn.textContent = lang === 'de' ? '🌳 Zurück zum Baum' : '🌳 Back to Tree';
+        treeBtn.addEventListener('click', () => {
+          m.stage = 'choose';
+          this.render();
+        });
+        row.append(treeBtn, retryBtn);
+        failBox.appendChild(row);
+        challengeCard.appendChild(failBox);
+        body.appendChild(challengeCard);
+        this.panel.appendChild(body);
+        return;
+      }
+
+      if (!m.riddle) {
+        m.riddle = spell.generate(0);
+        m.startMs = performance.now();
+      }
+      const riddle = m.riddle;
+      if (riddle.diagram) {
+        const dBox = document.createElement('div');
+        dBox.className = 'diagram-box';
+        dBox.innerHTML = renderDiagramSVG(riddle.diagram, lang);
+        challengeCard.appendChild(dBox);
+      }
+      const pr = document.createElement('div');
+      pr.className = 'riddle-prompt';
+      pr.textContent = pick(riddle.prompt, lang);
+      challengeCard.appendChild(pr);
+      const exprText = resolveExpr(riddle.expression, lang);
+      if (exprText.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
+        const ex = document.createElement('div');
+        ex.className = 'riddle-expression';
+        ex.textContent = preventAwkwardMathBreaks(exprText);
+        challengeCard.appendChild(ex);
+      }
+      if (m.feedback) {
+        const fb = document.createElement('div');
+        fb.className = `math-feedback ${m.feedback.kind}`;
+        fb.textContent = m.feedback.text;
+        challengeCard.appendChild(fb);
+      }
+
+      let usedHint = false;
+      this.activeInput = createStructuredMathInput(
+        riddle.expected,
+        lang,
+        (ans: StructuredUserAnswer) => {
+          const res = validateAnswer(riddle.expected, ans);
+          const solveSec = Math.max(0.2, (performance.now() - m.startMs) / 1000);
+          const maxFastSec = Math.max(10, riddle.expectedSeconds * 1.35);
+          if (!res.correct) {
+            m.challengeStatus = 'failed';
+            m.challengeFailReason =
+              lang === 'de'
+                ? `Knapp daneben! Für die Sprung-Prüfung brauchst du 3 Richtige am Stück. Tipp: ${pick(riddle.hint, lang)}`
+                : `Close! Skip-Ahead needs 3 clean answers in a row. Hint: ${pick(riddle.hint, lang)}`;
+            this.render();
+            return;
+          }
+          if (usedHint) {
+            m.challengeStatus = 'failed';
+            m.challengeFailReason =
+              lang === 'de'
+                ? 'Richtig gelöst — aber für die Sprung-Prüfung muss es ganz ohne Tipp klappen!'
+                : 'Correct — but Skip-Ahead needs to be solved without hints!';
+            this.render();
+            return;
+          }
+          if (solveSec > maxFastSec) {
+            m.challengeStatus = 'failed';
+            m.challengeFailReason =
+              lang === 'de'
+                ? `Richtig (${Math.round(solveSec)}s), aber für die Sprung-Prüfung sollte es etwas zügiger gehen (≤ ${Math.round(maxFastSec)}s).`
+                : `Correct (${Math.round(solveSec)}s), but Skip-Ahead needs a brisker pace (≤ ${Math.round(maxFastSec)}s).`;
+            this.render();
+            return;
+          }
+
+          m.challengeStreak = (m.challengeStreak ?? 0) + 1;
+          this.callbacks.onDummyCastVisual();
+          this.callbacks.onSoundSuccess();
+          if (m.challengeStreak >= CHALLENGE_NEEDED) {
+            m.wasMeetOllie = this.phase === 'meet_ollie';
+            const outcome = this.pacing.grantChallengeMastery(spell.id, CURRICULUM_SPELLS);
+            m.unlockBanner = this.formatMasteryUnlockNote(spell, outcome, lang);
+            this.refreshPhase();
+            m.challengeStatus = 'won';
+            this.render();
+          } else {
+            m.riddle = spell.generate(0);
+            m.startMs = performance.now();
+            m.feedback = {
+              kind: 'success',
+              text:
+                lang === 'de'
+                  ? `★ Super! ${m.challengeStreak} / ${CHALLENGE_NEEDED} — weiter so!`
+                  : `★ Nice! ${m.challengeStreak} / ${CHALLENGE_NEEDED} — keep going!`,
+            };
+            this.render();
+          }
+        },
+        {
+          onHintUsed: () => {
+            usedHint = true;
+          },
+        },
+      );
+      challengeCard.appendChild(this.activeInput.element);
+      body.appendChild(challengeCard);
       this.panel.appendChild(body);
       return;
     }
@@ -1807,13 +1965,13 @@ export class StoryModalUI {
     });
     const activeTrackInfo = getTrackForSpellId(spell.id);
     const catPillHtml = activeTrackInfo
-      ? `<span class="spell-category-pill" style="--cat-color:${activeTrackInfo.track.color}">${activeTrackInfo.track.icon} ${pick(activeTrackInfo.track.name, lang)} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}</span>`
+      ? `<span class="spell-category-pill" style="--cat-color:${activeTrackInfo.track.color}">${activeTrackInfo.track.icon} ${pick(activeTrackInfo.track.spellName, lang)} · ${pick(UI_STRINGS.gradeLabel, lang)} ${spell.grade}</span>`
       : '';
     const head = document.createElement('div');
     head.className = 'spell-stage-head spell-stage-head-compact';
     head.innerHTML = `
       <div class="spell-stage-head-main">
-        <div class="spell-stage-meta-row">${catPillHtml}<span class="lp-ref">${spell.lehrplanRef}</span></div>
+        <div class="spell-stage-meta-row">${catPillHtml}${this.buildMasteryPipsHtml(spell.id, lang)}</div>
         <h3 class="spell-name">${pick(spell.name, lang)}</h3>
       </div>
       <div class="spell-power-chip">⚡ ${power}</div>
@@ -1826,6 +1984,7 @@ export class StoryModalUI {
         cardIndex: m.cardIndex,
         container: spellCard,
         feedback: m.feedback,
+        hideRungJump: true,
         onPickAnother: () => {
           m.stage = 'choose';
           m.feedback = null;
@@ -1836,41 +1995,10 @@ export class StoryModalUI {
           m.feedback = null;
           this.render();
         },
-        onJumpToRung: (nextGlobalIdx) => {
-          this.callbacks.onSoundClick();
-          m.spellIndex = nextGlobalIdx;
-          m.intensity = 0;
-          m.cardIndex = 0;
-          m.stage = 'lesson';
-          m.feedback = null;
-          this.render();
-        },
-        onDecline: () => {
-          const dec = this.pacing.recordTrial(
-            m.spellIndex,
-            {
-              spellId: spell.id,
-              branch: spell.branch,
-              basePower: spell.basePower,
-              intensity: m.intensity,
-              rating: 'declined',
-              solveSeconds: 0,
-              expectedSeconds: 10,
-              retries: 0,
-            },
-            CURRICULUM_SPELLS,
-          );
-          m.spellIndex = dec.nextIndex;
-          m.intensity = dec.recommendedIntensity;
-          m.cardIndex = 0;
-          m.stage = 'lesson';
-          m.feedback = { kind: 'info', text: pick(dec.reason, lang) };
-          this.callbacks.onStoryUpdated();
-          this.render();
-        },
         onTryDummy: () => {
+          m.intensity = this.pacing.getMasteryIntensity(spell.id);
           m.stage = 'dummy';
-          m.riddle = spell.generate(m.intensity);
+          m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
           m.startMs = performance.now();
           m.retries = 0;
           m.feedback = null;
@@ -1885,50 +2013,29 @@ export class StoryModalUI {
       });
     } else if (m.stage === 'dummy') {
       if (!m.riddle) {
-        m.riddle = spell.generate(m.intensity);
+        m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
         m.startMs = performance.now();
       }
       const riddle = m.riddle;
 
-      // ONE unified compact toolbar: Power Dial + Pure/Story Toggle + Lesson button
+      // Clean Option 1C Practice Toolbar (no track-jumping −/+!)
       const toolbar = document.createElement('div');
       toolbar.className = 'spell-toolbar';
-      const dummyDial = this.renderTrackPowerDial(
-        spell,
+      const intensityPill = document.createElement('span');
+      intensityPill.className = 'intensity-pill';
+      intensityPill.textContent = this.formatIntensityPillText(
         m.intensity,
-        (nextIdx, nextInt, changedRung) => {
-          m.spellIndex = nextIdx;
-          m.intensity = nextInt;
-          const nextSpell = CURRICULUM_SPELLS[nextIdx];
-          m.riddle = this.generateSpellOrStoryRiddle(nextSpell, nextInt, m.storyMode);
-          m.startMs = performance.now();
-          m.retries = 0;
-          m.feedback =
-            changedRung && !this.pacing.learnedSpellIds.has(nextSpell.id)
-              ? {
-                  kind: 'info',
-                  text:
-                    lang === 'de'
-                      ? `✨ Neue Stufe: „${nextSpell.name.de}“! Tippe auf „📖 Lektion“, um die Erklärung zu sehen.`
-                      : `✨ New level: “${nextSpell.name.en}”! Tap “📖 Lesson” to see the explanation first.`,
-                }
-              : null;
-          this.render();
-        },
+        power,
         activeStoryBoost,
-        activeDirectEq,
       );
-      toolbar.appendChild(dummyDial);
+      toolbar.appendChild(intensityPill);
 
       if (hasWordProblem(spell.id)) {
         toolbar.appendChild(
           renderPracticeModeToggle(Boolean(m.storyMode), (nextStory) => {
             this.callbacks.onSoundClick();
             m.storyMode = nextStory;
-            m.riddle =
-              nextStory && hasWordProblem(spell.id)
-                ? (generateWordProblem(spell.id, m.intensity) ?? spell.generate(m.intensity))
-                : spell.generate(m.intensity);
+            m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, nextStory);
             m.startMs = performance.now();
             m.retries = 0;
             m.feedback = null;
@@ -1975,6 +2082,19 @@ export class StoryModalUI {
         fb.className = `math-feedback ${m.feedback.kind}`;
         fb.textContent = m.feedback.text;
         spellCard.appendChild(fb);
+        if (m.feedback.kind === 'error' && m.intensity > -1) {
+          spellCard.appendChild(
+            this.renderWarmupButton(lang, () => {
+              this.callbacks.onSoundClick();
+              m.intensity = -1;
+              m.riddle = this.generateSpellOrStoryRiddle(spell, -1, m.storyMode);
+              m.startMs = performance.now();
+              m.retries = 0;
+              m.feedback = null;
+              this.render();
+            }),
+          );
+        }
       }
 
       let dummyHintUsed = false;
@@ -2000,6 +2120,7 @@ export class StoryModalUI {
               ans.equationSolveMode === 'direct' ||
               (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
             m.lastSolveSec = Math.max(0.5, (performance.now() - m.startMs) / 1000);
+            m.wasMeetOllie = this.phase === 'meet_ollie';
             const outcome = this.pacing.recordExerciseSolve(
               spell.id,
               {
@@ -2019,9 +2140,10 @@ export class StoryModalUI {
               res.note === 'unsimplified'
                 ? { kind: 'info', text: pick(UI_STRINGS.simplifyHint, lang) }
                 : null;
+            this.refreshPhase();
             this.callbacks.onDummyCastVisual();
             this.callbacks.onSoundSuccess();
-            m.stage = 'rate';
+            m.stage = 'done';
             this.render();
           } else {
             m.retries += 1;
@@ -2041,82 +2163,23 @@ export class StoryModalUI {
               isStoryPuzzle: activeStoryBoost,
               isDirectEquation: nextMode === 'direct',
             });
-            const pillEl = dummyDial.querySelector('.intensity-pill');
-            if (pillEl) {
-              pillEl.textContent = this.formatIntensityPillText(
-                m.intensity,
-                nextPower,
-                activeStoryBoost,
-              );
-            }
+            intensityPill.textContent = this.formatIntensityPillText(
+              m.intensity,
+              nextPower,
+              activeStoryBoost,
+            );
             const chipEl = head.querySelector('.spell-power-chip');
             if (chipEl) chipEl.textContent = `⚡ ${nextPower}`;
           },
         },
       );
       spellCard.appendChild(this.activeInput.element);
-
-      // Subtle footer escape hatch + ceiling Next Paths tucked BELOW the math input
-      const storyDummyFoot = document.createElement('div');
-      storyDummyFoot.className = 'dummy-footer-links';
-      const tooHardBtn = document.createElement('button');
-      tooHardBtn.type = 'button';
-      tooHardBtn.className = 'ghost-link-btn';
-      tooHardBtn.textContent =
-        lang === 'de' ? '🐢 Zu schwer · kleinerer Schritt' : '🐢 Too hard · smaller step';
-      tooHardBtn.addEventListener('click', () => {
-        const dec = this.pacing.recordTrial(
-          m.spellIndex,
-          {
-            spellId: spell.id,
-            branch: spell.branch,
-            basePower: spell.basePower,
-            intensity: m.intensity,
-            rating: 'declined',
-            solveSeconds: 0,
-            expectedSeconds: 10,
-            retries: 0,
-          },
-          CURRICULUM_SPELLS,
-        );
-        const easierSpell = CURRICULUM_SPELLS[dec.nextIndex];
-        m.spellIndex = dec.nextIndex;
-        m.intensity = dec.recommendedIntensity;
-        m.riddle = easierSpell.generate(dec.recommendedIntensity);
-        m.startMs = performance.now();
-        m.retries = 0;
-        m.feedback = { kind: 'info', text: pick(dec.reason, lang) };
-        this.callbacks.onStoryUpdated();
-        this.render();
-      });
-      storyDummyFoot.appendChild(tooHardBtn);
-      spellCard.appendChild(storyDummyFoot);
-
-      const allowedIdsAtDummy = this.pacing.getAllowedSpellIds(CURRICULUM_SPELLS);
-      const posAtStoryDummy = getTrackLinearStep(spell.id, m.intensity, allowedIdsAtDummy);
-      if (posAtStoryDummy && posAtStoryDummy.linearIndex >= posAtStoryDummy.totalSteps - 1) {
-        const branchBar = renderBranchingPathsStrip(
-          spell.id,
-          this.pacing.learnedSpellIds,
-          (nextGlobalIdx) => {
-            this.callbacks.onSoundClick();
-            m.spellIndex = nextGlobalIdx;
-            m.intensity = 0;
-            m.cardIndex = 0;
-            m.stage = 'lesson';
-            m.feedback = null;
-            this.render();
-          },
-          allowedIdsAtDummy,
-        );
-        if (branchBar) spellCard.appendChild(branchBar);
-      }
     } else {
       const hitBox = document.createElement('div');
       hitBox.className = 'dummy-hit-box';
       hitBox.innerHTML = `
         <div class="dummy-hit-title">✨ ${pick(UI_STRINGS.dummySuccess, lang)}</div>
-        <div class="dummy-hit-power">⚡ ${m.lastPower} ${pick(UI_STRINGS.powerLabel, lang)}</div>
+        <div class="dummy-hit-power">⚡ ${m.lastPower} ${pick(UI_STRINGS.powerLabel, lang)} · ${this.buildMasteryPipsHtml(spell.id, lang)}</div>
       `;
       spellCard.appendChild(hitBox);
       if (m.unlockBanner) {
@@ -2143,60 +2206,54 @@ export class StoryModalUI {
         spellCard.appendChild(fairyBox);
       }
 
-      const ratePrompt = document.createElement('div');
-      ratePrompt.className = 'rate-prompt';
-      ratePrompt.textContent = pick(UI_STRINGS.ratePrompt, lang);
-      spellCard.appendChild(ratePrompt);
-
-      const skullRow = document.createElement('div');
-      skullRow.className = 'skull-row';
-      const ratings: { rating: SkullRating; skulls: string; label: string; cls: string }[] = [
-        { rating: 0, skulls: '○○', label: pick(UI_STRINGS.skull0, lang), cls: 'skull-easy' },
-        { rating: 1, skulls: '💀○', label: pick(UI_STRINGS.skull1, lang), cls: 'skull-med' },
-        { rating: 2, skulls: '💀💀', label: pick(UI_STRINGS.skull2, lang), cls: 'skull-hard' },
-      ];
-      for (const r of ratings) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `skull-btn ${r.cls}`;
-        btn.innerHTML = `<span class="skull-icons">${r.skulls}</span><span>${r.label}</span>`;
-        btn.addEventListener('click', () => {
-          const wasMeetOllie = this.phase === 'meet_ollie';
+      const actions = document.createElement('div');
+      actions.className = 'lesson-actions';
+      if (m.wasMeetOllie) {
+        const contBtn = document.createElement('button');
+        contBtn.type = 'button';
+        contBtn.className = 'primary-btn';
+        contBtn.textContent = lang === 'de' ? '🦉 Weiter mit Ollie!' : '🦉 Continue with Ollie!';
+        contBtn.addEventListener('click', () => {
           this.callbacks.onSoundClick();
-          this.pacing.recordTrial(
-            m.spellIndex,
-            {
-              spellId: spell.id,
-              branch: spell.branch,
-              basePower: spell.basePower,
-              intensity: m.intensity,
-              rating: r.rating,
-              solveSeconds: m.lastSolveSec,
-              expectedSeconds: m.riddle?.expectedSeconds ?? 12,
-              retries: m.retries,
-            },
-            CURRICULUM_SPELLS,
-          );
-          recordPlayEvent({
-            type: 'riddle_rated',
-            spellId: spell.id,
-            intensity: m.intensity,
-            storyMode: Boolean(m.storyMode),
-            rating: r.rating,
-            solveSec: Math.round(m.lastSolveSec * 10) / 10,
-            retries: m.retries,
-          });
-          this.refreshPhase();
-          if (wasMeetOllie) {
-            this.mode = { kind: 'ollie_shards_intro' };
-            this.render();
-          } else {
-            this.close();
-          }
+          this.mode = { kind: 'ollie_shards_intro' };
+          this.render();
         });
-        skullRow.appendChild(btn);
+        actions.appendChild(contBtn);
+      } else {
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'icon-btn';
+        closeBtn.textContent = lang === 'de' ? '✓ Zurück in die Stadt' : '✓ Back to Town';
+        closeBtn.addEventListener('click', () => this.close());
+
+        const treeBtn = document.createElement('button');
+        treeBtn.type = 'button';
+        treeBtn.className = 'icon-btn';
+        treeBtn.textContent = lang === 'de' ? '🌳 Anderen Zauber' : '🌳 Pick Another';
+        treeBtn.addEventListener('click', () => {
+          this.callbacks.onSoundClick();
+          m.stage = 'choose';
+          this.render();
+        });
+
+        const againBtn = document.createElement('button');
+        againBtn.type = 'button';
+        againBtn.className = 'primary-btn';
+        againBtn.textContent = `🎯 ${pick(UI_STRINGS.practiceAgain, lang)}`;
+        againBtn.addEventListener('click', () => {
+          this.callbacks.onSoundClick();
+          m.intensity = this.pacing.getMasteryIntensity(spell.id);
+          m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
+          m.startMs = performance.now();
+          m.retries = 0;
+          m.feedback = null;
+          m.unlockBanner = null;
+          m.stage = 'dummy';
+          this.render();
+        });
+        actions.append(closeBtn, treeBtn, againBtn);
       }
-      spellCard.appendChild(skullRow);
+      spellCard.appendChild(actions);
     }
 
     body.appendChild(spellCard);
@@ -2501,9 +2558,11 @@ export class StoryModalUI {
       this.renderSpellSelect(
         m.spellIndex,
         (idx) => {
+          const nextSp = CURRICULUM_SPELLS[idx];
           m.spellIndex = idx;
-          m.intensity = this.pacing.getIntensity(CURRICULUM_SPELLS[idx].id);
-          m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
+          m.overcharged = false;
+          m.intensity = this.pacing.getMasteryIntensity(nextSp.id, false);
+          m.riddle = this.generateSpellOrStoryRiddle(nextSp, m.intensity, m.storyMode);
           m.feedback = null;
           this.render();
         },
@@ -2514,14 +2573,15 @@ export class StoryModalUI {
 
     const monsterToolbar = document.createElement('div');
     monsterToolbar.className = 'spell-toolbar';
-    const monsterDial = this.renderTrackPowerDial(
+    const monsterDial = this.renderBattlePowerControls(
       spell,
       m.intensity,
-      (nextIdx, nextInt) => {
-        m.spellIndex = nextIdx;
+      Boolean(m.overcharged),
+      (nextOver, nextInt) => {
+        this.callbacks.onSoundClick();
+        m.overcharged = nextOver;
         m.intensity = nextInt;
-        const nextSpell = CURRICULUM_SPELLS[nextIdx];
-        m.riddle = this.generateSpellOrStoryRiddle(nextSpell, nextInt, m.storyMode);
+        m.riddle = this.generateSpellOrStoryRiddle(spell, nextInt, m.storyMode);
         m.feedback = null;
         this.render();
       },
@@ -2553,11 +2613,13 @@ export class StoryModalUI {
           affinity: m.affinity,
           pacing: this.pacing,
           isBoss: false,
-          onSelectTrack: (idx, nextInt) => {
+          onSelectTrack: (idx) => {
             this.callbacks.onSoundClick();
+            const nextSp = CURRICULUM_SPELLS[idx];
             m.spellIndex = idx;
-            m.intensity = nextInt < 0 ? 0 : nextInt;
-            m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
+            m.overcharged = false;
+            m.intensity = this.pacing.getMasteryIntensity(nextSp.id, false);
+            m.riddle = this.generateSpellOrStoryRiddle(nextSp, m.intensity, m.storyMode);
             m.feedback = null;
             this.render();
           },
@@ -2586,6 +2648,20 @@ export class StoryModalUI {
           this.render();
         });
         body.appendChild(switchBtn);
+      } else if (!m.overcharged) {
+        const boostBtn = document.createElement('button');
+        boostBtn.type = 'button';
+        boostBtn.className = 'primary-btn';
+        boostBtn.textContent =
+          lang === 'de' ? '🔥 Zauber überladen (+25 % Kraft!)' : '🔥 Overcharge Spell (+25% Power!)';
+        boostBtn.addEventListener('click', () => {
+          this.callbacks.onSoundClick();
+          m.overcharged = true;
+          m.intensity = this.pacing.getMasteryIntensity(spell.id, true);
+          m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
+          this.render();
+        });
+        body.appendChild(boostBtn);
       }
       this.panel.appendChild(body);
       return;
@@ -2618,6 +2694,26 @@ export class StoryModalUI {
       fb.className = `math-feedback ${m.feedback.kind}`;
       fb.textContent = m.feedback.text;
       card.appendChild(fb);
+      if (m.feedback.kind === 'error' && m.intensity > -1) {
+        const calmPower = this.pacing.getScaledSpellPower(spell, -1, {
+          isStoryPuzzle: monsterBoost,
+          isDirectEquation: monsterDirectEq,
+          affinity: monsterAff,
+          isBoss: false,
+        });
+        if (calmPower >= m.life) {
+          card.appendChild(
+            this.renderWarmupButton(lang, () => {
+              this.callbacks.onSoundClick();
+              m.overcharged = false;
+              m.intensity = -1;
+              m.riddle = this.generateSpellOrStoryRiddle(spell, -1, m.storyMode);
+              m.feedback = null;
+              this.render();
+            }),
+          );
+        }
+      }
     }
 
     const monsterStartMs = performance.now();
@@ -2811,9 +2907,11 @@ export class StoryModalUI {
       this.renderSpellSelect(
         m.spellIndex,
         (idx) => {
+          const nextSp = CURRICULUM_SPELLS[idx];
           m.spellIndex = idx;
-          m.intensity = this.pacing.getIntensity(CURRICULUM_SPELLS[idx].id);
-          m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
+          m.overcharged = false;
+          m.intensity = this.pacing.getMasteryIntensity(nextSp.id, false);
+          m.riddle = this.generateSpellOrStoryRiddle(nextSp, m.intensity, m.storyMode);
           m.feedback = null;
           this.render();
         },
@@ -2824,14 +2922,15 @@ export class StoryModalUI {
 
     const bossToolbar = document.createElement('div');
     bossToolbar.className = 'spell-toolbar';
-    const bossDial = this.renderTrackPowerDial(
+    const bossDial = this.renderBattlePowerControls(
       spell,
       m.intensity,
-      (nextIdx, nextInt) => {
-        m.spellIndex = nextIdx;
+      Boolean(m.overcharged),
+      (nextOver, nextInt) => {
+        this.callbacks.onSoundClick();
+        m.overcharged = nextOver;
         m.intensity = nextInt;
-        const nextSpell = CURRICULUM_SPELLS[nextIdx];
-        m.riddle = this.generateSpellOrStoryRiddle(nextSpell, nextInt, m.storyMode);
+        m.riddle = this.generateSpellOrStoryRiddle(spell, nextInt, m.storyMode);
         m.feedback = null;
         this.render();
       },
@@ -2863,11 +2962,13 @@ export class StoryModalUI {
           affinity: bossAffinity,
           pacing: this.pacing,
           isBoss: true,
-          onSelectTrack: (idx, nextInt) => {
+          onSelectTrack: (idx) => {
             this.callbacks.onSoundClick();
+            const nextSp = CURRICULUM_SPELLS[idx];
             m.spellIndex = idx;
-            m.intensity = nextInt < 0 ? 0 : nextInt;
-            m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
+            m.overcharged = false;
+            m.intensity = this.pacing.getMasteryIntensity(nextSp.id, false);
+            m.riddle = this.generateSpellOrStoryRiddle(nextSp, m.intensity, m.storyMode);
             m.feedback = null;
             this.render();
           },
@@ -2904,6 +3005,18 @@ export class StoryModalUI {
       fb.className = `math-feedback ${m.feedback.kind}`;
       fb.textContent = m.feedback.text;
       card.appendChild(fb);
+      if (m.feedback.kind === 'error' && m.intensity > -1) {
+        card.appendChild(
+          this.renderWarmupButton(lang, () => {
+            this.callbacks.onSoundClick();
+            m.overcharged = false;
+            m.intensity = -1;
+            m.riddle = this.generateSpellOrStoryRiddle(spell, -1, m.storyMode);
+            m.feedback = null;
+            this.render();
+          }),
+        );
+      }
     }
 
     const miniStartMs = performance.now();
@@ -3202,9 +3315,11 @@ export class StoryModalUI {
       this.renderSpellSelect(
         m.spellIndex,
         (idx) => {
+          const nextSp = CURRICULUM_SPELLS[idx];
           m.spellIndex = idx;
-          m.intensity = this.pacing.getIntensity(CURRICULUM_SPELLS[idx].id);
-          m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
+          m.overcharged = false;
+          m.intensity = this.pacing.getMasteryIntensity(nextSp.id, false);
+          m.riddle = this.generateSpellOrStoryRiddle(nextSp, m.intensity, m.storyMode);
           m.feedback = null;
           this.render();
         },
@@ -3215,14 +3330,15 @@ export class StoryModalUI {
 
     const bossToolbar = document.createElement('div');
     bossToolbar.className = 'spell-toolbar';
-    const bossDial = this.renderTrackPowerDial(
+    const bossDial = this.renderBattlePowerControls(
       spell,
       m.intensity,
-      (nextIdx, nextInt) => {
-        m.spellIndex = nextIdx;
+      Boolean(m.overcharged),
+      (nextOver, nextInt) => {
+        this.callbacks.onSoundClick();
+        m.overcharged = nextOver;
         m.intensity = nextInt;
-        const nextSpell = CURRICULUM_SPELLS[nextIdx];
-        m.riddle = this.generateSpellOrStoryRiddle(nextSpell, nextInt, m.storyMode);
+        m.riddle = this.generateSpellOrStoryRiddle(spell, nextInt, m.storyMode);
         m.feedback = null;
         this.render();
       },
@@ -3261,11 +3377,13 @@ export class StoryModalUI {
           affinity: bossAffinity,
           pacing: this.pacing,
           isBoss: true,
-          onSelectTrack: (idx, nextInt) => {
+          onSelectTrack: (idx) => {
             this.callbacks.onSoundClick();
+            const nextSp = CURRICULUM_SPELLS[idx];
             m.spellIndex = idx;
-            m.intensity = nextInt < 0 ? 0 : nextInt;
-            m.riddle = this.generateSpellOrStoryRiddle(CURRICULUM_SPELLS[idx], m.intensity, m.storyMode);
+            m.overcharged = false;
+            m.intensity = this.pacing.getMasteryIntensity(nextSp.id, false);
+            m.riddle = this.generateSpellOrStoryRiddle(nextSp, m.intensity, m.storyMode);
             m.feedback = null;
             this.render();
           },
@@ -3302,6 +3420,18 @@ export class StoryModalUI {
       fb.className = `math-feedback ${m.feedback.kind}`;
       fb.textContent = m.feedback.text;
       card.appendChild(fb);
+      if (m.feedback.kind === 'error' && m.intensity > -1) {
+        card.appendChild(
+          this.renderWarmupButton(lang, () => {
+            this.callbacks.onSoundClick();
+            m.overcharged = false;
+            m.intensity = -1;
+            m.riddle = this.generateSpellOrStoryRiddle(spell, -1, m.storyMode);
+            m.feedback = null;
+            this.render();
+          }),
+        );
+      }
     }
 
     const bossStartMs = performance.now();

@@ -302,6 +302,69 @@ export class AdaptivePacingEngine {
     );
   }
 
+  /**
+   * Option 1C Mastery-Based Intensity:
+   * - 0/3 or 1/3 clean solves ->  0 (Standard, exact basePower)
+   * - 2/3+ clean solves       -> +1 (Charged, scales up as you approach Mastery)
+   * Overcharge in Battle bumps +1 tier (0 -> +1, +1 -> +2) strictly within this spell!
+   * (-1 Calm warm-up is always available 1-tap if a student misses once.)
+   */
+  getMasteryIntensity(spellId: string, overcharged = false): IntensityLevel {
+    const clean = this.getSpellMastery(spellId).cleanFastSolves;
+    const base = clean >= 2 ? 1 : 0;
+    const target = overcharged ? Math.min(2, base + 1) : base;
+    return target as IntensityLevel;
+  }
+
+  /**
+   * Grants instant Mastery (3/3) when a student aces a 3-in-a-row "Challenge to Skip Ahead"
+   * on a locked Skill Tree node — cascading `trains` gold and returning newly unlocked downstream spells!
+   */
+  grantChallengeMastery(spellId: string, allSpells: readonly SpellDef[]): SolveMasteryOutcome {
+    const visible = allSpells.filter((s) => this.isSpellInGradeRange(s));
+    const beforeGraph = computeSkillGraphState(
+      visible,
+      this.learnedSpellIds,
+      this.spellRatings,
+      this.spellMastery,
+    );
+    const wasMastered = this.isSpellMastered(spellId);
+
+    this.learnedSpellIds.add(spellId);
+    if (this.spellRatings.get(spellId) === 2) {
+      this.spellRatings.set(spellId, 0);
+    }
+    const prev = this.getSpellMastery(spellId);
+    const next: SpellMasteryRecord = {
+      cleanFastSolves: Math.max(prev.cleanFastSolves, MASTERY_CLEAN_SOLVES_REQUIRED),
+      totalSolves: prev.totalSolves + MASTERY_CLEAN_SOLVES_REQUIRED,
+    };
+    this.spellMastery.set(spellId, next);
+    this.save();
+
+    const afterGraph = computeSkillGraphState(
+      visible,
+      this.learnedSpellIds,
+      this.spellRatings,
+      this.spellMastery,
+    );
+    const newlyUnlockedIds: string[] = [];
+    for (const s of visible) {
+      if (
+        beforeGraph.rpgTierById.get(s.id) === 'locked' &&
+        afterGraph.rpgTierById.get(s.id) === 'practicing'
+      ) {
+        newlyUnlockedIds.push(s.id);
+      }
+    }
+    return {
+      record: next,
+      justMastered: !wasMastered,
+      newlyUnlockedIds,
+      allLearnedMastered: this.areAllLearnedSpellsMastered(allSpells),
+    };
+  }
+
   setUnlockAllMode(on: boolean): void {
     this.unlockAllMode = on;
     this.save();
