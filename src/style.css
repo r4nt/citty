@@ -206,13 +206,18 @@ body,
 /* ====== Grimoire & Curriculum Preview Overlay ====== */
 .grimoire-overlay {
   z-index: 30;
-  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+  touch-action: auto;
+}
+
+.story-overlay {
+  padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
   touch-action: auto;
 }
 
 .grimoire-panel {
   width: min(96vw, 840px);
-  max-height: 94vh;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
   background: rgba(11, 16, 32, 0.96);
@@ -229,8 +234,9 @@ body,
 }
 
 .grimoire-panel.grimoire-wide {
-  width: min(97vw, 1580px);
-  height: min(94vh, 960px);
+  width: min(98vw, 1580px);
+  height: min(96%, 960px);
+  max-height: 100%;
 }
 
 .grimoire-header {
@@ -238,29 +244,38 @@ body,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 10px 18px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.grimoire-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
 }
 
 .grimoire-title {
   font-family: var(--font-display);
-  font-size: 1.35rem;
+  font-size: 1.25rem;
   color: var(--accent);
   letter-spacing: 0.03em;
+  line-height: 1.15;
 }
 
 .grimoire-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 4px;
+  gap: 6px;
 }
 
 .grimoire-badge {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   font-weight: 800;
-  padding: 2px 9px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: rgba(98, 255, 208, 0.14);
   border: 1px solid rgba(98, 255, 208, 0.35);
@@ -276,17 +291,23 @@ body,
 .grimoire-header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  margin-left: auto;
 }
 
 .grimoire-tabs {
   flex-shrink: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 16px;
+  gap: 6px;
+  padding: 0;
+  background: transparent;
+  border-bottom: none;
+}
+
+.grimoire-panel > .grimoire-tabs {
+  padding: 7px 14px;
   background: rgba(255, 255, 255, 0.03);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -310,9 +331,9 @@ body,
   background: rgba(255, 255, 255, 0.05);
   color: var(--text-muted);
   font-family: var(--font-body);
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 800;
-  padding: 7px 14px;
+  padding: 6px 12px;
   border-radius: 999px;
   cursor: pointer;
   white-space: nowrap;
@@ -326,7 +347,7 @@ body,
 }
 
 .grimoire-body {
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
   padding: 12px 16px 16px;
   overflow-y: auto;
@@ -338,8 +359,9 @@ body,
 
 .grimoire-body.grimoire-body-tree {
   overflow: hidden;
-  padding: 10px 14px 12px;
-  gap: 8px;
+  padding: 6px 8px;
+  gap: 6px;
+  touch-action: auto;
 }
 
 .pace-banner {
@@ -1120,22 +1142,17 @@ body,
   }
 
   .grimoire-title {
-    font-size: 1.1rem;
-  }
-
-  .grimoire-panel.grimoire-wide {
-    width: 99vw;
-    height: 95vh;
-    border-radius: 14px;
+    font-size: 1.05rem;
   }
 
   .grimoire-header {
-    padding: 8px 12px;
+    padding: 6px 8px;
+    gap: 6px;
   }
 
-  .grimoire-tabs {
-    padding: 6px 10px;
-    gap: 6px;
+  .grimoire-header .icon-btn {
+    padding: 5px 9px;
+    font-size: 0.78rem;
   }
 
   .grimoire-tab {
@@ -1150,6 +1167,111 @@ body,
   .rpg-leg-chip {
     font-size: 0.72rem;
     padding: 2px 7px;
+  }
+}
+
+/* Mobile portrait & landscape full-bleed RPG Skill Tree with zero top/bottom waste */
+@media (max-width: 900px), (max-height: 620px) {
+  .overlay.grimoire-overlay-tree {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .grimoire-panel.grimoire-wide {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    border-radius: 0;
+    border: none;
+  }
+
+  .grimoire-panel.grimoire-wide .grimoire-header {
+    padding: 4px 8px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .grimoire-panel.grimoire-wide .grimoire-title-wrap {
+    display: none;
+  }
+
+  .grimoire-panel.grimoire-wide .grimoire-header-compact .grimoire-meta {
+    display: none;
+  }
+
+  .grimoire-panel.grimoire-wide .grimoire-header-compact .grimoire-title {
+    font-size: 0.96rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .grimoire-panel.grimoire-wide .grimoire-header-compact > div:first-child {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .grimoire-panel.grimoire-wide .grimoire-header .icon-btn {
+    padding: 5px 9px;
+    font-size: 0.78rem;
+  }
+
+  .grimoire-panel.grimoire-wide .grimoire-tab {
+    padding: 5px 10px;
+    font-size: 0.78rem;
+  }
+
+  .grimoire-body.grimoire-body-tree {
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .skill-graph-shell {
+    gap: 4px;
+  }
+
+  .skill-graph-viewport {
+    border-radius: 10px;
+    padding: 4px;
+  }
+
+  .graph-inspector {
+    padding: 7px 9px;
+    gap: 6px;
+    border-radius: 11px;
+    max-height: 46%;
+  }
+
+  .graph-inspector-info {
+    flex: 1 1 100%;
+    gap: 2px;
+  }
+
+  .graph-inspector-title {
+    font-size: 0.9rem;
+    gap: 5px;
+  }
+
+  .graph-inspector-topic {
+    font-size: 0.75rem;
+  }
+
+  .graph-inspector-edges {
+    font-size: 0.72rem;
+  }
+
+  .graph-inspector-actions {
+    width: 100%;
+    gap: 5px;
+  }
+
+  .graph-inspector-actions .mini-btn {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+
+  .rpg-zoom-fab {
+    right: 8px;
+    bottom: 8px;
   }
 }
 
@@ -1190,10 +1312,15 @@ body,
 .overlay {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
   display: grid;
   place-items: center;
   background: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(6px);
+  overflow: hidden;
   z-index: 20;
 }
 
@@ -1885,32 +2012,80 @@ body,
   font-size: 0.78rem;
 }
 
-.skill-graph-viewport {
-  flex: 1;
-  min-height: 280px;
+.skill-graph-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
   width: 100%;
+  display: flex;
+}
+
+.skill-graph-viewport {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
   overflow: auto;
   border-radius: 14px;
   background: radial-gradient(circle at 50% 8%, rgba(28, 40, 74, 0.9), rgba(7, 11, 24, 0.98));
   border: 1px solid rgba(255, 255, 255, 0.14);
-  padding: 8px;
+  padding: 6px;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  overscroll-behavior: contain;
   cursor: grab;
   user-select: none;
 }
 
-.skill-graph-viewport.fit-mode {
-  overflow-x: hidden;
-  overflow-y: auto;
+.rpg-zoom-fab {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(11, 16, 32, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
 }
 
-@media (max-width: 680px) {
-  .skill-graph-viewport.fit-mode {
-    overflow-x: auto;
-  }
-  .rpg-skill-tree-svg.fit-width.multi-pillar {
-    min-width: 780px;
-  }
+.rpg-zoom-btn {
+  appearance: none;
+  min-width: 34px;
+  height: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #f1f5f9;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+.rpg-zoom-btn:hover,
+.rpg-zoom-btn:active {
+  background: rgba(56, 189, 248, 0.24);
+  color: #fff;
+}
+
+.rpg-zoom-fit-btn {
+  min-width: 46px;
+  font-size: 0.76rem;
+  color: #93c5fd;
+}
+
+.rpg-zoom-fit-btn.is-fit {
+  background: rgba(56, 189, 248, 0.18);
+  color: #e0f2fe;
 }
 
 .skill-graph-viewport.panning {
@@ -2143,7 +2318,10 @@ body,
 }
 
 .graph-inspector {
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  max-height: 46%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -2151,13 +2329,12 @@ body,
   gap: 10px;
   padding: 10px 14px;
   border-radius: 14px;
-  background: rgba(18, 26, 48, 0.9);
-  border: 1px solid rgba(98, 255, 208, 0.32);
+  background: rgba(18, 26, 48, 0.94);
+  border: 1px solid rgba(98, 255, 208, 0.36);
 }
 
-.graph-inspector.compact {
-  padding: 7px 14px;
-  border-color: rgba(148, 163, 184, 0.22);
+.graph-inspector.is-empty {
+  display: none;
 }
 
 .graph-inspector-hint {

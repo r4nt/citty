@@ -150,15 +150,16 @@ export class CurriculumPreviewUI {
     closeBtn.addEventListener('click', () => this.close());
 
     headerActions.append(this.settingsBtn, this.langBtn, closeBtn);
-    header.append(titleWrap, headerActions);
 
     this.tabsEl = document.createElement('div');
     this.tabsEl.className = 'grimoire-tabs';
 
+    header.append(titleWrap, this.tabsEl, headerActions);
+
     this.bodyEl = document.createElement('div');
     this.bodyEl.className = 'grimoire-body';
 
-    panel.append(header, this.tabsEl, this.bodyEl);
+    panel.append(header, this.bodyEl);
     this.overlay.appendChild(panel);
     parent.appendChild(this.overlay);
 
@@ -310,6 +311,7 @@ export class CurriculumPreviewUI {
     // Clean sizing: Full wide canvas for RPG Skill Tree; crisp medium for Town Map / Settings / Spell views
     const isTreeView = !this.showSettings && this.subView === 'none' && this.activeTab === 'graph';
     const isMapView = !this.showSettings && this.subView === 'none' && this.activeTab === 'map';
+    this.overlay.classList.toggle('grimoire-overlay-tree', isTreeView);
     this.panelEl.classList.toggle('grimoire-wide', isTreeView);
     this.panelEl.classList.toggle('grimoire-medium', isMapView || this.showSettings);
     this.bodyEl.classList.toggle('grimoire-body-tree', isTreeView);

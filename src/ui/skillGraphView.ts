@@ -308,20 +308,204 @@ export function renderInteractiveSkillGraph(
 
   const layout: SkillGraphLayout = computeSkillGraphLayout(spells, globalIndexById);
 
+  const stage = document.createElement('div');
+  stage.className = 'skill-graph-stage';
+
   const viewport = document.createElement('div');
   viewport.className = 'skill-graph-viewport rpg-tree-viewport';
-  root.appendChild(viewport);
+  stage.appendChild(viewport);
+
+  // Floating translucent zoom pill overlaid inside the canvas corner (0px top/bottom chrome waste!)
+  const zoomFab = document.createElement('div');
+  zoomFab.className = 'rpg-zoom-fab';
+  zoomFab.setAttribute('role', 'group');
+  zoomFab.setAttribute('aria-label', lang === 'de' ? 'Zoom-Steuerung' : 'Zoom controls');
+
+  const zoomOutBtn = document.createElement('button');
+  zoomOutBtn.type = 'button';
+  zoomOutBtn.className = 'rpg-zoom-btn';
+  zoomOutBtn.dataset.zoom = 'out';
+  zoomOutBtn.textContent = '−';
+  zoomOutBtn.setAttribute('aria-label', lang === 'de' ? 'Verkleinern' : 'Zoom out');
+
+  const zoomFitBtn = document.createElement('button');
+  zoomFitBtn.type = 'button';
+  zoomFitBtn.className = 'rpg-zoom-btn rpg-zoom-fit-btn';
+  zoomFitBtn.dataset.zoom = 'fit';
+  zoomFitBtn.textContent = 'Fit';
+  zoomFitBtn.setAttribute('aria-label', lang === 'de' ? 'Ansicht anpassen' : 'Fit or reset zoom');
+
+  const zoomInBtn = document.createElement('button');
+  zoomInBtn.type = 'button';
+  zoomInBtn.className = 'rpg-zoom-btn';
+  zoomInBtn.dataset.zoom = 'in';
+  zoomInBtn.textContent = '+';
+  zoomInBtn.setAttribute('aria-label', lang === 'de' ? 'Vergrößern' : 'Zoom in');
+
+  zoomFab.append(zoomOutBtn, zoomFitBtn, zoomInBtn);
+  stage.appendChild(zoomFab);
+  root.appendChild(stage);
 
   const inspector = document.createElement('div');
-  inspector.className = 'graph-inspector';
+  inspector.className = 'graph-inspector is-empty';
   root.appendChild(inspector);
 
-  const getEffectiveZoom = (): number => {
-    const svg = viewport.querySelector<SVGSVGElement>('svg');
-    if (svg && svg.clientWidth > 0) return svg.clientWidth / Math.max(1, layout.width);
-    const availW = viewport.clientWidth > 80 ? viewport.clientWidth - 20 : layout.width;
-    return Math.min(1.15, availW / Math.max(1, layout.width));
+  const MAX_ZOOM = 2.4;
+  const getFitZoom = (): number => {
+    const availW = viewport.clientWidth > 80 ? viewport.clientWidth - 12 : Math.min(window.innerWidth || layout.width, layout.width) - 16;
+    return Math.min(1.15, Math.max(0.28, availW / Math.max(1, layout.width)));
   };
+  const getMinZoom = (): number => Math.min(0.35, getFitZoom());
+
+  // Desktop starts at fit-width; narrow mobile screens start at a comfortable readable zoom (and can pinch out to Fit or in to 2.4x!)
+  const isNarrowViewport = (): boolean => {
+    const w = viewport.clientWidth > 80 ? viewport.clientWidth : window.innerWidth || 1024;
+    return w < 720;
+  };
+
+  let currentZoom = isNarrowViewport() ? Math.max(getFitZoom(), 0.78) : getFitZoom();
+
+  const updateZoomLabel = (): void => {
+    const fitZ = getFitZoom();
+    const isAtFit = Math.abs(currentZoom - fitZ) < 0.04;
+    zoomFitBtn.textContent = isAtFit ? 'Fit' : `${Math.round(currentZoom * 100)}%`;
+    zoomFitBtn.classList.toggle('is-fit', isAtFit);
+  };
+
+  const applySvgZoomSize = (): void => {
+    const svg = viewport.querySelector<SVGSVGElement>('svg');
+    if (!svg) return;
+    const w = Math.max(160, Math.round(layout.width * currentZoom));
+    const h = Math.max(120, Math.round(layout.height * currentZoom));
+    svg.style.width = `${w}px`;
+    svg.style.height = `${h}px`;
+    svg.style.maxWidth = 'none';
+    updateZoomLabel();
+  };
+
+  const setZoom = (nextZoom: number, anchorClientX?: number, anchorClientY?: number): void => {
+    const clamped = Math.max(getMinZoom(), Math.min(MAX_ZOOM, nextZoom));
+    const prevZoom = currentZoom;
+    if (Math.abs(clamped - prevZoom) < 0.002) {
+      applySvgZoomSize();
+      return;
+    }
+
+    const rect = viewport.getBoundingClientRect();
+    const localX =
+      anchorClientX !== undefined && rect.width > 0
+        ? anchorClientX - rect.left
+        : viewport.clientWidth / 2;
+    const localY =
+      anchorClientY !== undefined && rect.height > 0
+        ? anchorClientY - rect.top
+        : viewport.clientHeight / 2;
+
+    const treeX = (viewport.scrollLeft + localX) / Math.max(0.01, prevZoom);
+    const treeY = (viewport.scrollTop + localY) / Math.max(0.01, prevZoom);
+
+    currentZoom = clamped;
+    applySvgZoomSize();
+
+    viewport.scrollLeft = Math.max(0, treeX * currentZoom - localX);
+    viewport.scrollTop = Math.max(0, treeY * currentZoom - localY);
+  };
+
+  zoomOutBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setZoom(currentZoom / 1.25);
+  });
+  zoomInBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setZoom(currentZoom * 1.25);
+  });
+  zoomFitBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const fitZ = getFitZoom();
+    if (Math.abs(currentZoom - fitZ) < 0.04) {
+      setZoom(Math.max(1.0, fitZ * 1.8));
+    } else {
+      setZoom(fitZ);
+      if (typeof viewport.scrollTo === 'function') {
+        viewport.scrollTo({ left: 0, top: viewport.scrollTop, behavior: 'smooth' });
+      } else {
+        viewport.scrollLeft = 0;
+      }
+    }
+  });
+
+  // Two-finger pinch-to-zoom on touchscreens!
+  let pinchActive = false;
+  let pinchStartDist = 0;
+  let pinchStartZoom = currentZoom;
+  let pinchAnchorTreeX = 0;
+  let pinchAnchorTreeY = 0;
+  let justPinchedUntil = 0;
+
+  const touchDist = (t1: Touch, t2: Touch): number =>
+    Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+  viewport.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length === 2) {
+        pinchActive = true;
+        const [t1, t2] = [e.touches[0], e.touches[1]];
+        pinchStartDist = Math.max(10, touchDist(t1, t2));
+        pinchStartZoom = currentZoom;
+        const rect = viewport.getBoundingClientRect();
+        const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
+        const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
+        pinchAnchorTreeX = (viewport.scrollLeft + midX) / Math.max(0.01, currentZoom);
+        pinchAnchorTreeY = (viewport.scrollTop + midY) / Math.max(0.01, currentZoom);
+      }
+    },
+    { passive: true },
+  );
+
+  viewport.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!pinchActive || e.touches.length !== 2) return;
+      e.preventDefault();
+      const [t1, t2] = [e.touches[0], e.touches[1]];
+      const dist = Math.max(10, touchDist(t1, t2));
+      const scale = dist / pinchStartDist;
+      const nextZoom = Math.max(getMinZoom(), Math.min(MAX_ZOOM, pinchStartZoom * scale));
+      currentZoom = nextZoom;
+      applySvgZoomSize();
+      const rect = viewport.getBoundingClientRect();
+      const midX = (t1.clientX + t2.clientX) / 2 - rect.left;
+      const midY = (t1.clientY + t2.clientY) / 2 - rect.top;
+      viewport.scrollLeft = Math.max(0, pinchAnchorTreeX * currentZoom - midX);
+      viewport.scrollTop = Math.max(0, pinchAnchorTreeY * currentZoom - midY);
+      justPinchedUntil = performance.now() + 260;
+    },
+    { passive: false },
+  );
+
+  const endPinch = (e: TouchEvent) => {
+    if (pinchActive && e.touches.length < 2) {
+      pinchActive = false;
+      justPinchedUntil = performance.now() + 260;
+    }
+  };
+  viewport.addEventListener('touchend', endPinch, { passive: true });
+  viewport.addEventListener('touchcancel', endPinch, { passive: true });
+
+  // Ctrl/Cmd + Mouse Wheel / Trackpad pinch zoom on desktop!
+  viewport.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      const factor = Math.exp(-e.deltaY * 0.004);
+      setZoom(currentZoom * factor, e.clientX, e.clientY);
+    },
+    { passive: false },
+  );
+
+  const getEffectiveZoom = (): number => currentZoom;
 
   // Smooth click-and-drag panning on the skill tree viewport!
   let panActive = false;
@@ -369,7 +553,12 @@ export function renderInteractiveSkillGraph(
     const cy = (nl.y + nl.height / 2) * effZoom;
     const targetLeft = Math.max(0, cx - viewport.clientWidth / 2);
     const targetTop = Math.max(0, cy - viewport.clientHeight / 2);
-    viewport.scrollTo({ left: targetLeft, top: targetTop, behavior: 'smooth' });
+    if (typeof viewport.scrollTo === 'function') {
+      viewport.scrollTo({ left: targetLeft, top: targetTop, behavior: 'smooth' });
+    } else {
+      viewport.scrollLeft = targetLeft;
+      viewport.scrollTop = targetTop;
+    }
   };
 
   /** Smooth top-down RPG skill-tree branch connector (bottom-center of parent -> top-center of child). */
@@ -578,10 +767,13 @@ export function renderInteractiveSkillGraph(
       })
       .join('');
 
-    viewport.classList.add('fit-mode');
-    const maxFitW = Math.round(layout.width * 1.15);
+    const prevScrollLeft = viewport.scrollLeft;
+    const prevScrollTop = viewport.scrollTop;
+
     const multiCls = layout.pillars.length > 2 ? 'multi-pillar' : '';
-    const svgSizeAttrs = `class="skill-graph-svg rpg-skill-tree-svg fit-width ${multiCls}" style="width:100%;max-width:${maxFitW}px;height:auto;"`;
+    const initW = Math.max(160, Math.round(layout.width * currentZoom));
+    const initH = Math.max(120, Math.round(layout.height * currentZoom));
+    const svgSizeAttrs = `class="skill-graph-svg rpg-skill-tree-svg ${multiCls}" style="width:${initW}px;height:${initH}px;max-width:none;"`;
 
     viewport.innerHTML = `
       <svg ${svgSizeAttrs} viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="Interactive RPG Skill Tree">
@@ -621,15 +813,23 @@ export function renderInteractiveSkillGraph(
       </svg>
     `;
 
+    viewport.scrollLeft = prevScrollLeft;
+    viewport.scrollTop = prevScrollTop;
+
+    updateZoomLabel();
+
     // Bind node click & double-click events!
     viewport.querySelectorAll<SVGGElement>('.svg-graph-node').forEach((gEl) => {
       gEl.addEventListener('click', (ev) => {
-        if (panMoved) return;
+        if (panMoved || performance.now() < justPinchedUntil) return;
         ev.stopPropagation();
         const sid = gEl.dataset.spellId ?? null;
         selectedId = selectedId === sid ? null : sid;
         renderSvg();
         renderInspector();
+        if (selectedId) {
+          requestAnimationFrame(() => scrollNodeIntoView(selectedId!));
+        }
       });
       gEl.addEventListener('dblclick', (ev) => {
         ev.stopPropagation();
@@ -645,7 +845,7 @@ export function renderInteractiveSkillGraph(
       });
     });
     viewport.querySelector('svg')?.addEventListener('click', () => {
-      if (panMoved) return;
+      if (panMoved || performance.now() < justPinchedUntil) return;
       if (selectedId !== null) {
         selectedId = null;
         renderSvg();
@@ -656,13 +856,10 @@ export function renderInteractiveSkillGraph(
 
   const renderInspector = (): void => {
     inspector.innerHTML = '';
-    inspector.classList.toggle('compact', !selectedId);
+    const isEmpty = !selectedId;
+    inspector.classList.toggle('is-empty', isEmpty);
+    inspector.classList.toggle('compact', isEmpty);
     if (!selectedId) {
-      inspector.innerHTML = `<div class="graph-inspector-hint">${
-        lang === 'de'
-          ? '👆 Tippe einen Zauber an für Details & Start · Doppelklick startet sofort · Ziehen verschiebt den Baum'
-          : '👆 Click any skill node for details & actions · Double-click to launch · Drag background to pan'
-      }</div>`;
       return;
     }
 
@@ -824,6 +1021,16 @@ export function renderInteractiveSkillGraph(
 
   renderSvg();
   renderInspector();
+
+  // After DOM mount, calibrate exact fit/readable zoom from real viewport width!
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      if (viewport.clientWidth <= 80) return;
+      const fitZ = getFitZoom();
+      currentZoom = isNarrowViewport() ? Math.max(fitZ, 0.78) : fitZ;
+      applySvgZoomSize();
+    });
+  }
 
   return root;
 }

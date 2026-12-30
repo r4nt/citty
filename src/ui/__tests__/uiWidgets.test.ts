@@ -351,19 +351,32 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     preview.open();
     expect(preview.isOpened()).toBe(true);
     const grimoireEl = document.getElementById('grimoire-overlay')!;
+    expect(grimoireEl.classList.contains('grimoire-overlay-tree')).toBe(true);
     expect(grimoireEl.querySelector('.grimoire-panel.grimoire-wide')).not.toBeNull();
     expect(grimoireEl.querySelector('.grimoire-body.grimoire-body-tree')).not.toBeNull();
+    expect(grimoireEl.querySelector('.grimoire-header .grimoire-tabs')).not.toBeNull();
     expect(grimoireEl.querySelector('.rpg-skill-tree-svg')).not.toBeNull();
     expect(grimoireEl.querySelector('.rpg-tree-toolbar')).toBeNull();
     expect(grimoireEl.querySelector('.rpg-ready-strip')).toBeNull();
+    // Zero bottom waste when no node is selected!
+    expect(grimoireEl.querySelector('.graph-inspector.is-empty')).not.toBeNull();
+    // Floating zoom controls resize the vector SVG cleanly!
+    const treeSvg = grimoireEl.querySelector<SVGSVGElement>('.rpg-skill-tree-svg')!;
+    const widthBeforeZoom = parseFloat(treeSvg.style.width);
+    grimoireEl.querySelector<HTMLButtonElement>('[data-zoom="in"]')!.click();
+    const widthAfterZoomIn = parseFloat(treeSvg.style.width);
+    expect(widthAfterZoomIn).toBeGreaterThan(widthBeforeZoom);
+    grimoireEl.querySelector<HTMLButtonElement>('[data-zoom="out"]')!.click();
+    expect(parseFloat(treeSvg.style.width)).toBeLessThan(widthAfterZoomIn);
     expect(grimoireEl.querySelectorAll('.rpg-node-practicing').length).toBeGreaterThan(0);
     expect(grimoireEl.querySelectorAll('.rpg-node-locked').length).toBeGreaterThan(0);
     expect(grimoireEl.querySelectorAll('.svg-graph-node').length).toBe(CURRICULUM_SPELLS.length);
 
-    // Clicking a practicing node shows Learn + Master Now + Track badge!
+    // Clicking a practicing node shows Learn + Master Now + Track badge (and un-hides the bottom inspector)!
     grimoireEl
       .querySelector<SVGGElement>('g.svg-graph-node.rpg-node-practicing')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(grimoireEl.querySelector('.graph-inspector.is-empty')).toBeNull();
     expect(grimoireEl.querySelector('.graph-inspector .mini-btn-primary')).not.toBeNull();
     expect(grimoireEl.querySelector('.graph-inspector .rpg-master-now-btn')).not.toBeNull();
     expect(grimoireEl.querySelector('.graph-inspector .rpg-track-badge')).not.toBeNull();

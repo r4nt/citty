@@ -1072,10 +1072,10 @@ export class StoryModalUI {
     this.activeInput = null;
   }
 
-  private buildHeader(titleText: string, allowClose: boolean): HTMLElement {
+  private buildHeader(titleText: string, allowClose: boolean, compactTree = false): HTMLElement {
     const lang = getLang();
     const header = document.createElement('div');
-    header.className = 'grimoire-header';
+    header.className = compactTree ? 'grimoire-header grimoire-header-compact' : 'grimoire-header';
 
     const titleWrap = document.createElement('div');
     const h = document.createElement('h2');
@@ -1234,10 +1234,9 @@ export class StoryModalUI {
     this.disposeInput();
     this.panel.innerHTML = '';
     if (!this.mode) return;
-    this.panel.classList.toggle(
-      'grimoire-wide',
-      this.mode.kind === 'teacher' && this.mode.stage === 'choose',
-    );
+    const isTeacherTree = this.mode.kind === 'teacher' && this.mode.stage === 'choose';
+    this.overlay.classList.toggle('grimoire-overlay-tree', isTeacherTree);
+    this.panel.classList.toggle('grimoire-wide', isTeacherTree);
 
     switch (this.mode.kind) {
       case 'prologue':
@@ -1627,7 +1626,11 @@ export class StoryModalUI {
     const lang = getLang();
     const spell = CURRICULUM_SPELLS[m.spellIndex];
     this.panel.appendChild(
-      this.buildHeader(`${pick(m.teacherName, lang)} · ${pick(m.teacherShop, lang)}`, true),
+      this.buildHeader(
+        `${pick(m.teacherName, lang)} · ${pick(m.teacherShop, lang)}`,
+        true,
+        m.stage === 'choose',
+      ),
     );
 
     const body = document.createElement('div');
