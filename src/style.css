@@ -347,7 +347,7 @@ body,
 }
 
 .grimoire-body {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-height: 0;
   padding: 12px 16px 16px;
   overflow-y: auto;
@@ -358,6 +358,7 @@ body,
 }
 
 .grimoire-body.grimoire-body-tree {
+  flex: 1 1 0;
   overflow: hidden;
   padding: 6px 8px;
   gap: 6px;
@@ -1170,10 +1171,65 @@ body,
   }
 }
 
-/* Mobile portrait & landscape full-bleed RPG Skill Tree with zero top/bottom waste */
+/* Mobile portrait & landscape compact modals & full-bleed RPG Skill Tree */
 @media (max-width: 900px), (max-height: 620px) {
+  .grimoire-overlay,
+  .story-overlay {
+    padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right))
+      max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+  }
+
   .overlay.grimoire-overlay-tree {
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .grimoire-panel,
+  .story-panel {
+    width: 100%;
+    max-height: 100%;
+    border-radius: 14px;
+  }
+
+  .grimoire-panel .grimoire-header {
+    padding: 5px 8px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .grimoire-panel .grimoire-meta {
+    display: none;
+  }
+
+  .grimoire-panel .grimoire-title {
+    font-size: 0.98rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .grimoire-panel .grimoire-header .icon-btn {
+    padding: 5px 9px;
+    font-size: 0.78rem;
+  }
+
+  .grimoire-panel .grimoire-tab {
+    padding: 5px 9px;
+    font-size: 0.76rem;
+  }
+
+  .grimoire-panel:not(.grimoire-wide) .grimoire-title-wrap {
+    display: none;
+  }
+
+  .grimoire-panel .grimoire-body {
+    padding: 8px 10px 12px;
+    gap: 8px;
+  }
+
+  .grimoire-panel .spell-stage-card {
+    padding: 10px 11px;
+    gap: 8px;
+    border-radius: 14px;
   }
 
   .grimoire-panel.grimoire-wide {
@@ -1208,16 +1264,6 @@ body,
   .grimoire-panel.grimoire-wide .grimoire-header-compact > div:first-child {
     min-width: 0;
     overflow: hidden;
-  }
-
-  .grimoire-panel.grimoire-wide .grimoire-header .icon-btn {
-    padding: 5px 9px;
-    font-size: 0.78rem;
-  }
-
-  .grimoire-panel.grimoire-wide .grimoire-tab {
-    padding: 5px 10px;
-    font-size: 0.78rem;
   }
 
   .grimoire-body.grimoire-body-tree {
