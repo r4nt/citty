@@ -2,18 +2,27 @@ import { recordPlayEvent } from '../game/telemetry';
 import { Lang, pick } from '../i18n/strings';
 import {
   applyOperationToBothSides,
+  applyOperationToSide,
   BalanceOp,
+  BalanceTrayCard,
+  clickSingleTile,
   combineTwoTiles,
+  computeScaleTilt,
   createEquationState,
   EqSide,
   EquationState,
+  flipTrayCard,
+  formatBalanceOpLabel,
   formatTile,
+  formatTrayCard,
+  generateBalanceTrayCards,
   getCombineChallenge,
   getEquationStepHint,
   getGuidedCoachStep,
   getSingleTileChallenge,
   GuidedCoachStep,
   isEquationSolved,
+  isRemovableZeroTile,
   parseAndValidateUserEquation,
   parseRatInput,
   rat,
@@ -99,6 +108,10 @@ export function createEquationSolverWidget(
   let activeOp: BalanceOp | null = null;
   let opValueText = '';
   let opIsX = false;
+  let showCustomOp = false;
+  let lastRenderedAngle = 0;
+  const trayOpOverrides = new Map<string, BalanceOp>();
+  let activeDragCleanup: (() => void) | null = null;
   let feedback: { kind: 'error' | 'info' | 'success'; text: string } | null = null;
   let pendingChallenge: TileResolutionChallenge | null = null;
   let resSlot1 = '';
@@ -108,12 +121,67 @@ export function createEquationSolverWidget(
   let submitted = false;
   let guidedOn = isTeacherDemo || Boolean(spec.autoGuided);
 
+  const getCurrentTrayCards = (): BalanceTrayCard[] => {
+    const base = generateBalanceTrayCards(state);
+    return base.map((c) => {
+      const override = trayOpOverrides.get(c.id);
+      if (!override) return c;
+      const validForFamily =
+        c.family === 'addsub'
+          ? override === 'add' || override === 'sub'
+          : override === 'div' || override === 'mul';
+      return validForFamily ? { ...c, op: override } : c;
+    });
+  };
+
+  const handleFlipCard = (cardId: string) => {
+    if (submitted || solvedReady) return;
+    const card = getCurrentTrayCards().find((c) => c.id === cardId);
+    if (!card) return;
+    const flipped = flipTrayCard(card);
+    trayOpOverrides.set(card.id, flipped.op);
+    render();
+  };
+
+  const handleDropCardOnSide = (
+    side: EqSide,
+    op: BalanceOp,
+    val: ReturnType<typeof rat>,
+    isXTerm: boolean,
+  ) => {
+    if (submitted || solvedReady) return;
+    clearPendingChallenge();
+    selectedTile = null;
+    const res = applyOperationToSide(state, side, op, val, isXTerm);
+    if (res.ok) {
+      if (res.outcome === 'applied') {
+        trayOpOverrides.clear();
+      }
+      feedback = res.message
+        ? { kind: res.outcome === 'applied' ? 'success' : 'info', text: pick(res.message, lang) }
+        : null;
+      render();
+      triggerSolvedIfDone();
+    } else {
+      recordPlayEvent({
+        type: 'widget_event',
+        widget: 'equation',
+        action: 'error',
+        detail: `drop:${side}:${op}`,
+      });
+      feedback = res.message ? { kind: 'error', text: pick(res.message, lang) } : null;
+      render();
+    }
+  };
+
   const resetDemo = () => {
     state = createEquationState(spec);
     selectedTile = null;
     activeOp = null;
     opValueText = '';
     opIsX = false;
+    showCustomOp = false;
+    trayOpOverrides.clear();
     feedback = null;
     clearPendingChallenge();
     solvedReady = false;
@@ -135,6 +203,7 @@ export function createEquationSolverWidget(
         resSlot2,
         resActiveSlot,
         solvedReady,
+        trayCards: getCurrentTrayCards(),
       },
       isTeacherDemo,
     );
@@ -144,7 +213,11 @@ export function createEquationSolverWidget(
     const coach = getCoachStep();
     const act = coach?.demoAction;
     if (!act) return;
-    if (act.kind === 'set-op') {
+    if (act.kind === 'flip-card') {
+      handleFlipCard(act.cardId);
+    } else if (act.kind === 'drop-card') {
+      handleDropCardOnSide(act.side, act.op, act.val, act.isXTerm);
+    } else if (act.kind === 'set-op') {
       activeOp = act.op;
       if (act.op === 'div' || act.op === 'mul') opIsX = false;
       render();
@@ -491,6 +564,21 @@ export function createEquationSolverWidget(
 
   const handleTileClick = (side: EqSide, tileId: string) => {
     if (submitted || solvedReady) return;
+    if (state.pendingSideOp) {
+      const p = state.pendingSideOp;
+      const lbl = formatBalanceOpLabel(p.op, p.val, p.isXTerm);
+      const otherDe = p.appliedSide === 'left' ? 'rechte' : 'linke';
+      const otherEn = p.appliedSide === 'left' ? 'right' : 'left';
+      feedback = {
+        kind: 'info',
+        text:
+          lang === 'de'
+            ? `⚖️ Bring erst die Waage ins Gleichgewicht! Ziehe „${lbl}“ auf die ${otherDe} Seite (oder tippe Rückgängig).`
+            : `⚖️ Balance the scale first! Drag “${lbl}” onto the ${otherEn} pan (or tap Undo).`,
+      };
+      render();
+      return;
+    }
     const tile = state[side].find((t) => t.id === tileId);
     if (!tile) return;
 
@@ -499,8 +587,9 @@ export function createEquationSolverWidget(
       clearPendingChallenge();
     }
 
-    // 1. Clicking a bracket, division, or multiplication tile asks the student to enter the computed result!
+    // 1. Clicking a removable `+ 0`, bracket, division, or multiplication tile!
     if (
+      isRemovableZeroTile(state[side], tile) ||
       tile.kind === 'bracket' ||
       tile.kind === 'div' ||
       tile.kind === 'div-bracket' ||
@@ -509,7 +598,17 @@ export function createEquationSolverWidget(
     ) {
       const chRes = getSingleTileChallenge(state, side, tileId);
       if (chRes.ok) {
-        openChallenge(chRes.challenge);
+        if ('autoZero' in chRes && chRes.autoZero) {
+          const res = clickSingleTile(state, side, tileId);
+          selectedTile = null;
+          feedback = res.message ? { kind: 'success', text: pick(res.message, lang) } : null;
+          render();
+          triggerSolvedIfDone();
+          return;
+        }
+        if ('challenge' in chRes) {
+          openChallenge(chRes.challenge);
+        }
       }
       return;
     }
@@ -521,8 +620,8 @@ export function createEquationSolverWidget(
         kind: 'info',
         text:
           lang === 'de'
-            ? 'Klicke eine zweite passende Kachel auf derselben Seite — dann gib das Ergebnis ein!'
-            : 'Click a second matching tile on the same side — then enter the result!',
+            ? 'Klicke eine zweite passende Kachel auf derselben Seite!'
+            : 'Click a second matching tile on the same side!',
       };
       render();
       return;
@@ -548,7 +647,10 @@ export function createEquationSolverWidget(
       render();
       return;
     }
-    if ('autoDropZero' in combRes && combRes.autoDropZero) {
+    if (
+      ('autoDropZero' in combRes && combRes.autoDropZero) ||
+      ('autoZero' in combRes && combRes.autoZero)
+    ) {
       const drop = combineTwoTiles(state, side, selectedTile.id, tileId);
       selectedTile = null;
       feedback = drop.message ? { kind: 'success', text: pick(drop.message, lang) } : null;
@@ -684,44 +786,47 @@ export function createEquationSolverWidget(
       return;
     }
 
-    // Phase 2 keyboard shortcuts for fast desktop solving!
+    // Phase 2 keyboard shortcuts for fast desktop solving (auto-opens Custom panel if typing an op!)
     if (e.key === 'Enter') {
       e.preventDefault();
       e.stopPropagation();
       if (solvedReady) {
         confirmSolved();
-      } else {
+      } else if (showCustomOp) {
         handleApplyOp();
       }
     } else if (solvedReady) {
       return;
-    } else if (e.key === 'Backspace') {
+    } else if (e.key === 'Backspace' && showCustomOp) {
       e.preventDefault();
       e.stopPropagation();
       opValueText = opValueText.slice(0, -1);
       render();
-    } else if (/^[0-9]$/.test(e.key)) {
+    } else if (/^[0-9]$/.test(e.key) && showCustomOp) {
       e.preventDefault();
       e.stopPropagation();
       if (opValueText.length < 7) opValueText += e.key;
       render();
-    } else if (e.key === '+') {
+    } else if (e.key === '+' && !state.pendingSideOp && !isTeacherDemo) {
       e.preventDefault();
       e.stopPropagation();
+      showCustomOp = true;
       activeOp = 'add';
       render();
-    } else if (e.key === '-') {
+    } else if (e.key === '-' && !state.pendingSideOp && !isTeacherDemo) {
       e.preventDefault();
       e.stopPropagation();
+      showCustomOp = true;
       if (opValueText === '' && (activeOp === 'mul' || activeOp === 'div')) {
         opValueText = '-';
       } else {
         activeOp = 'sub';
       }
       render();
-    } else if (e.key === '/') {
+    } else if (e.key === '/' && !state.pendingSideOp && !isTeacherDemo) {
       e.preventDefault();
       e.stopPropagation();
+      showCustomOp = true;
       if (opValueText.length > 0 && opValueText !== '-' && !opValueText.includes('/') && !opValueText.includes('.') && !opValueText.includes(',') && opValueText.length < 7) {
         opValueText += '/';
       } else {
@@ -729,26 +834,28 @@ export function createEquationSolverWidget(
         opIsX = false;
       }
       render();
-    } else if (e.key === '.' || e.key === ',') {
+    } else if ((e.key === '.' || e.key === ',') && showCustomOp) {
       e.preventDefault();
       e.stopPropagation();
       if (!opValueText.includes('/') && !opValueText.includes('.') && !opValueText.includes(',') && opValueText.length < 7) {
         opValueText = opValueText === '' || opValueText === '-' ? `${opValueText}0${e.key}` : `${opValueText}${e.key}`;
       }
       render();
-    } else if (e.key === ':') {
+    } else if (e.key === ':' && !state.pendingSideOp && !isTeacherDemo) {
       e.preventDefault();
       e.stopPropagation();
+      showCustomOp = true;
       activeOp = 'div';
       opIsX = false;
       render();
-    } else if (e.key === '*') {
+    } else if (e.key === '*' && !state.pendingSideOp && !isTeacherDemo) {
       e.preventDefault();
       e.stopPropagation();
+      showCustomOp = true;
       activeOp = 'mul';
       opIsX = false;
       render();
-    } else if (e.key === 'x' || e.key === 'X') {
+    } else if ((e.key === 'x' || e.key === 'X') && showCustomOp) {
       e.preventDefault();
       e.stopPropagation();
       if (activeOp === 'add' || activeOp === 'sub') {
@@ -985,13 +1092,39 @@ export function createEquationSolverWidget(
       wrap.appendChild(coachCard);
     }
 
-    // Visual Balance Scale with clickable Term Tiles!
+    // Visual Roberval Balance Scale (two horizontal pans + animated SVG beam & fulcrum underneath!)
+    const tilt = computeScaleTilt(state);
+    const pendingOp = state.pendingSideOp ?? null;
+    const neededSide: EqSide | null = pendingOp
+      ? pendingOp.appliedSide === 'left'
+        ? 'right'
+        : 'left'
+      : null;
+    const neededLbl = pendingOp
+      ? formatBalanceOpLabel(pendingOp.op, pendingOp.val, pendingOp.isXTerm)
+      : '';
+
     const board = document.createElement('div');
-    board.className = `eq-scale-board ${solvedReady ? 'solved' : ''}`;
+    board.className = `eq-scale-board ${solvedReady ? 'solved' : ''} ${!tilt.balanced ? `tilted tilted-${tilt.heavierSide}` : ''}`;
+    board.dataset.tiltDeg = tilt.angleDeg.toFixed(1);
+
+    const prevAngle = lastRenderedAngle;
+    const animateAngle = Math.abs(tilt.angleDeg - prevAngle) > 0.1;
+    const initialAngle = animateAngle ? prevAngle : tilt.angleDeg;
+
+    const pansRow = document.createElement('div');
+    pansRow.className = 'eq-pans-row';
 
     const buildPan = (side: EqSide): HTMLElement => {
       const pan = document.createElement('div');
-      pan.className = 'eq-pan';
+      const isNeedTarget = neededSide === side;
+      const isCoachPan = coach?.highlightPanSide === side;
+      pan.className = `eq-pan eq-pan-${side} ${isNeedTarget ? 'eq-pan-needs-match' : ''} ${isCoachPan ? 'eq-pan-spotlight' : ''}`;
+      pan.dataset.panSide = side;
+      // Negative angleDeg -> left pan sinks (+Y) and right pan rises (-Y), keeping text level & readable!
+      const shiftY = side === 'left' ? -initialAngle * 1.4 : initialAngle * 1.4;
+      pan.style.transform = `translateY(${shiftY.toFixed(1)}px)`;
+
       state[side].forEach((tile, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -1002,10 +1135,14 @@ export function createEquationSolverWidget(
               ? pendingChallenge.idA === tile.id || pendingChallenge.idB === tile.id
               : pendingChallenge.tileId === tile.id));
         const isSpot = Boolean(coach?.highlightTileIds?.includes(tile.id));
-        btn.className = `eq-tile eq-tile-${tile.kind} ${isSel ? 'selected' : ''} ${isSpot ? 'eq-spotlight' : ''}`;
+        const isZeroRem = isRemovableZeroTile(state[side], tile);
+        btn.className = `eq-tile eq-tile-${tile.kind} ${isZeroRem ? 'eq-tile-zero-removable' : ''} ${isSel ? 'selected' : ''} ${isSpot ? 'eq-spotlight' : ''}`;
         btn.textContent = formatTile(tile, idx === 0);
-        btn.title =
-          tile.kind === 'bracket'
+        btn.title = isZeroRem
+          ? lang === 'de'
+            ? 'Tippen: + 0 fällt einfach weg!'
+            : 'Tap: + 0 disappears!'
+          : tile.kind === 'bracket'
             ? lang === 'de'
               ? 'Klicken zum Ausmultiplizieren'
               : 'Click to expand'
@@ -1022,14 +1159,88 @@ export function createEquationSolverWidget(
         btn.addEventListener('click', () => handleTileClick(side, tile.id));
         pan.appendChild(btn);
       });
+
+      if (isNeedTarget) {
+        const ghost = document.createElement('span');
+        ghost.className = 'eq-pan-drop-cue';
+        ghost.textContent = neededLbl;
+        pan.appendChild(ghost);
+      }
+
       return pan;
     };
 
-    const eqSign = document.createElement('div');
-    eqSign.className = 'eq-equals-pivot';
-    eqSign.textContent = '=';
+    const leftPanEl = buildPan('left');
+    const rightPanEl = buildPan('right');
 
-    board.append(buildPan('left'), eqSign, buildPan('right'));
+    const eqSign = document.createElement('div');
+    eqSign.className = `eq-equals-pivot ${tilt.balanced ? '' : 'unbalanced'}`;
+    eqSign.textContent = tilt.balanced ? '=' : '≠';
+
+    pansRow.append(leftPanEl, eqSign, rightPanEl);
+    board.appendChild(pansRow);
+
+    // SVG Balance Beam + Fulcrum directly beneath the two pans!
+    const svgWrap = document.createElement('div');
+    svgWrap.className = 'eq-scale-svg-wrap';
+    svgWrap.setAttribute('aria-hidden', 'true');
+    const beamStroke = tilt.balanced ? '#fbbf24' : '#fb7185';
+    const pivotFill = tilt.balanced ? '#fde047' : '#f43f5e';
+    svgWrap.innerHTML = `
+      <svg class="eq-scale-svg" viewBox="0 0 420 56" preserveAspectRatio="xMidYMid meet">
+        <g class="eq-svg-beam" style="transform: rotate(${initialAngle.toFixed(2)}deg); transform-origin: 210px 22px;">
+          <line x1="90" y1="6" x2="90" y2="22" stroke="${beamStroke}" stroke-width="3.5" stroke-linecap="round" />
+          <line x1="330" y1="6" x2="330" y2="22" stroke="${beamStroke}" stroke-width="3.5" stroke-linecap="round" />
+          <rect x="44" y="4" width="92" height="5" rx="2.5" fill="${beamStroke}" opacity="0.85" />
+          <rect x="284" y="4" width="92" height="5" rx="2.5" fill="${beamStroke}" opacity="0.85" />
+          <line x1="66" y1="22" x2="354" y2="22" stroke="${beamStroke}" stroke-width="5.5" stroke-linecap="round" />
+          <circle cx="90" cy="22" r="4" fill="#0f172a" stroke="${beamStroke}" stroke-width="2" />
+          <circle cx="330" cy="22" r="4" fill="#0f172a" stroke="${beamStroke}" stroke-width="2" />
+        </g>
+        <polygon points="210,18 192,48 228,48" fill="rgba(251,191,36,0.22)" stroke="${beamStroke}" stroke-width="2.5" stroke-linejoin="round" />
+        <rect x="160" y="47" width="100" height="6" rx="3" fill="${beamStroke}" opacity="0.85" />
+        <circle cx="210" cy="22" r="5.5" fill="${pivotFill}" stroke="#0f172a" stroke-width="2" />
+      </svg>
+    `;
+    board.appendChild(svgWrap);
+
+    lastRenderedAngle = tilt.angleDeg;
+    if (animateAngle && typeof requestAnimationFrame === 'function') {
+      const targetAngle = tilt.angleDeg;
+      const svgBeam = svgWrap.querySelector<SVGGElement>('.eq-svg-beam');
+      requestAnimationFrame(() => {
+        leftPanEl.style.transform = `translateY(${(-targetAngle * 1.4).toFixed(1)}px)`;
+        rightPanEl.style.transform = `translateY(${(targetAngle * 1.4).toFixed(1)}px)`;
+        if (svgBeam) {
+          svgBeam.style.transform = `rotate(${targetAngle.toFixed(2)}deg)`;
+        }
+      });
+    }
+
+    if (pendingOp) {
+      const tiltBar = document.createElement('div');
+      tiltBar.className = 'eq-tilt-banner';
+      const msg = document.createElement('span');
+      const otherDe = neededSide === 'left' ? 'linke' : 'rechte';
+      const otherEn = neededSide === 'left' ? 'left' : 'right';
+      msg.textContent =
+        lang === 'de'
+          ? `⚖️ Waage schief! Ziehe „${neededLbl}“ auch auf die ${otherDe} Schale`
+          : `⚖️ Scale tilted! Drag “${neededLbl}” onto the ${otherEn} pan too`;
+      const undoDropBtn = document.createElement('button');
+      undoDropBtn.type = 'button';
+      undoDropBtn.className = 'mini-btn eq-undo-drop-btn';
+      undoDropBtn.textContent = lang === 'de' ? '↶ Zurück' : '↶ Undo';
+      undoDropBtn.addEventListener('click', () => {
+        if (undoEquationStep(state)) {
+          feedback = null;
+          render();
+        }
+      });
+      tiltBar.append(msg, undoDropBtn);
+      board.appendChild(tiltBar);
+    }
+
     wrap.appendChild(board);
 
     if (feedback) {
@@ -1224,114 +1435,278 @@ export function createEquationSolverWidget(
       return;
     }
 
-    // Both-Sides Operation Panel
-    const opCard = document.createElement('div');
-    opCard.className = 'eq-op-panel';
+    // Pre-Made Flippable & Draggable Card Tray directly beneath the Balance Scale!
+    const trayCards = getCurrentTrayCards();
+    const trayPanel = document.createElement('div');
+    trayPanel.className = 'eq-tray-panel';
 
-    const opHeader = document.createElement('div');
-    opHeader.className = 'eq-op-header';
-    opHeader.textContent =
-      lang === 'de' ? 'Umformung auf BEIDEN Seiten (|):' : 'Operation on BOTH sides (|):';
-    opCard.appendChild(opHeader);
+    const trayHeader = document.createElement('div');
+    trayHeader.className = 'eq-tray-header';
+    trayHeader.textContent =
+      lang === 'de'
+        ? '🃏 Ziehe eine Karte auf beide Waagschalen · Tippen zum Umdrehen (± / :⇄·)'
+        : '🃏 Drag a card onto both pans · Tap to flip (± / :⇄·)';
+    trayPanel.appendChild(trayHeader);
 
-    const opControls = document.createElement('div');
-    opControls.className = 'eq-op-controls';
+    const trayRow = document.createElement('div');
+    trayRow.className = 'eq-tray-row';
 
-    const ops: { id: BalanceOp; label: string }[] = [
-      { id: 'add', label: '+' },
-      { id: 'sub', label: '−' },
-      { id: 'div', label: ':' },
-      { id: 'mul', label: '·' },
-    ];
-    for (const o of ops) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      const isSpotOp = coach?.highlightOp === o.id;
-      b.className = `eq-op-btn ${activeOp === o.id ? 'active' : ''} ${isSpotOp ? 'eq-spotlight' : ''}`;
-      b.textContent = o.label;
-      b.addEventListener('click', () => {
-        activeOp = o.id;
-        if (o.id === 'div' || o.id === 'mul') opIsX = false;
-        render();
-      });
-      opControls.appendChild(b);
-    }
+    const hitTestPan = (clientX: number, clientY: number): EqSide | null => {
+      const pad = 26;
+      const inRect = (el: HTMLElement) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.width > 0 &&
+          r.height > 0 &&
+          clientX >= r.left - pad &&
+          clientX <= r.right + pad &&
+          clientY >= r.top - pad &&
+          clientY <= r.bottom + pad
+        );
+      };
+      if (inRect(leftPanEl)) return 'left';
+      if (inRect(rightPanEl)) return 'right';
+      return null;
+    };
 
-    const valPreview = document.createElement('div');
-    valPreview.className = 'eq-op-value-box';
-    const opSym =
-      activeOp === 'add'
-        ? '+'
-        : activeOp === 'sub'
-          ? '−'
-          : activeOp === 'div'
-            ? ':'
-            : activeOp === 'mul'
-              ? '·'
-              : '?';
-    const previewVal = opValueText || (opIsX ? '1' : '?');
-    valPreview.textContent = `${opSym} ${previewVal}${opIsX ? 'x' : ''}`;
-    opControls.appendChild(valPreview);
+    for (const card of trayCards) {
+      const cardBtn = document.createElement('button');
+      cardBtn.type = 'button';
+      const isSpotCard = coach?.highlightCardId === card.id;
+      const isPendingMatch = Boolean(
+        pendingOp &&
+          card.isXTerm === pendingOp.isXTerm &&
+          card.op === pendingOp.op &&
+          Math.abs(ratToNum(card.val) - Math.abs(ratToNum(pendingOp.val))) < 1e-6 &&
+          (card.family === 'addsub' || (card.val.n < 0) === (pendingOp.val.n < 0)),
+      );
+      cardBtn.className = `eq-tray-card eq-tray-card-${card.op} ${card.isXTerm ? 'is-x' : ''} ${isPendingMatch ? 'match-needed' : ''} ${isSpotCard ? 'eq-spotlight' : ''}`;
+      cardBtn.dataset.cardId = card.id;
+      cardBtn.dataset.cardOp = card.op;
+      cardBtn.draggable = false;
+      cardBtn.title =
+        card.family === 'addsub'
+          ? lang === 'de'
+            ? 'Tippen: + / − umdrehen · Ziehen: auf linke oder rechte Waagschale legen'
+            : 'Tap: flip + / − · Drag: drop onto left or right pan'
+          : lang === 'de'
+            ? 'Tippen: : / · umdrehen · Ziehen: auf linke oder rechte Waagschale anwenden'
+            : 'Tap: flip : / · · Drag: apply to left or right pan';
 
-    const xBtn = document.createElement('button');
-    xBtn.type = 'button';
-    xBtn.className = `eq-op-btn eq-x-toggle ${opIsX ? 'active' : ''} ${coach?.highlightXToggle ? 'eq-spotlight' : ''}`;
-    xBtn.textContent = 'x';
-    xBtn.disabled = activeOp === 'div' || activeOp === 'mul';
-    xBtn.addEventListener('click', () => {
-      opIsX = !opIsX;
-      render();
-    });
-    opControls.appendChild(xBtn);
+      const mainLbl = document.createElement('span');
+      mainLbl.className = 'eq-tray-card-main';
+      mainLbl.textContent = formatTrayCard(card);
 
-    const applyBtn = document.createElement('button');
-    applyBtn.type = 'button';
-    applyBtn.className = `primary-btn eq-apply-btn ${coach?.highlightApply ? 'eq-spotlight' : ''}`;
-    applyBtn.textContent = lang === 'de' ? '⚖️ Anwenden' : '⚖️ Apply';
-    applyBtn.addEventListener('click', handleApplyOp);
-    opControls.appendChild(applyBtn);
+      const flipHint = document.createElement('span');
+      flipHint.className = 'eq-tray-card-flip';
+      flipHint.textContent =
+        card.family === 'addsub'
+          ? card.op === 'add'
+            ? '⇄ −'
+            : '⇄ +'
+          : card.op === 'div'
+            ? '⇄ ·'
+            : '⇄ :';
 
-    opCard.appendChild(opControls);
+      cardBtn.append(mainLbl, flipHint);
 
-    // Compact 2-row touch-friendly digit strip with `/` fraction key!
-    const digitRow = document.createElement('div');
-    digitRow.className = 'eq-digit-strip';
-    const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '/', '±', '⌫'];
-    for (const d of digits) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      const isSpotDigit = coach?.highlightDigit === d;
-      btn.className = `eq-digit-key ${d === '⌫' ? 'action span-2' : d === '/' ? 'frac' : ''} ${isSpotDigit ? 'eq-spotlight' : ''}`;
-      btn.textContent = d;
-      btn.addEventListener('click', () => {
-        if (d === '⌫') {
-          opValueText = opValueText.slice(0, -1);
-        } else if (d === '±') {
-          opValueText = opValueText.startsWith('-')
-            ? opValueText.slice(1)
-            : `-${opValueText}`;
-        } else if (d === '/') {
-          if (opValueText.length > 0 && opValueText !== '-' && !opValueText.includes('/') && opValueText.length < 7) {
-            opValueText += '/';
+      let suppressClick = false;
+      cardBtn.addEventListener('pointerdown', (ev) => {
+        if (ev.button !== 0 && ev.pointerType === 'mouse') return;
+        if (submitted || solvedReady) return;
+        ev.preventDefault();
+        activeDragCleanup?.();
+
+        const startX = ev.clientX;
+        const startY = ev.clientY;
+        let dragging = false;
+        let ghostEl: HTMLElement | null = null;
+        let hoveredSide: EqSide | null = null;
+
+        const clearHover = () => {
+          leftPanEl.classList.remove('eq-pan-drop-hover');
+          rightPanEl.classList.remove('eq-pan-drop-hover');
+        };
+
+        const cleanup = () => {
+          window.removeEventListener('pointermove', onMove, true);
+          window.removeEventListener('pointerup', onUp, true);
+          window.removeEventListener('pointercancel', onCancel, true);
+          ghostEl?.remove();
+          ghostEl = null;
+          cardBtn.classList.remove('dragging-source');
+          clearHover();
+          activeDragCleanup = null;
+        };
+
+        const onMove = (mv: PointerEvent) => {
+          const dist = Math.hypot(mv.clientX - startX, mv.clientY - startY);
+          if (!dragging && dist >= 8) {
+            dragging = true;
+            cardBtn.classList.add('dragging-source');
+            ghostEl = document.createElement('div');
+            ghostEl.className = `eq-drag-ghost eq-tray-card-${card.op}`;
+            ghostEl.textContent = formatTrayCard(card);
+            document.body.appendChild(ghostEl);
           }
-        } else if (opValueText.length < 7) {
-          opValueText += d;
-        }
+          if (dragging && ghostEl) {
+            ghostEl.style.left = `${mv.clientX}px`;
+            ghostEl.style.top = `${mv.clientY}px`;
+            hoveredSide = hitTestPan(mv.clientX, mv.clientY);
+            clearHover();
+            if (hoveredSide === 'left') leftPanEl.classList.add('eq-pan-drop-hover');
+            else if (hoveredSide === 'right') rightPanEl.classList.add('eq-pan-drop-hover');
+          }
+        };
+
+        const onUp = (up: PointerEvent) => {
+          const wasDragging = dragging;
+          const dropSide = wasDragging ? hitTestPan(up.clientX, up.clientY) ?? hoveredSide : null;
+          cleanup();
+          suppressClick = true;
+          queueMicrotask(() => {
+            suppressClick = false;
+          });
+          if (wasDragging) {
+            if (dropSide) {
+              handleDropCardOnSide(dropSide, card.op, card.val, card.isXTerm);
+            }
+          } else {
+            handleFlipCard(card.id);
+          }
+        };
+
+        const onCancel = () => {
+          cleanup();
+        };
+
+        activeDragCleanup = cleanup;
+        window.addEventListener('pointermove', onMove, true);
+        window.addEventListener('pointerup', onUp, true);
+        window.addEventListener('pointercancel', onCancel, true);
+      });
+
+      // Supports keyboard Enter/Space activation & programmatic `.click()` to flip the card!
+      cardBtn.addEventListener('click', () => {
+        if (suppressClick) return;
+        handleFlipCard(card.id);
+      });
+
+      trayRow.appendChild(cardBtn);
+    }
+
+    trayPanel.appendChild(trayRow);
+    wrap.appendChild(trayPanel);
+
+    // Optional collapsible Custom Operation Panel (for arbitrary fractions / numbers not in the tray!)
+    if (showCustomOp && !isTeacherDemo) {
+      const opCard = document.createElement('div');
+      opCard.className = 'eq-op-panel';
+
+      const opHeader = document.createElement('div');
+      opHeader.className = 'eq-op-header';
+      opHeader.textContent =
+        lang === 'de' ? '⌨️ Eigene Umformung auf BEIDEN Seiten (|):' : '⌨️ Custom operation on BOTH sides (|):';
+      opCard.appendChild(opHeader);
+
+      const opControls = document.createElement('div');
+      opControls.className = 'eq-op-controls';
+
+      const ops: { id: BalanceOp; label: string }[] = [
+        { id: 'add', label: '+' },
+        { id: 'sub', label: '−' },
+        { id: 'div', label: ':' },
+        { id: 'mul', label: '·' },
+      ];
+      for (const o of ops) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const isSpotOp = coach?.highlightOp === o.id;
+        b.className = `eq-op-btn ${activeOp === o.id ? 'active' : ''} ${isSpotOp ? 'eq-spotlight' : ''}`;
+        b.textContent = o.label;
+        b.addEventListener('click', () => {
+          activeOp = o.id;
+          if (o.id === 'div' || o.id === 'mul') opIsX = false;
+          render();
+        });
+        opControls.appendChild(b);
+      }
+
+      const valPreview = document.createElement('div');
+      valPreview.className = 'eq-op-value-box';
+      const opSym =
+        activeOp === 'add'
+          ? '+'
+          : activeOp === 'sub'
+            ? '−'
+            : activeOp === 'div'
+              ? ':'
+              : activeOp === 'mul'
+                ? '·'
+                : '?';
+      const previewVal = opValueText || (opIsX ? '1' : '?');
+      valPreview.textContent = `${opSym} ${previewVal}${opIsX ? 'x' : ''}`;
+      opControls.appendChild(valPreview);
+
+      const xBtn = document.createElement('button');
+      xBtn.type = 'button';
+      xBtn.className = `eq-op-btn eq-x-toggle ${opIsX ? 'active' : ''} ${coach?.highlightXToggle ? 'eq-spotlight' : ''}`;
+      xBtn.textContent = 'x';
+      xBtn.disabled = activeOp === 'div' || activeOp === 'mul';
+      xBtn.addEventListener('click', () => {
+        opIsX = !opIsX;
         render();
       });
-      digitRow.appendChild(btn);
-    }
-    opCard.appendChild(digitRow);
-    wrap.appendChild(opCard);
+      opControls.appendChild(xBtn);
 
-    // Helper row: Undo + Smart Context-Aware Next-Step Hint
+      const applyBtn = document.createElement('button');
+      applyBtn.type = 'button';
+      applyBtn.className = `primary-btn eq-apply-btn ${coach?.highlightApply ? 'eq-spotlight' : ''}`;
+      applyBtn.textContent = lang === 'de' ? '⚖️ Anwenden' : '⚖️ Apply';
+      applyBtn.addEventListener('click', handleApplyOp);
+      opControls.appendChild(applyBtn);
+
+      opCard.appendChild(opControls);
+
+      const digitRow = document.createElement('div');
+      digitRow.className = 'eq-digit-strip';
+      const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '/', '±', '⌫'];
+      for (const d of digits) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isSpotDigit = coach?.highlightDigit === d;
+        btn.className = `eq-digit-key ${d === '⌫' ? 'action span-2' : d === '/' ? 'frac' : ''} ${isSpotDigit ? 'eq-spotlight' : ''}`;
+        btn.textContent = d;
+        btn.addEventListener('click', () => {
+          if (d === '⌫') {
+            opValueText = opValueText.slice(0, -1);
+          } else if (d === '±') {
+            opValueText = opValueText.startsWith('-')
+              ? opValueText.slice(1)
+              : `-${opValueText}`;
+          } else if (d === '/') {
+            if (opValueText.length > 0 && opValueText !== '-' && !opValueText.includes('/') && opValueText.length < 7) {
+              opValueText += '/';
+            }
+          } else if (opValueText.length < 7) {
+            opValueText += d;
+          }
+          render();
+        });
+        digitRow.appendChild(btn);
+      }
+      opCard.appendChild(digitRow);
+      wrap.appendChild(opCard);
+    }
+
+    // Helper row: Undo + Step Guide + Next-Step Hint + Optional Custom Input Toggle
     const helperRow = document.createElement('div');
     helperRow.className = 'eq-helper-row';
 
     const undoBtn = document.createElement('button');
     undoBtn.type = 'button';
     undoBtn.className = 'mini-btn';
-    undoBtn.disabled = state.history.length === 0;
+    undoBtn.disabled = state.history.length === 0 && !state.pendingSideOp;
     undoBtn.textContent = lang === 'de' ? '↶ Rückgängig' : '↶ Undo';
     undoBtn.addEventListener('click', () => {
       if (undoEquationStep(state)) {
@@ -1345,7 +1720,7 @@ export function createEquationSolverWidget(
     const hintBtn = document.createElement('button');
     hintBtn.type = 'button';
     hintBtn.className = 'mini-btn';
-    hintBtn.textContent = lang === 'de' ? '💡 Nächster Schritt' : '💡 Next Step Hint';
+    hintBtn.textContent = lang === 'de' ? '💡 Tipp' : '💡 Hint';
     hintBtn.addEventListener('click', () => {
       recordPlayEvent({ type: 'widget_event', widget: 'equation', action: 'hint' });
       feedback = { kind: 'info', text: pick(getEquationStepHint(state), lang) };
@@ -1354,16 +1729,25 @@ export function createEquationSolverWidget(
 
     helperRow.append(undoBtn);
     if (!isTeacherDemo) {
+      const customToggle = document.createElement('button');
+      customToggle.type = 'button';
+      customToggle.className = `mini-btn eq-custom-toggle ${showCustomOp ? 'eq-guide-active' : ''}`;
+      customToggle.textContent = lang === 'de' ? '⌨️ Eigene Zahl' : '⌨️ Custom';
+      customToggle.addEventListener('click', () => {
+        showCustomOp = !showCustomOp;
+        render();
+      });
+
       const guideToggle = document.createElement('button');
       guideToggle.type = 'button';
       guideToggle.className = `mini-btn ${guidedOn ? 'eq-guide-active' : ''}`;
       guideToggle.textContent = guidedOn
         ? lang === 'de'
-          ? '🎓 Schritt-Hilfe: AN'
-          : '🎓 Step Guide: ON'
+          ? '🎓 Hilfe: AN'
+          : '🎓 Guide: ON'
         : lang === 'de'
-          ? '🎓 Schritt-Hilfe: AUS'
-          : '🎓 Step Guide: OFF';
+          ? '🎓 Hilfe: AUS'
+          : '🎓 Guide: OFF';
       guideToggle.addEventListener('click', () => {
         guidedOn = !guidedOn;
         recordPlayEvent({
@@ -1374,7 +1758,7 @@ export function createEquationSolverWidget(
         });
         render();
       });
-      helperRow.append(guideToggle, hintBtn);
+      helperRow.append(customToggle, guideToggle, hintBtn);
     } else {
       const replayBtn = document.createElement('button');
       replayBtn.type = 'button';
@@ -1417,6 +1801,7 @@ export function createEquationSolverWidget(
     },
     focus: () => undefined,
     dispose() {
+      activeDragCleanup?.();
       window.removeEventListener('keydown', onKeyDown, true);
     },
   };

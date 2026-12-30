@@ -135,16 +135,46 @@ export type EqTile =
   | { id: string; kind: 'mul'; innerKind: 'x' | 'const'; innerVal: Rat; factor: Rat }
   | { id: string; kind: 'mul-bracket'; mult: Rat; xCoeff: Rat; constVal: Rat; factor: Rat };
 
+export interface PendingSideOp {
+  /** Which side already received this operation (waiting on the other side to re-balance!). */
+  appliedSide: EqSide;
+  op: BalanceOp;
+  val: Rat;
+  isXTerm: boolean;
+  /** Pre-operation snapshot so Undo / cancelling restores cleanly. */
+  prevLeft: EqTile[];
+  prevRight: EqTile[];
+}
+
+export interface ScaleTiltInfo {
+  /** Negative = left pan sinks (left heavier), Positive = right pan sinks (right heavier), 0 = level. */
+  angleDeg: number;
+  balanced: boolean;
+  heavierSide: EqSide | null;
+}
+
+export interface BalanceTrayCard {
+  id: string;
+  /** 'addsub' toggles '+' <-> '−'; 'muldiv' toggles ':' <-> '·'. */
+  family: 'addsub' | 'muldiv';
+  op: BalanceOp;
+  /** Magnitude (positive except explicit negative divisors like -1 when needed). */
+  val: Rat;
+  isXTerm: boolean;
+}
+
 export interface EquationState {
   left: EqTile[];
   right: EqTile[];
   targetX: number;
   history: { left: EqTile[]; right: EqTile[]; stepLabel: string }[];
+  /** Non-null when an operation was dropped onto ONLY ONE side (scale is tilted!). */
+  pendingSideOp?: PendingSideOp | null;
 }
 
 export interface StepActionResult {
   ok: boolean;
-  outcome?: 'applied' | 'cancelled' | 'combined' | 'expanded' | 'simplified';
+  outcome?: 'applied' | 'tilted' | 'cancelled' | 'zero-vanished' | 'combined' | 'expanded' | 'simplified';
   message?: BiText;
 }
 
@@ -232,7 +262,34 @@ export function createEquationState(spec: EquationSpec): EquationState {
     right: spec.right.map(fromInit),
     targetX: spec.targetX,
     history: [],
+    pendingSideOp: null,
   };
+}
+
+export function isZeroConstTile(tile: EqTile): boolean {
+  return tile.kind === 'const' && ratIsZero(tile.value);
+}
+
+export function isRemovableZeroTile(sideTiles: readonly EqTile[], tile: EqTile): boolean {
+  return isZeroConstTile(tile) && sideTiles.length > 1;
+}
+
+export function isZeroResultOpTile(tile: EqTile): boolean {
+  if (tile.kind === 'div' || tile.kind === 'mul') {
+    const res =
+      tile.kind === 'div'
+        ? ratDiv(tile.innerVal, tile.divisor)
+        : ratMul(tile.innerVal, tile.factor);
+    return ratIsZero(res);
+  }
+  if (tile.kind === 'div-bracket' || tile.kind === 'mul-bracket') {
+    const res =
+      tile.kind === 'div-bracket'
+        ? ratDiv(tile.mult, tile.divisor)
+        : ratMul(tile.mult, tile.factor);
+    return ratIsZero(res);
+  }
+  return false;
 }
 
 function formatXRat(c: Rat, showPlus: boolean): string {
@@ -292,14 +349,18 @@ export function formatTile(tile: EqTile, isFirstOnSide: boolean): string {
     const top =
       tile.innerKind === 'x' ? formatXRat(tile.innerVal, false) : formatConstRat(tile.innerVal, false);
     const dStr = tile.divisor.n < 0 || tile.divisor.d > 1 ? `(${formatRat(tile.divisor)})` : formatRat(tile.divisor);
-    return `${top} : ${dStr}`;
+    const prefix = !isFirstOnSide && tile.innerVal.n >= 0 ? '+ ' : '';
+    return `${prefix}${top} : ${dStr}`;
   }
   // mul tile
+  const fStr = tile.factor.n < 0 ? `(${formatRat(tile.factor)})` : formatRat(tile.factor);
+  const prefix = !isFirstOnSide ? '+ ' : '';
+  if (tile.innerKind === 'const' && ratIsZero(tile.innerVal)) {
+    return `${prefix}0 · ${fStr}`;
+  }
   const inner =
     tile.innerKind === 'x' ? formatXRat(tile.innerVal, false) : formatConstRat(tile.innerVal, false);
-  const fStr = tile.factor.n < 0 ? `(${formatRat(tile.factor)})` : formatRat(tile.factor);
   const innerWrapped = tile.innerVal.n < 0 ? `(${inner})` : inner;
-  const prefix = !isFirstOnSide ? '+ ' : '';
   return `${prefix}${fStr} · ${innerWrapped}`;
 }
 
@@ -312,11 +373,459 @@ function pushHistory(state: EquationState, stepLabel: string): void {
 }
 
 export function undoEquationStep(state: EquationState): boolean {
+  if (state.pendingSideOp) {
+    state.left = state.pendingSideOp.prevLeft;
+    state.right = state.pendingSideOp.prevRight;
+    state.pendingSideOp = null;
+    return true;
+  }
   const prev = state.history.pop();
   if (!prev) return false;
   state.left = prev.left;
   state.right = prev.right;
   return true;
+}
+
+export function formatBalanceOpLabel(op: BalanceOp, val: Rat, isXTerm: boolean): string {
+  if (op === 'add' || op === 'sub') {
+    const signed = op === 'add' ? val : ratNeg(val);
+    const signSym = signed.n >= 0 ? '+' : '−';
+    const absStr = formatRatAbs(signed);
+    if (isXTerm) {
+      return absStr === '1' ? `${signSym} x` : `${signSym} ${absStr}x`;
+    }
+    return `${signSym} ${absStr}`;
+  }
+  const opSym = op === 'div' ? ':' : '·';
+  const vStr = val.n < 0 ? `(${formatRat(val)})` : formatRat(val);
+  return `${opSym} ${vStr}`;
+}
+
+export function formatTrayCard(card: BalanceTrayCard): string {
+  return formatBalanceOpLabel(card.op, card.val, card.isXTerm);
+}
+
+export function flipTrayCard(card: BalanceTrayCard): BalanceTrayCard {
+  if (card.family === 'addsub') {
+    return { ...card, op: card.op === 'add' ? 'sub' : 'add' };
+  }
+  return { ...card, op: card.op === 'div' ? 'mul' : 'div' };
+}
+
+function normalizeBalanceOp(op: BalanceOp, val: Rat): { op: BalanceOp; val: Rat } {
+  if (op === 'add' && val.n < 0) return { op: 'sub', val: ratNeg(val) };
+  if (op === 'sub' && val.n < 0) return { op: 'add', val: ratNeg(val) };
+  return { op, val };
+}
+
+function samePendingOp(
+  a: { op: BalanceOp; val: Rat; isXTerm: boolean },
+  b: { op: BalanceOp; val: Rat; isXTerm: boolean },
+): boolean {
+  if (a.isXTerm !== b.isXTerm) return false;
+  const na = normalizeBalanceOp(a.op, a.val);
+  const nb = normalizeBalanceOp(b.op, b.val);
+  return na.op === nb.op && ratEq(na.val, nb.val);
+}
+
+export function evalTilesAt(tiles: readonly EqTile[], xVal: number): number {
+  let total = 0;
+  for (const t of tiles) {
+    if (t.kind === 'const') {
+      total += ratToNum(t.value);
+    } else if (t.kind === 'x') {
+      total += ratToNum(t.coeff) * xVal;
+    } else if (t.kind === 'bracket') {
+      total += ratToNum(t.mult) * (ratToNum(t.xCoeff) * xVal + ratToNum(t.constVal));
+    } else if (t.kind === 'div') {
+      const inner = t.innerKind === 'x' ? ratToNum(t.innerVal) * xVal : ratToNum(t.innerVal);
+      total += inner / ratToNum(t.divisor);
+    } else if (t.kind === 'mul') {
+      const inner = t.innerKind === 'x' ? ratToNum(t.innerVal) * xVal : ratToNum(t.innerVal);
+      total += inner * ratToNum(t.factor);
+    } else if (t.kind === 'div-bracket') {
+      total +=
+        (ratToNum(t.mult) / ratToNum(t.divisor)) *
+        (ratToNum(t.xCoeff) * xVal + ratToNum(t.constVal));
+    } else if (t.kind === 'mul-bracket') {
+      total +=
+        ratToNum(t.mult) *
+        ratToNum(t.factor) *
+        (ratToNum(t.xCoeff) * xVal + ratToNum(t.constVal));
+    }
+  }
+  return total;
+}
+
+/**
+ * Computes the visual balance-beam tilt!
+ * - Balanced -> 0 deg
+ * - Unbalanced -> tilts toward whichever side is numerically heavier at `targetX`
+ *   (negative angle = left pan sinks, positive angle = right pan sinks),
+ *   with a small guaranteed tilt even if both sides momentarily evaluate to 0.
+ */
+export function computeScaleTilt(state: EquationState): ScaleTiltInfo {
+  if (!state.pendingSideOp) {
+    return { angleDeg: 0, balanced: true, heavierSide: null };
+  }
+  const leftVal = evalTilesAt(state.left, state.targetX);
+  const rightVal = evalTilesAt(state.right, state.targetX);
+  const diff = leftVal - rightVal;
+  if (Math.abs(diff) > 1e-6) {
+    const mag = Math.min(11, Math.max(5.5, Math.log2(1 + Math.abs(diff)) * 2.8));
+    return diff > 0
+      ? { angleDeg: -mag, balanced: false, heavierSide: 'left' }
+      : { angleDeg: mag, balanced: false, heavierSide: 'right' };
+  }
+  // Even when a side happens to equal 0 (e.g. multiplying 0 by 3), keep a clear visual tilt!
+  const p = state.pendingSideOp;
+  const appliedHeavier = p.op === 'add' || p.op === 'mul';
+  const heavier: EqSide = appliedHeavier
+    ? p.appliedSide
+    : p.appliedSide === 'left'
+      ? 'right'
+      : 'left';
+  return {
+    angleDeg: heavier === 'left' ? -6.5 : 6.5,
+    balanced: false,
+    heavierSide: heavier,
+  };
+}
+
+/**
+ * Generates contextual pre-made flippable cards (numbers, n·x, and : n / · n) tailored to the
+ * current equation state! Add/sub cards start positive (tap to flip negative); mul/div cards
+ * start as division `: n` (tap to flip to `· n`), except fraction denominators which also flip freely.
+ */
+export function generateBalanceTrayCards(state: EquationState): BalanceTrayCard[] {
+  const sourceLeft = state.pendingSideOp ? state.pendingSideOp.prevLeft : state.left;
+  const sourceRight = state.pendingSideOp ? state.pendingSideOp.prevRight : state.right;
+  const all = [...sourceLeft, ...sourceRight];
+
+  const cards: BalanceTrayCard[] = [];
+  const seen = new Set<string>();
+  const addCard = (family: 'addsub' | 'muldiv', op: BalanceOp, val: Rat, isXTerm: boolean) => {
+    if (ratIsZero(val)) return;
+    const normVal = family === 'addsub' ? rat(Math.abs(val.n), val.d) : val;
+    const key = `${family}:${isXTerm ? 'x' : 'c'}:${normVal.n}/${normVal.d}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    cards.push({
+      id: key,
+      family,
+      op,
+      val: normVal,
+      isXTerm,
+    });
+  };
+
+  // 1. Constants present on the scale (excluding 0)
+  const constMags: Rat[] = [];
+  for (const t of all) {
+    if (t.kind === 'const' && !ratIsZero(t.value)) {
+      const mag = rat(Math.abs(t.value.n), t.value.d);
+      constMags.push(mag);
+      addCard('addsub', 'add', mag, false);
+    }
+    if (t.kind === 'bracket' && !ratIsZero(t.constVal)) {
+      const mag = rat(Math.abs(t.constVal.n), t.constVal.d);
+      addCard('addsub', 'add', mag, false);
+    }
+  }
+
+  // 2. x-terms present on the scale
+  const xTiles = all.filter((t): t is Extract<EqTile, { kind: 'x' }> => t.kind === 'x');
+  for (const xt of xTiles) {
+    addCard('addsub', 'add', rat(Math.abs(xt.coeff.n), xt.coeff.d), true);
+  }
+
+  // 3. Multiply / Divide factors (from x coefficients, bracket multipliers, and fraction denominators)
+  let mulDivCount = 0;
+  for (const xt of xTiles) {
+    if (!ratIsOne(xt.coeff)) {
+      if (xt.coeff.n < 0) {
+        addCard('muldiv', 'div', xt.coeff, false);
+        mulDivCount++;
+      } else {
+        addCard('muldiv', 'div', xt.coeff, false);
+        mulDivCount++;
+      }
+    }
+    if (xt.coeff.d > 1) {
+      addCard('muldiv', 'div', rat(xt.coeff.d), false);
+      mulDivCount++;
+    }
+  }
+  for (const t of all) {
+    if (t.kind === 'bracket') {
+      if (!ratIsOne(t.mult)) {
+        if (t.mult.d > 1) {
+          addCard('muldiv', 'div', rat(t.mult.d), false);
+          mulDivCount++;
+        } else {
+          addCard('muldiv', 'div', t.mult, false);
+          mulDivCount++;
+        }
+      }
+    }
+    if (t.kind === 'const' && t.value.d > 1) {
+      addCard('muldiv', 'div', rat(t.value.d), false);
+      mulDivCount++;
+    }
+  }
+
+  // 4. Add 1-2 thoughtful distractors so the child always chooses thoughtfully (never 1 trivial card)
+  const constCardCount = cards.filter((c) => c.family === 'addsub' && !c.isXTerm).length;
+  if (constCardCount < 2) {
+    const seed = Math.abs(Math.round(state.targetX)) || 3;
+    const candidates = [seed, seed + 2, 2, 5, 1];
+    for (const c of candidates) {
+      if (cards.filter((x) => x.family === 'addsub' && !x.isXTerm).length >= 2) break;
+      addCard('addsub', 'add', rat(c), false);
+    }
+  }
+  if (mulDivCount === 1) {
+    // Pick a plausible second divisor/factor deterministically from the equation
+    const existingDiv = cards.find((c) => c.family === 'muldiv')?.val;
+    const firstConst = constMags[0]?.d === 1 ? constMags[0].n : 0;
+    const distractorCandidates = [
+      firstConst > 1 && firstConst <= 12 ? firstConst : 0,
+      2,
+      3,
+      5,
+    ];
+    for (const cand of distractorCandidates) {
+      if (cand > 1 && (!existingDiv || !ratEq(existingDiv, rat(cand)))) {
+        addCard('muldiv', 'div', rat(cand), false);
+        break;
+      }
+    }
+  }
+
+  // 5. If a one-sided op is currently active, guarantee a matching card is present in its active orientation!
+  if (state.pendingSideOp) {
+    const p = state.pendingSideOp;
+    const family: 'addsub' | 'muldiv' = p.op === 'add' || p.op === 'sub' ? 'addsub' : 'muldiv';
+    const norm = normalizeBalanceOp(p.op, p.val);
+    const matchIdx = cards.findIndex((c) => {
+      if (c.family !== family || c.isXTerm !== p.isXTerm) return false;
+      return ratEq(c.val, family === 'addsub' ? rat(Math.abs(norm.val.n), norm.val.d) : norm.val);
+    });
+    if (matchIdx >= 0) {
+      cards[matchIdx] = { ...cards[matchIdx], op: norm.op };
+    } else {
+      addCard(family, norm.op, norm.val, p.isXTerm);
+    }
+  }
+
+  return cards;
+}
+
+function applyOpToSingleSideTiles(
+  side: EqTile[],
+  op: BalanceOp,
+  val: Rat,
+  isXTerm: boolean,
+): EqTile[] {
+  if (op === 'add' || op === 'sub') {
+    const signed = op === 'add' ? val : ratNeg(val);
+    const newTile: EqTile = isXTerm
+      ? { id: makeId(), kind: 'x', coeff: signed }
+      : { id: makeId(), kind: 'const', value: signed };
+    return [...side, newTile];
+  }
+
+  if (op === 'div') {
+    const d = val;
+    const allCleanInt = side.every((t) => {
+      if (t.kind === 'x') return ratIsInt(ratDiv(t.coeff, d));
+      if (t.kind === 'const') return ratIsInt(ratDiv(t.value, d));
+      if (t.kind === 'bracket') return ratIsInt(ratDiv(t.mult, d));
+      return false;
+    });
+
+    const onlyLinearTerms = side.every((t) => t.kind === 'x' || t.kind === 'const');
+    if (side.length >= 2 && !allCleanInt && onlyLinearTerms) {
+      let sumX = rat(0);
+      let sumC = rat(0);
+      for (const t of side) {
+        if (t.kind === 'x') sumX = ratAdd(sumX, t.coeff);
+        else if (t.kind === 'const') sumC = ratAdd(sumC, t.value);
+      }
+      return [
+        {
+          id: makeId(),
+          kind: 'bracket',
+          mult: ratDiv(rat(1), d),
+          xCoeff: sumX,
+          constVal: sumC,
+        },
+      ];
+    }
+
+    return side.map((t) => {
+      if (t.kind === 'x') {
+        return { id: makeId(), kind: 'div', innerKind: 'x', innerVal: t.coeff, divisor: d };
+      }
+      if (t.kind === 'bracket') {
+        return {
+          id: makeId(),
+          kind: 'div-bracket',
+          mult: t.mult,
+          xCoeff: t.xCoeff,
+          constVal: t.constVal,
+          divisor: d,
+        };
+      }
+      return {
+        id: makeId(),
+        kind: 'div',
+        innerKind: 'const',
+        innerVal: t.kind === 'const' ? t.value : rat(0),
+        divisor: d,
+      };
+    });
+  }
+
+  // mul
+  const m = val;
+  return side.map((t) => {
+    if (t.kind === 'x') {
+      return { id: makeId(), kind: 'mul', innerKind: 'x', innerVal: t.coeff, factor: m };
+    }
+    if (t.kind === 'bracket') {
+      return {
+        id: makeId(),
+        kind: 'mul-bracket',
+        mult: t.mult,
+        xCoeff: t.xCoeff,
+        constVal: t.constVal,
+        factor: m,
+      };
+    }
+    return {
+      id: makeId(),
+      kind: 'mul',
+      innerKind: 'const',
+      innerVal: t.kind === 'const' ? t.value : rat(0),
+      factor: m,
+    };
+  });
+}
+
+/**
+ * Applies an operation (+, −, ·, :) to ONE side of the balance scale!
+ * - 1st drop: tilts the scale (`pendingSideOp` is set) until the matching card is dropped on the other side!
+ * - 2nd drop on opposite side with matching card: snaps the scale back to balanced and records history!
+ */
+export function applyOperationToSide(
+  state: EquationState,
+  side: EqSide,
+  op: BalanceOp,
+  rawVal: number | Rat,
+  isXTerm: boolean,
+): StepActionResult {
+  const raw = toRat(rawVal);
+  if (ratIsZero(raw)) {
+    return {
+      ok: false,
+      message: {
+        de: 'Wähle eine Zahl ungleich 0!',
+        en: 'Pick a non-zero number!',
+      },
+    };
+  }
+  if ((op === 'mul' || op === 'div') && isXTerm) {
+    return {
+      ok: false,
+      message: {
+        de: 'Multipliziere oder teile durch eine Zahl (nicht durch x)!',
+        en: 'Multiply or divide by a number (not by x)!',
+      },
+    };
+  }
+
+  const norm = normalizeBalanceOp(op, raw);
+
+  if (!state.pendingSideOp) {
+    // Prevent stacking new operations while unsimplified mul/div tiles remain
+    if ([...state.left, ...state.right].some(isPendingOpTile)) {
+      return {
+        ok: false,
+        message: {
+          de: 'Klicke erst auf die offenen Mal-/Geteilt-Kacheln, um sie auszurechnen!',
+          en: 'Click the pending multiplication/division tiles to simplify them first!',
+        },
+      };
+    }
+
+    const prevLeft = cloneTiles(state.left);
+    const prevRight = cloneTiles(state.right);
+    state[side] = applyOpToSingleSideTiles(state[side], norm.op, norm.val, isXTerm);
+    state.pendingSideOp = {
+      appliedSide: side,
+      op: norm.op,
+      val: norm.val,
+      isXTerm,
+      prevLeft,
+      prevRight,
+    };
+
+    const lbl = formatBalanceOpLabel(norm.op, norm.val, isXTerm);
+    const otherDe = side === 'left' ? 'rechte' : 'linke';
+    const otherEn = side === 'left' ? 'right' : 'left';
+    return {
+      ok: true,
+      outcome: 'tilted',
+      message: {
+        de: `⚖️ Die Waage kippt! Ziehe jetzt dieselbe Karte „${lbl}“ auf die ${otherDe} Seite!`,
+        en: `⚖️ The scale tilted! Now drag the same “${lbl}” card onto the ${otherEn} side!`,
+      },
+    };
+  }
+
+  const pending = state.pendingSideOp;
+  const pendingLbl = formatBalanceOpLabel(pending.op, pending.val, pending.isXTerm);
+
+  if (side === pending.appliedSide) {
+    const otherDe = side === 'left' ? 'rechte' : 'linke';
+    const otherEn = side === 'left' ? 'right' : 'left';
+    return {
+      ok: false,
+      message: {
+        de: `Auf dieser Seite liegt „${pendingLbl}“ schon — ziehe es jetzt auf die ${otherDe} Seite, damit die Waage wieder gerade steht!`,
+        en: `“${pendingLbl}” is already on this side — drag it onto the ${otherEn} side to level the scale!`,
+      },
+    };
+  }
+
+  if (!samePendingOp(pending, { op: norm.op, val: norm.val, isXTerm })) {
+    return {
+      ok: false,
+      message: {
+        de: `Das bringt die Waage nicht ins Gleichgewicht! Ziehe genau „${pendingLbl}“ hierher (oder tippe Rückgängig).`,
+        en: `That won’t balance the scale! Drag the matching “${pendingLbl}” card here (or tap Undo).`,
+      },
+    };
+  }
+
+  // Exact match on the opposite side -> snap balanced & commit history!
+  state.history.push({
+    left: pending.prevLeft,
+    right: pending.prevRight,
+    stepLabel: `| ${pendingLbl}`,
+  });
+  state[side] = applyOpToSingleSideTiles(state[side], norm.op, norm.val, isXTerm);
+  state.pendingSideOp = null;
+
+  return {
+    ok: true,
+    outcome: 'applied',
+    message: {
+      de: `⚖️ Perfekt im Gleichgewicht! Klicke jetzt Kacheln zum Vereinfachen!`,
+      en: `⚖️ Back in balance! Now click tiles to simplify!`,
+    },
+  };
 }
 
 function isPendingOpTile(t: EqTile): boolean {
@@ -339,6 +848,15 @@ export function applyOperationToBothSides(
   rawVal: number | Rat,
   isXTerm: boolean,
 ): StepActionResult {
+  if (state.pendingSideOp) {
+    return {
+      ok: false,
+      message: {
+        de: 'Bring erst die schiefe Waage wieder ins Gleichgewicht (oder tippe Rückgängig)!',
+        en: 'Balance the tilted scale first (or tap Undo)!',
+      },
+    };
+  }
   const val = toRat(rawVal);
   if (ratIsZero(val)) {
     return {
@@ -362,36 +880,7 @@ export function applyOperationToBothSides(
     };
   }
 
-  if (op === 'add' || op === 'sub') {
-    const signed = op === 'add' ? val : ratNeg(val);
-    const label = `${op === 'add' ? '+' : '−'} ${formatRatAbs(val)}${isXTerm ? 'x' : ''}`;
-    pushHistory(state, `| ${label}`);
-
-    const makeNew = (): EqTile =>
-      isXTerm
-        ? { id: makeId(), kind: 'x', coeff: signed }
-        : { id: makeId(), kind: 'const', value: signed };
-
-    const appendClean = (side: EqTile[], tile: EqTile): EqTile[] => {
-      if (side.length === 1 && side[0].kind === 'const' && ratIsZero(side[0].value)) {
-        return [tile];
-      }
-      return [...side, tile];
-    };
-
-    state.left = appendClean(state.left, makeNew());
-    state.right = appendClean(state.right, makeNew());
-    return {
-      ok: true,
-      outcome: 'applied',
-      message: {
-        de: `Auf beiden Seiten ${label} angewendet — klicke jetzt Kacheln zum Wegkürzen oder Zusammenfassen!`,
-        en: `Applied ${label} to both sides — now click tiles to cancel out or combine!`,
-      },
-    };
-  }
-
-  if (isXTerm) {
+  if ((op === 'div' || op === 'mul') && isXTerm) {
     return {
       ok: false,
       message: {
@@ -401,126 +890,69 @@ export function applyOperationToBothSides(
     };
   }
 
-  if (op === 'div') {
-    const d = val;
-    pushHistory(state, `| : ${formatRat(d)}`);
+  const norm = normalizeBalanceOp(op, val);
+  const label = formatBalanceOpLabel(norm.op, norm.val, isXTerm);
+  pushHistory(state, `| ${label}`);
+  state.left = applyOpToSingleSideTiles(state.left, norm.op, norm.val, isXTerm);
+  state.right = applyOpToSingleSideTiles(state.right, norm.op, norm.val, isXTerm);
 
-    const divSide = (side: EqTile[]): EqTile[] => {
-      const allCleanInt = side.every((t) => {
-        if (t.kind === 'x') return ratIsInt(ratDiv(t.coeff, d));
-        if (t.kind === 'const') return ratIsInt(ratDiv(t.value, d));
-        if (t.kind === 'bracket') return ratIsInt(ratDiv(t.mult, d));
-        return false;
-      });
-
-      // If a multi-term linear side (like `x + 14`) doesn't divide evenly into integers by `d`,
-      // wrap the whole side cleanly into a `(1/d) · (x + 14)` bracket tile!
-      const onlyLinearTerms = side.every((t) => t.kind === 'x' || t.kind === 'const');
-      if (side.length >= 2 && !allCleanInt && onlyLinearTerms) {
-        let sumX = rat(0);
-        let sumC = rat(0);
-        for (const t of side) {
-          if (t.kind === 'x') sumX = ratAdd(sumX, t.coeff);
-          else if (t.kind === 'const') sumC = ratAdd(sumC, t.value);
-        }
-        return [
-          {
-            id: makeId(),
-            kind: 'bracket',
-            mult: ratDiv(rat(1), d),
-            xCoeff: sumX,
-            constVal: sumC,
-          },
-        ];
-      }
-
-      return side.map((t) => {
-        if (t.kind === 'x') {
-          return { id: makeId(), kind: 'div', innerKind: 'x', innerVal: t.coeff, divisor: d };
-        }
-        if (t.kind === 'bracket') {
-          return {
-            id: makeId(),
-            kind: 'div-bracket',
-            mult: t.mult,
-            xCoeff: t.xCoeff,
-            constVal: t.constVal,
-            divisor: d,
-          };
-        }
-        return {
-          id: makeId(),
-          kind: 'div',
-          innerKind: 'const',
-          innerVal: t.kind === 'const' ? t.value : rat(0),
-          divisor: d,
-        };
-      });
-    };
-
-    state.left = divSide(state.left);
-    state.right = divSide(state.right);
+  if (norm.op === 'add' || norm.op === 'sub') {
     return {
       ok: true,
       outcome: 'applied',
       message: {
-        de: `Beide Seiten durch ${formatRat(d)} geteilt — klicke Kacheln zum Vereinfachen oder Ausmultiplizieren!`,
-        en: `Divided both sides by ${formatRat(d)} — click tiles to simplify or expand!`,
+        de: `Auf beiden Seiten ${label} angewendet — klicke jetzt Kacheln zum Wegkürzen oder Zusammenfassen!`,
+        en: `Applied ${label} to both sides — now click tiles to cancel out or combine!`,
       },
     };
   }
-
-  // Multiply both sides by `val` -> clickable `mul` / `mul-bracket` tiles!
-  const m = val;
-  pushHistory(state, `| · ${formatRat(m)}`);
-  const mulSide = (side: EqTile[]): EqTile[] =>
-    side.map((t) => {
-      if (t.kind === 'x') {
-        return { id: makeId(), kind: 'mul', innerKind: 'x', innerVal: t.coeff, factor: m };
-      }
-      if (t.kind === 'bracket') {
-        return {
-          id: makeId(),
-          kind: 'mul-bracket',
-          mult: t.mult,
-          xCoeff: t.xCoeff,
-          constVal: t.constVal,
-          factor: m,
-        };
-      }
-      return {
-        id: makeId(),
-        kind: 'mul',
-        innerKind: 'const',
-        innerVal: t.kind === 'const' ? t.value : rat(0),
-        factor: m,
-      };
-    });
-
-  state.left = mulSide(state.left);
-  state.right = mulSide(state.right);
+  if (norm.op === 'div') {
+    return {
+      ok: true,
+      outcome: 'applied',
+      message: {
+        de: `Beide Seiten durch ${formatRat(norm.val)} geteilt — klicke Kacheln zum Vereinfachen oder Ausmultiplizieren!`,
+        en: `Divided both sides by ${formatRat(norm.val)} — click tiles to simplify or expand!`,
+      },
+    };
+  }
   return {
     ok: true,
     outcome: 'applied',
     message: {
-      de: `Beide Seiten mit ${formatRat(m)} multipliziert — klicke die Kacheln zum Ausrechnen!`,
-      en: `Multiplied both sides by ${formatRat(m)} — click each tile to compute it!`,
+      de: `Beide Seiten mit ${formatRat(norm.val)} multipliziert — klicke die Kacheln zum Ausrechnen!`,
+      en: `Multiplied both sides by ${formatRat(norm.val)} — click each tile to compute it!`,
     },
   };
 }
 
 /**
- * Single-click mutation on a bracket, division, or multiplication tile.
+ * Single-click mutation on a removable `+ 0`, bracket, division, or multiplication tile.
  */
 export function clickSingleTile(
   state: EquationState,
   side: EqSide,
   tileId: string,
 ): StepActionResult {
+  if (state.pendingSideOp) return { ok: false };
   const list = state[side];
   const idx = list.findIndex((t) => t.id === tileId);
   if (idx < 0) return { ok: false };
   const tile = list[idx];
+
+  // Clicking a `+ 0` tile when another term is on the same side makes `+ 0` vanish cleanly!
+  if (isRemovableZeroTile(list, tile)) {
+    pushHistory(state, 'drop-zero');
+    state[side] = [...list.slice(0, idx), ...list.slice(idx + 1)];
+    return {
+      ok: true,
+      outcome: 'zero-vanished',
+      message: {
+        de: '✨ + 0 ändert nichts und fällt einfach weg!',
+        en: '✨ + 0 doesn’t change anything — poof, it vanishes!',
+      },
+    };
+  }
 
   if (tile.kind === 'bracket') {
     pushHistory(state, 'expand');
@@ -639,17 +1071,43 @@ export function combineTwoTiles(
   };
 
   if (a.kind === 'const' && b.kind === 'const') {
+    // Combining a 0 tile with another number simply drops the 0!
+    if (ratIsZero(a.value) && !ratIsZero(b.value)) {
+      pushHistory(state, 'drop-zero');
+      state[side] = buildWithout({ ...b, id: makeId() });
+      return {
+        ok: true,
+        outcome: 'zero-vanished',
+        message: { de: '✨ + 0 fällt weg!', en: '✨ + 0 vanishes!' },
+      };
+    }
+    if (ratIsZero(b.value) && !ratIsZero(a.value)) {
+      pushHistory(state, 'drop-zero');
+      state[side] = buildWithout({ ...a, id: makeId() });
+      return {
+        ok: true,
+        outcome: 'zero-vanished',
+        message: { de: '✨ + 0 fällt weg!', en: '✨ + 0 vanishes!' },
+      };
+    }
     pushHistory(state, 'combine-const');
     const sum = ratAdd(a.value, b.value);
     if (ratIsZero(sum)) {
-      state[side] = buildWithout(null);
+      // Keep the `0` tile on the pan so the student sees `+ 0` (and can tap it away or multiply 0·n -> 0)!
+      state[side] = buildWithout({ id: makeId(), kind: 'const', value: rat(0) });
       return {
         ok: true,
         outcome: 'cancelled',
-        message: {
-          de: '✨ Weggekürzt! Die beiden Zahlen heben sich genau zu 0 auf!',
-          en: '✨ Cancelled out! The two opposite numbers vanish to 0!',
-        },
+        message:
+          state[side].length > 1
+            ? {
+                de: '✨ Ergibt 0! Tippe auf „+ 0“, damit es wegfällt!',
+                en: '✨ Cancels to 0! Tap “+ 0” to make it disappear!',
+              }
+            : {
+                de: '✨ Hebt sich genau zu 0 auf!',
+                en: '✨ Cancels cleanly to 0!',
+              },
       };
     }
     state[side] = buildWithout({ id: makeId(), kind: 'const', value: sum });
@@ -667,14 +1125,21 @@ export function combineTwoTiles(
     pushHistory(state, 'combine-x');
     const sum = ratAdd(a.coeff, b.coeff);
     if (ratIsZero(sum)) {
-      state[side] = buildWithout(null);
+      // Keep the `0` tile on the pan so the student sees `+ 0`!
+      state[side] = buildWithout({ id: makeId(), kind: 'const', value: rat(0) });
       return {
         ok: true,
         outcome: 'cancelled',
-        message: {
-          de: '✨ Weggekürzt! Die beiden x-Terme heben sich genau zu 0 auf!',
-          en: '✨ Cancelled out! The opposite x-terms vanish to 0!',
-        },
+        message:
+          state[side].length > 1
+            ? {
+                de: '✨ Ergibt 0! Tippe auf „+ 0“, damit es wegfällt!',
+                en: '✨ Cancels to 0! Tap “+ 0” to make it disappear!',
+              }
+            : {
+                de: '✨ Hebt sich genau zu 0 auf!',
+                en: '✨ Cancels cleanly to 0!',
+              },
       };
     }
     state[side] = buildWithout({ id: makeId(), kind: 'x', coeff: sum });
@@ -711,20 +1176,30 @@ export function combineTwoTiles(
 
 /**
  * Builds the mental-math resolution challenge when a student clicks a bracket, div, or mul tile.
+ * Zero simplifications (`+ 0` vanishing, `0 · 30 -> 0`, `0 : 3 -> 0`) resolve in 1 click without typing 0!
  */
 export function getSingleTileChallenge(
   state: EquationState,
   side: EqSide,
   tileId: string,
-): { ok: true; challenge: TileResolutionChallenge } | { ok: false } {
-  const tile = state[side].find((t) => t.id === tileId);
+): { ok: true; challenge: TileResolutionChallenge } | { ok: true; autoZero: true } | { ok: false } {
+  if (state.pendingSideOp) return { ok: false };
+  const list = state[side];
+  const tile = list.find((t) => t.id === tileId);
   if (!tile) return { ok: false };
+
+  if (isRemovableZeroTile(list, tile)) {
+    return { ok: true, autoZero: true };
+  }
 
   if (tile.kind === 'div' || tile.kind === 'mul') {
     const expectedVal =
       tile.kind === 'div'
         ? ratDiv(tile.innerVal, tile.divisor)
         : ratMul(tile.innerVal, tile.factor);
+    if (ratIsZero(expectedVal)) {
+      return { ok: true, autoZero: true };
+    }
     return {
       ok: true,
       challenge: {
@@ -743,6 +1218,9 @@ export function getSingleTileChallenge(
       tile.kind === 'div-bracket'
         ? ratDiv(tile.mult, tile.divisor)
         : ratMul(tile.mult, tile.factor);
+    if (ratIsZero(expectedVal)) {
+      return { ok: true, autoZero: true };
+    }
     const innerStr = formatInnerBracket(tile.xCoeff, tile.constVal);
     return {
       ok: true,
@@ -781,6 +1259,7 @@ export function getSingleTileChallenge(
 
 /**
  * Builds the mental-math resolution challenge when a student clicks two tiles on the same side.
+ * Opposites cancelling to 0 (e.g. `−5` & `+5`, `3x` & `−3x`) and `+ 0` drops resolve directly without typing 0!
  */
 export function getCombineChallenge(
   state: EquationState,
@@ -790,7 +1269,9 @@ export function getCombineChallenge(
 ):
   | { ok: true; challenge: TileResolutionChallenge }
   | { ok: true; autoDropZero: true }
+  | { ok: true; autoZero: true }
   | { ok: false; message?: BiText } {
+  if (state.pendingSideOp) return { ok: false };
   if (idA === idB) return { ok: false };
   const list = state[side];
   const a = list.find((t) => t.id === idA);
@@ -798,6 +1279,13 @@ export function getCombineChallenge(
   if (!a || !b) return { ok: false };
 
   if (a.kind === 'const' && b.kind === 'const') {
+    if (ratIsZero(a.value) || ratIsZero(b.value)) {
+      return { ok: true, autoDropZero: true };
+    }
+    const sum = ratAdd(a.value, b.value);
+    if (ratIsZero(sum)) {
+      return { ok: true, autoZero: true };
+    }
     const expr = `${formatTile(a, true)} ${formatTile(b, false)}`;
     return {
       ok: true,
@@ -808,12 +1296,16 @@ export function getCombineChallenge(
         idB,
         termKind: 'const',
         promptExpr: expr,
-        expectedVal: ratAdd(a.value, b.value),
+        expectedVal: sum,
       },
     };
   }
 
   if (a.kind === 'x' && b.kind === 'x') {
+    const sum = ratAdd(a.coeff, b.coeff);
+    if (ratIsZero(sum)) {
+      return { ok: true, autoZero: true };
+    }
     const expr = `${formatTile(a, true)} ${formatTile(b, false)}`;
     return {
       ok: true,
@@ -824,7 +1316,7 @@ export function getCombineChallenge(
         idB,
         termKind: 'x',
         promptExpr: expr,
-        expectedVal: ratAdd(a.coeff, b.coeff),
+        expectedVal: sum,
       },
     };
   }
@@ -982,8 +1474,9 @@ export function verifyAndResolveChallenge(
   return clickSingleTile(state, challenge.side, challenge.tileId);
 }
 
-/** True when x is cleanly isolated (x = targetX OR targetX = x)! */
+/** True when x is cleanly isolated (x = targetX OR targetX = x) and the scale is level! */
 export function isEquationSolved(state: EquationState): boolean {
+  if (state.pendingSideOp) return false;
   const target = rat(state.targetX);
   const isCleanX = (side: readonly EqTile[]) =>
     side.length === 1 && side[0].kind === 'x' && ratIsOne(side[0].coeff);
@@ -998,12 +1491,32 @@ export function isEquationSolved(state: EquationState): boolean {
 
 /** Smart context-aware hint guiding the student on the exact next logical step! */
 export function getEquationStepHint(state: EquationState): BiText {
+  if (state.pendingSideOp) {
+    const p = state.pendingSideOp;
+    const lbl = formatBalanceOpLabel(p.op, p.val, p.isXTerm);
+    const otherDe = p.appliedSide === 'left' ? 'rechte' : 'linke';
+    const otherEn = p.appliedSide === 'left' ? 'right' : 'left';
+    return {
+      de: `Die Waage ist schief! Ziehe dieselbe Karte „${lbl}“ auch auf die ${otherDe} Waagschale!`,
+      en: `The scale is tilted! Drag the same “${lbl}” card onto the ${otherEn} pan too!`,
+    };
+  }
+
   const all = [...state.left, ...state.right];
   if (all.some(isPendingOpTile)) {
     return {
       de: 'Klicke auf die Mal-/Geteilt-Kacheln, um sie auszurechnen!',
       en: 'Click the pending multiplication/division tiles to simplify them!',
     };
+  }
+
+  for (const side of [state.left, state.right]) {
+    if (side.some((t) => isRemovableZeroTile(side, t))) {
+      return {
+        de: 'Tippe auf „+ 0“ — Plus 0 ändert nichts und fällt einfach weg!',
+        en: 'Tap “+ 0” — adding 0 changes nothing, so it disappears!',
+      };
+    }
   }
 
   // If there's a fractional bracket like 1/3 · (x + 14), suggest expanding OR multiplying by its denominator!
@@ -1114,6 +1627,8 @@ export interface GuidedCoachUiSnapshot {
   resSlot2: string;
   resActiveSlot: 1 | 2;
   solvedReady: boolean;
+  /** When present, coach guides using the draggable & flippable Balance Tray Cards! */
+  trayCards?: readonly BalanceTrayCard[];
 }
 
 export type GuidedDemoAction =
@@ -1121,6 +1636,8 @@ export type GuidedDemoAction =
   | { kind: 'toggle-x'; on: boolean }
   | { kind: 'type-op-val'; text: string }
   | { kind: 'apply-op' }
+  | { kind: 'flip-card'; cardId: string }
+  | { kind: 'drop-card'; side: EqSide; op: BalanceOp; val: Rat; isXTerm: boolean }
   | { kind: 'click-tile'; side: EqSide; tileId: string }
   | { kind: 'fill-resolve'; slot1: string; slot2?: string }
   | { kind: 'submit-resolve' }
@@ -1132,6 +1649,8 @@ export interface GuidedCoachStep {
   highlightXToggle?: boolean;
   highlightDigit?: string;
   highlightApply?: boolean;
+  highlightCardId?: string;
+  highlightPanSide?: EqSide;
   highlightTileIds?: string[];
   highlightResolve?: boolean;
   highlightConfirm?: boolean;
@@ -1160,6 +1679,46 @@ export function getGuidedCoachStep(
       },
       highlightConfirm: true,
       demoAction: { kind: 'confirm-solved' },
+    };
+  }
+
+  // 1b. Scale is tilted (one-sided drop active): guide dragging the SAME card onto the opposite pan!
+  if (state.pendingSideOp) {
+    const p = state.pendingSideOp;
+    const otherSide: EqSide = p.appliedSide === 'left' ? 'right' : 'left';
+    const otherDe = otherSide === 'left' ? 'linke' : 'rechte';
+    const otherEn = otherSide === 'left' ? 'left' : 'right';
+    const lbl = formatBalanceOpLabel(p.op, p.val, p.isXTerm);
+    const matchingCard = ui.trayCards?.find((c) => {
+      if (c.isXTerm !== p.isXTerm) return false;
+      const cFamily = p.op === 'add' || p.op === 'sub' ? 'addsub' : 'muldiv';
+      if (c.family !== cFamily) return false;
+      return ratEq(c.val, cFamily === 'addsub' ? rat(Math.abs(p.val.n), p.val.d) : p.val);
+    });
+    if (matchingCard && matchingCard.op !== p.op) {
+      return {
+        instruction: {
+          de: `Tippe erst die Karte „${formatTrayCard(matchingCard)}“ an, damit sie wieder „${lbl}“ zeigt!`,
+          en: `First tap “${formatTrayCard(matchingCard)}” so it shows “${lbl}” again!`,
+        },
+        highlightCardId: matchingCard.id,
+        demoAction: { kind: 'flip-card', cardId: matchingCard.id },
+      };
+    }
+    return {
+      instruction: {
+        de: `⚖️ Schau, die Waage kippt! Ziehe jetzt dieselbe Karte „${lbl}“ auf die ${otherDe} Waagschale, damit sie wieder gerade steht!`,
+        en: `⚖️ Look, the scale tilted! Now drag the same “${lbl}” card onto the ${otherEn} pan to level it!`,
+      },
+      highlightCardId: matchingCard?.id,
+      highlightPanSide: otherSide,
+      demoAction: {
+        kind: 'drop-card',
+        side: otherSide,
+        op: p.op,
+        val: p.val,
+        isXTerm: p.isXTerm,
+      },
     };
   }
 
@@ -1268,13 +1827,36 @@ export function getGuidedCoachStep(
     if (pending) {
       const sideWordDe = side === 'left' ? 'links' : 'rechts';
       const sideWordEn = side === 'left' ? 'left' : 'right';
+      const zeroOp = isZeroResultOpTile(pending);
       return {
-        instruction: {
-          de: `Tippe jetzt auf die grüne Kachel „${formatTile(pending, true)}“ (${sideWordDe}), um sie auszurechnen!`,
-          en: `Now tap the green tile “${formatTile(pending, true)}” (on the ${sideWordEn}) to compute it!`,
-        },
+        instruction: zeroOp
+          ? {
+              de: `Tippe auf „${formatTile(pending, true)}“ (${sideWordDe}) — das ergibt direkt 0!`,
+              en: `Tap “${formatTile(pending, true)}” (on the ${sideWordEn}) — that simplifies straight to 0!`,
+            }
+          : {
+              de: `Tippe jetzt auf die grüne Kachel „${formatTile(pending, true)}“ (${sideWordDe}), um sie auszurechnen!`,
+              en: `Now tap the green tile “${formatTile(pending, true)}” (on the ${sideWordEn}) to compute it!`,
+            },
         highlightTileIds: [pending.id],
         demoAction: { kind: 'click-tile', side, tileId: pending.id },
+      };
+    }
+  }
+
+  // 3b. Removable `+ 0` tile waiting for a 1-tap poof!
+  for (const side of ['left', 'right'] as const) {
+    const zeroTile = state[side].find((t) => isRemovableZeroTile(state[side], t));
+    if (zeroTile) {
+      const idx = state[side].indexOf(zeroTile);
+      const lbl = formatTile(zeroTile, idx === 0);
+      return {
+        instruction: {
+          de: `Tippe auf „${lbl}“ — Plus 0 ändert nichts und verschwindet einfach!`,
+          en: `Tap “${lbl}” — adding 0 changes nothing, so it disappears!`,
+        },
+        highlightTileIds: [zeroTile.id],
+        demoAction: { kind: 'click-tile', side, tileId: zeroTile.id },
       };
     }
   }
@@ -1372,7 +1954,7 @@ export function getGuidedCoachStep(
     }
   }
 
-  // 6. Decide the next Both-Sides Operation (+, −, :) and walk through selecting Op -> Value -> Apply!
+  // 6. Decide the next Both-Sides Operation (+, −, :, ·)
   const guideBothSides = (
     targetOp: BalanceOp,
     targetVal: Rat,
@@ -1380,6 +1962,56 @@ export function getGuidedCoachStep(
     whyDe: string,
     whyEn: string,
   ): GuidedCoachStep => {
+    // When using the visual Balance Scale Tray Cards: guide flip -> drag onto left pan!
+    if (ui.trayCards && ui.trayCards.length > 0) {
+      const norm = normalizeBalanceOp(targetOp, targetVal);
+      const family: 'addsub' | 'muldiv' = norm.op === 'add' || norm.op === 'sub' ? 'addsub' : 'muldiv';
+      const wantLbl = formatBalanceOpLabel(norm.op, norm.val, targetIsX);
+      const card = ui.trayCards.find(
+        (c) =>
+          c.family === family &&
+          c.isXTerm === targetIsX &&
+          ratEq(c.val, family === 'addsub' ? rat(Math.abs(norm.val.n), norm.val.d) : norm.val),
+      );
+      if (card) {
+        if (card.op !== norm.op) {
+          return {
+            instruction: revealNumbers
+              ? {
+                  de: `${whyDe} Tippe unten zuerst auf die Karte „${formatTrayCard(card)}“, um sie auf „${wantLbl}“ umzudrehen!`,
+                  en: `${whyEn} First tap the “${formatTrayCard(card)}” card below to flip it to “${wantLbl}”!`,
+                }
+              : {
+                  de: `${whyDe} Tipp: Tippe eine Karte unten an, um ihr Zeichen (+/– oder :/·) umzudrehen!`,
+                  en: `${whyEn} Tip: Tap a card below to flip its sign (+/− or :/·)!`,
+                },
+            highlightCardId: revealNumbers ? card.id : undefined,
+            demoAction: { kind: 'flip-card', cardId: card.id },
+          };
+        }
+        return {
+          instruction: revealNumbers
+            ? {
+                de: `${whyDe} Ziehe jetzt „${wantLbl}“ auf die linke Waagschale (danach auf die rechte)!`,
+                en: `${whyEn} Now drag “${wantLbl}” onto the left pan (then onto the right pan)!`,
+              }
+            : {
+                de: `${whyDe} Ziehe die passende Karte unten nacheinander auf beide Waagschalen!`,
+                en: `${whyEn} Drag the matching card below onto both scale pans!`,
+              },
+          highlightCardId: revealNumbers ? card.id : undefined,
+          highlightPanSide: revealNumbers ? 'left' : undefined,
+          demoAction: {
+            kind: 'drop-card',
+            side: 'left',
+            op: norm.op,
+            val: norm.val,
+            isXTerm: targetIsX,
+          },
+        };
+      }
+    }
+
     const opSym = targetOp === 'add' ? '+' : targetOp === 'sub' ? '−' : targetOp === 'div' ? ':' : '·';
     const valStr = formatRatAbs(targetVal);
 

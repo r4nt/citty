@@ -122,43 +122,73 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(buildBtn).not.toBeNull();
     buildBtn.click();
 
-    // Phase 2: Balance Scale — verify NO operation button is preselected!
-    const activeOps = widget.element.querySelectorAll('.eq-op-btn.active');
-    expect(activeOps.length).toBe(0);
+    // Phase 2: Visual Balance Scale + Flippable Draggable Card Tray!
+    expect(widget.element.querySelector('.eq-scale-svg')).not.toBeNull();
+    expect(widget.element.querySelector('.eq-equals-pivot')?.textContent).toBe('=');
 
-    // Select "−" op, type 4, apply to both sides
-    const minusOp = [...widget.element.querySelectorAll<HTMLButtonElement>('.eq-op-btn')].find(
-      (b) => b.textContent?.trim() === '−',
-    )!;
-    minusOp.click();
+    // Helper to simulate dragging a tray card onto the left or right pan via PointerEvents
+    const dragTrayCardToPan = (cardId: string, side: 'left' | 'right') => {
+      const leftPan = widget.element.querySelector<HTMLElement>('.eq-pan-left')!;
+      const rightPan = widget.element.querySelector<HTMLElement>('.eq-pan-right')!;
+      leftPan.getBoundingClientRect = () =>
+        ({ left: 10, right: 190, top: 10, bottom: 90, width: 180, height: 80, x: 10, y: 10, toJSON: () => ({}) });
+      rightPan.getBoundingClientRect = () =>
+        ({ left: 220, right: 400, top: 10, bottom: 90, width: 180, height: 80, x: 220, y: 10, toJSON: () => ({}) });
+      const card = widget.element.querySelector<HTMLButtonElement>(`[data-card-id="${cardId}"]`)!;
+      expect(card, `Tray card ${cardId} not found`).not.toBeNull();
+      const targetX = side === 'left' ? 90 : 300;
+      const targetY = 50;
+      card.dispatchEvent(new PointerEvent('pointerdown', { clientX: 100, clientY: 220, button: 0, bubbles: true }));
+      window.dispatchEvent(new PointerEvent('pointermove', { clientX: targetX, clientY: targetY, bubbles: true }));
+      window.dispatchEvent(new PointerEvent('pointerup', { clientX: targetX, clientY: targetY, bubbles: true }));
+    };
+
+    // Tap "+ 4" card to flip it to "− 4"!
+    const fourCard = widget.element.querySelector<HTMLButtonElement>('[data-card-id="addsub:c:4/1"]')!;
+    expect(fourCard.querySelector('.eq-tray-card-main')?.textContent).toBe('+ 4');
+    fourCard.click();
+    expect(
+      widget.element.querySelector('[data-card-id="addsub:c:4/1"] .eq-tray-card-main')?.textContent,
+    ).toBe('− 4');
+
+    // Drag "− 4" onto LEFT pan -> scale tilts (right heavier, pivot shows ≠)!
+    dragTrayCardToPan('addsub:c:4/1', 'left');
+    expect(widget.element.querySelector('.eq-scale-board.tilted.tilted-right')).not.toBeNull();
+    expect(widget.element.querySelector('.eq-equals-pivot')?.textContent).toBe('≠');
+    expect(widget.element.querySelector('.eq-pan-right .eq-pan-drop-cue')?.textContent).toBe('− 4');
+
+    // Drag the same "− 4" onto RIGHT pan -> scale snaps back to level (=)!
+    dragTrayCardToPan('addsub:c:4/1', 'right');
+    expect(widget.element.querySelector('.eq-scale-board.tilted')).toBeNull();
+    expect(widget.element.querySelector('.eq-equals-pivot')?.textContent).toBe('=');
+
+    // Cancel +4 and −4 on left pan -> NO typing 0! Leaves removable `+ 0`, then 1-click removes `+ 0`!
+    const leftTiles = widget.element.querySelectorAll<HTMLButtonElement>(
+      '.eq-pan:first-child .eq-tile',
+    );
+    leftTiles[1].click();
+    leftTiles[2].click();
+    expect(widget.element.querySelector('.eq-resolve-panel')).toBeNull();
+    const zeroTile = widget.element.querySelector<HTMLButtonElement>('.eq-tile-zero-removable')!;
+    expect(zeroTile).not.toBeNull();
+    expect(zeroTile.textContent).toBe('+ 0');
+    zeroTile.click();
+    expect(widget.element.querySelectorAll('.eq-pan:first-child .eq-tile').length).toBe(1);
+
+    // Combine 11 and −4 on right pan -> still asks for mental-math result (7)!
     const clickDigitKey = (k: string) => {
       const btn = [...widget.element.querySelectorAll<HTMLButtonElement>('.eq-digit-key')].find(
         (b) => b.textContent?.trim() === k,
       )!;
       btn.click();
     };
-    clickDigitKey('4');
-    widget.element.querySelector<HTMLButtonElement>('.eq-apply-btn')!.click();
-
-    // Cancel +4 and −4 on left pan -> enter 0 -> confirm!
-    const leftTiles = widget.element.querySelectorAll<HTMLButtonElement>(
-      '.eq-pan:first-child .eq-tile',
-    );
-    leftTiles[1].click();
-    leftTiles[2].click();
-    const enterResolveResult = (digits: string) => {
-      for (const ch of digits) clickDigitKey(ch);
-      widget.element.querySelector<HTMLButtonElement>('.eq-confirm-btn')!.click();
-    };
-    enterResolveResult('0');
-
-    // Combine 11 and −4 on right pan -> enter 7 -> confirm!
     const rightTiles = widget.element.querySelectorAll<HTMLButtonElement>(
       '.eq-pan:last-child .eq-tile',
     );
     rightTiles[0].click();
     rightTiles[1].click();
-    enterResolveResult('7');
+    clickDigitKey('7');
+    widget.element.querySelector<HTMLButtonElement>('.eq-confirm-btn')!.click();
 
     // Solved state must WAIT for explicit "Check & Confirm" click!
     expect(submitted).toBeNull();
@@ -451,16 +481,18 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
       btn.click();
     };
 
-    // Trying to apply without picking an op shows friendly error feedback
+    // Open optional collapsible Custom bar, verify NO op is preselected, and error if Apply clicked empty
+    clickHelper('Custom');
+    expect(w.element.querySelectorAll('.eq-op-btn.active').length).toBe(0);
     w.element.querySelector<HTMLButtonElement>('.eq-apply-btn')!.click();
     expect(w.element.querySelector('.math-feedback.error')).not.toBeNull();
 
-    // Test Hint & Step Guide toggle buttons
+    // Test Hint & Guide toggle buttons
     clickHelper('Hint');
     expect(w.element.querySelector('.math-feedback.info')).not.toBeNull();
-    clickHelper('Step Guide');
+    clickHelper('Guide');
     expect(w.element.querySelector('.eq-coach-card')).not.toBeNull();
-    clickHelper('Step Guide'); // turn back off
+    clickHelper('Guide'); // turn back off
 
     // Click bracket tile -> opens 2-slot mental-math resolution panel!
     w.element.querySelector<HTMLButtonElement>('.eq-pan:first-child .eq-tile')!.click();

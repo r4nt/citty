@@ -2,16 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { CURRICULUM_SPELLS, generateWordProblem } from '../curriculum';
 import {
   applyOperationToBothSides,
+  applyOperationToSide,
   clickSingleTile,
   combineTwoTiles,
+  computeScaleTilt,
   createEquationState,
+  flipTrayCard,
   formatTile,
+  formatTrayCard,
+  generateBalanceTrayCards,
   getCombineChallenge,
   getEquationStepHint,
   getGuidedCoachStep,
   getSingleTileChallenge,
   GuidedCoachUiSnapshot,
   isEquationSolved,
+  isRemovableZeroTile,
   parseAndValidateUserEquation,
   parseRatInput,
   rat,
@@ -37,10 +43,14 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     expect(st.left.length).toBe(3); // x, -5, +5
     expect(st.right.length).toBe(2); // 20, +5
 
-    // Cancel -5 and +5 on left side!
+    // Cancel -5 and +5 on left side -> keeps explicit + 0 tile, then single-click + 0 vanishes it!
     const cancelRes = combineTwoTiles(st, 'left', st.left[1].id, st.left[2].id);
     expect(cancelRes.ok).toBe(true);
     expect(cancelRes.outcome).toBe('cancelled');
+    expect(st.left.length).toBe(2); // x, + 0
+    expect(formatTile(st.left[1], false)).toBe('+ 0');
+    expect(isRemovableZeroTile(st.left, st.left[1])).toBe(true);
+    expect(clickSingleTile(st, 'left', st.left[1].id).outcome).toBe('zero-vanished');
     expect(st.left.length).toBe(1);
     expect(formatTile(st.left[0], true)).toBe('x');
 
@@ -67,6 +77,7 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     // Step 1: subtract 3 from both sides
     expect(applyOperationToBothSides(st, 'sub', 3, false).ok).toBe(true);
     expect(combineTwoTiles(st, 'left', st.left[1].id, st.left[2].id).outcome).toBe('cancelled');
+    expect(clickSingleTile(st, 'left', st.left[1].id).outcome).toBe('zero-vanished');
     expect(combineTwoTiles(st, 'right', st.right[0].id, st.right[1].id).outcome).toBe('combined');
 
     // Step 2: divide both sides by 2, then click division tiles to simplify!
@@ -107,11 +118,13 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     expect(applyOperationToBothSides(st, 'sub', 1, true).ok).toBe(true);
     // Combine 3x and -x on left
     expect(combineTwoTiles(st, 'left', st.left[0].id, st.left[2].id).outcome).toBe('combined');
-    // Cancel x and -x on right
+    // Cancel x and -x on right -> leaves 0 + 14 -> tap 0 away -> 14
     expect(combineTwoTiles(st, 'right', st.right[0].id, st.right[2].id).outcome).toBe('cancelled');
+    expect(clickSingleTile(st, 'right', st.right[0].id).outcome).toBe('zero-vanished');
     // Subtract 6 from both sides
     expect(applyOperationToBothSides(st, 'sub', 6, false).ok).toBe(true);
     expect(combineTwoTiles(st, 'left', st.left[1].id, st.left[2].id).outcome).toBe('cancelled');
+    expect(clickSingleTile(st, 'left', st.left[1].id).outcome).toBe('zero-vanished');
     expect(combineTwoTiles(st, 'right', st.right[0].id, st.right[1].id).outcome).toBe('combined');
     // Divide by 2
     expect(applyOperationToBothSides(st, 'div', 2, false).ok).toBe(true);
@@ -161,8 +174,8 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
 
     // 1. Bracket 3(x + 5) -> must enter xCoeff=3 AND constVal=15!
     const brCh = getSingleTileChallenge(st, 'left', st.left[0].id);
-    expect(brCh.ok).toBe(true);
-    if (!brCh.ok) throw new Error('expected bracket challenge');
+    expect(brCh.ok && 'challenge' in brCh).toBe(true);
+    if (!brCh.ok || !('challenge' in brCh)) throw new Error('expected bracket challenge');
     // Wrong constant (3*5 != 8) must be rejected without mutating!
     expect(verifyAndResolveChallenge(st, brCh.challenge, { xCoeff: 3, constVal: 8 }).ok).toBe(false);
     expect(st.left[0].kind).toBe('bracket');
@@ -170,13 +183,15 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     expect(verifyAndResolveChallenge(st, brCh.challenge, { xCoeff: 3, constVal: 15 }).outcome).toBe('expanded');
     expect(st.left.length).toBe(2);
 
-    // 2. Subtract 15 from both sides -> +15 and -15 must enter 0 to cancel!
+    // 2. Subtract 15 from both sides -> +15 and -15 auto-cancel to + 0 (no typing 0!), then 1-click removes + 0!
     expect(applyOperationToBothSides(st, 'sub', 15, false).ok).toBe(true);
     const cancelCh = getCombineChallenge(st, 'left', st.left[1].id, st.left[2].id);
-    expect(cancelCh.ok && 'challenge' in cancelCh).toBe(true);
-    if (!cancelCh.ok || !('challenge' in cancelCh)) throw new Error('expected combine challenge');
-    expect(verifyAndResolveChallenge(st, cancelCh.challenge, { val: 30 }).ok).toBe(false);
-    expect(verifyAndResolveChallenge(st, cancelCh.challenge, { val: 0 }).outcome).toBe('cancelled');
+    expect(cancelCh.ok && 'autoZero' in cancelCh && cancelCh.autoZero).toBe(true);
+    expect(combineTwoTiles(st, 'left', st.left[1].id, st.left[2].id).outcome).toBe('cancelled');
+    expect(formatTile(st.left[1], false)).toBe('+ 0');
+    const zeroCh = getSingleTileChallenge(st, 'left', st.left[1].id);
+    expect(zeroCh.ok && 'autoZero' in zeroCh && zeroCh.autoZero).toBe(true);
+    expect(clickSingleTile(st, 'left', st.left[1].id).outcome).toBe('zero-vanished');
 
     // 3. Right side 27 - 15 -> must enter 12!
     const rhsCh = getCombineChallenge(st, 'right', st.right[0].id, st.right[1].id);
@@ -189,8 +204,10 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     expect(applyOperationToBothSides(st, 'div', 3, false).ok).toBe(true);
     const divL = getSingleTileChallenge(st, 'left', st.left[0].id);
     const divR = getSingleTileChallenge(st, 'right', st.right[0].id);
-    expect(divL.ok && divR.ok).toBe(true);
-    if (!divL.ok || !divR.ok) throw new Error('expected div challenges');
+    expect(divL.ok && 'challenge' in divL && divR.ok && 'challenge' in divR).toBe(true);
+    if (!divL.ok || !('challenge' in divL) || !divR.ok || !('challenge' in divR)) {
+      throw new Error('expected div challenges');
+    }
     expect(verifyAndResolveChallenge(st, divL.challenge, { val: 3 }).ok).toBe(false);
     expect(verifyAndResolveChallenge(st, divL.challenge, { val: 1 }).outcome).toBe('simplified');
     expect(verifyAndResolveChallenge(st, divR.challenge, { val: 5 }).ok).toBe(false);
@@ -213,8 +230,8 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
 
     // Resolve left: 3(x + 5) : 3 = 1 · (x + 5) -> brackets drop into x and +5!
     const chL = getSingleTileChallenge(st, 'left', st.left[0].id);
-    expect(chL.ok).toBe(true);
-    if (!chL.ok || chL.challenge.kind !== 'div') throw new Error('expected div-bracket challenge');
+    expect(chL.ok && 'challenge' in chL).toBe(true);
+    if (!chL.ok || !('challenge' in chL) || chL.challenge.kind !== 'div') throw new Error('expected div-bracket challenge');
     expect(chL.challenge.bracketSuffix).toBe('· (x + 5)');
     expect(verifyAndResolveChallenge(st, chL.challenge, { val: 3 }).ok).toBe(false);
     expect(verifyAndResolveChallenge(st, chL.challenge, { val: 1 }).outcome).toBe('simplified');
@@ -224,16 +241,18 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
 
     // Resolve right: 27 : 3 = 9
     const chR = getSingleTileChallenge(st, 'right', st.right[0].id);
-    expect(chR.ok).toBe(true);
-    if (!chR.ok) throw new Error('expected rhs div');
+    expect(chR.ok && 'challenge' in chR).toBe(true);
+    if (!chR.ok || !('challenge' in chR)) throw new Error('expected rhs div');
     expect(verifyAndResolveChallenge(st, chR.challenge, { val: 9 }).outcome).toBe('simplified');
 
-    // Finish: subtract 5 from both sides -> x = 4!
+    // Finish: subtract 5 from both sides -> +5 and -5 auto-cancel to + 0 -> tap + 0 away -> x = 4!
     expect(applyOperationToBothSides(st, 'sub', 5, false).ok).toBe(true);
     const cL = getCombineChallenge(st, 'left', st.left[1].id, st.left[2].id);
     const cR = getCombineChallenge(st, 'right', st.right[0].id, st.right[1].id);
-    if (!cL.ok || !('challenge' in cL) || !cR.ok || !('challenge' in cR)) throw new Error('expected combine');
-    expect(verifyAndResolveChallenge(st, cL.challenge, { val: 0 }).outcome).toBe('cancelled');
+    expect(cL.ok && 'autoZero' in cL).toBe(true);
+    if (!cR.ok || !('challenge' in cR)) throw new Error('expected rhs combine');
+    expect(combineTwoTiles(st, 'left', st.left[1].id, st.left[2].id).outcome).toBe('cancelled');
+    expect(clickSingleTile(st, 'left', st.left[1].id).outcome).toBe('zero-vanished');
     expect(verifyAndResolveChallenge(st, cR.challenge, { val: 4 }).outcome).toBe('combined');
     expect(isEquationSolved(st)).toBe(true);
 
@@ -245,7 +264,7 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     });
     expect(applyOperationToBothSides(st2, 'div', 2, false).ok).toBe(true);
     const ch2 = getSingleTileChallenge(st2, 'left', st2.left[0].id);
-    if (!ch2.ok) throw new Error('expected partial div-bracket');
+    if (!ch2.ok || !('challenge' in ch2)) throw new Error('expected partial div-bracket');
     expect(verifyAndResolveChallenge(st2, ch2.challenge, { val: 3 }).outcome).toBe('simplified');
     expect(formatTile(st2.left[0], true)).toBe('3(x + 2)');
   });
@@ -269,14 +288,14 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
 
     // Simplify left: 3(x + 2) : 3 -> enter 1 -> x and +2
     const divL = getSingleTileChallenge(st, 'left', st.left[0].id);
-    if (!divL.ok) throw new Error('expected left div-bracket');
+    if (!divL.ok || !('challenge' in divL)) throw new Error('expected left div-bracket');
     expect(verifyAndResolveChallenge(st, divL.challenge, { val: 1 }).outcome).toBe('simplified');
     expect(formatTile(st.left[0], true)).toBe('x');
     expect(formatTile(st.left[1], false)).toBe('+ 2');
 
     // Expand right: 1/3 · (x + 14) -> enter 1/3 and 14/3!
     const brR = getSingleTileChallenge(st, 'right', st.right[0].id);
-    if (!brR.ok) throw new Error('expected fraction bracket challenge');
+    if (!brR.ok || !('challenge' in brR)) throw new Error('expected fraction bracket challenge');
     const p13 = parseRatInput('1/3')!;
     const p143 = parseRatInput('14/3')!;
     expect(p13.isSimplified && p143.isSimplified).toBe(true);
@@ -295,27 +314,33 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     expect(applyOperationToBothSides(st, 'sub', rat(1, 3), true).ok).toBe(true);
     const combXL = getCombineChallenge(st, 'left', st.left[0].id, st.left[2].id);
     const combXR = getCombineChallenge(st, 'right', st.right[0].id, st.right[2].id);
-    if (!combXL.ok || !('challenge' in combXL) || !combXR.ok || !('challenge' in combXR)) {
+    expect(combXR.ok && 'autoZero' in combXR).toBe(true);
+    if (!combXL.ok || !('challenge' in combXL)) {
       throw new Error('expected x combine');
     }
     expect(verifyAndResolveChallenge(st, combXL.challenge, { val: rat(2, 3) }).outcome).toBe('combined');
-    expect(verifyAndResolveChallenge(st, combXR.challenge, { val: 0 }).outcome).toBe('cancelled');
+    expect(combineTwoTiles(st, 'right', st.right[0].id, st.right[2].id).outcome).toBe('cancelled');
+    expect(clickSingleTile(st, 'right', st.right[0].id).outcome).toBe('zero-vanished');
 
     // Subtract 2 from both sides!
     expect(applyOperationToBothSides(st, 'sub', 2, false).ok).toBe(true);
     const combCL = getCombineChallenge(st, 'left', st.left[1].id, st.left[2].id);
     const combCR = getCombineChallenge(st, 'right', st.right[0].id, st.right[1].id);
-    if (!combCL.ok || !('challenge' in combCL) || !combCR.ok || !('challenge' in combCR)) {
+    expect(combCL.ok && 'autoZero' in combCL).toBe(true);
+    if (!combCR.ok || !('challenge' in combCR)) {
       throw new Error('expected const combine');
     }
-    expect(verifyAndResolveChallenge(st, combCL.challenge, { val: 0 }).outcome).toBe('cancelled');
+    expect(combineTwoTiles(st, 'left', st.left[1].id, st.left[2].id).outcome).toBe('cancelled');
+    expect(clickSingleTile(st, 'left', st.left[1].id).outcome).toBe('zero-vanished');
     expect(verifyAndResolveChallenge(st, combCR.challenge, { val: rat(8, 3) }).outcome).toBe('combined');
 
     // Now we have (2/3)x = 8/3! Multiply both sides by 3 to clear denominators!
     expect(applyOperationToBothSides(st, 'mul', 3, false).ok).toBe(true);
     const mulL = getSingleTileChallenge(st, 'left', st.left[0].id);
     const mulR = getSingleTileChallenge(st, 'right', st.right[0].id);
-    if (!mulL.ok || !mulR.ok) throw new Error('expected mul challenges');
+    if (!mulL.ok || !('challenge' in mulL) || !mulR.ok || !('challenge' in mulR)) {
+      throw new Error('expected mul challenges');
+    }
     // Unsimplified fraction "6/3" should be gently rejected!
     const unsimp = parseRatInput('6/3')!;
     expect(unsimp.isSimplified).toBe(false);
@@ -333,13 +358,15 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     expect(applyOperationToBothSides(st, 'div', 2, false).ok).toBe(true);
     const finL = getSingleTileChallenge(st, 'left', st.left[0].id);
     const finR = getSingleTileChallenge(st, 'right', st.right[0].id);
-    if (!finL.ok || !finR.ok) throw new Error('expected final div');
+    if (!finL.ok || !('challenge' in finL) || !finR.ok || !('challenge' in finR)) {
+      throw new Error('expected final div');
+    }
     expect(verifyAndResolveChallenge(st, finL.challenge, { val: 1 }).outcome).toBe('simplified');
     expect(verifyAndResolveChallenge(st, finR.challenge, { val: 4 }).outcome).toBe('simplified');
     expect(isEquationSolved(st)).toBe(true);
   });
 
-  it('walks through the entire Teacher Demo for 3x − 5 = 25 via getGuidedCoachStep demoActions from start to confirm-solved', () => {
+  it('tilts the scale on one-sided card drops, balances on matching 2nd drop, flips tray cards, and auto-simplifies 0 · 30 -> 0 & + 0 -> gone', () => {
     const st = createEquationState({
       left: [
         { kind: 'x', coeff: 3 },
@@ -348,6 +375,82 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
       right: [{ kind: 'const', value: 25 }],
       targetX: 10,
     });
+
+    // Initially level
+    expect(computeScaleTilt(st)).toEqual({ angleDeg: 0, balanced: true, heavierSide: null });
+
+    // Pre-made tray cards include +5, +25, +3x, and :3 (all flippable!)
+    const cards = generateBalanceTrayCards(st);
+    const fiveCard = cards.find((c) => c.family === 'addsub' && !c.isXTerm && c.val.n === 5)!;
+    const div3Card = cards.find((c) => c.family === 'muldiv' && c.val.n === 3)!;
+    expect(formatTrayCard(fiveCard)).toBe('+ 5');
+    expect(formatTrayCard(flipTrayCard(fiveCard))).toBe('− 5');
+    expect(formatTrayCard(div3Card)).toBe(': 3');
+    expect(formatTrayCard(flipTrayCard(div3Card))).toBe('· 3');
+
+    // Drop −5 on left -> left gets lighter -> left pan rises (angleDeg > 0, right heavier!)
+    expect(applyOperationToSide(st, 'left', 'sub', 5, false).outcome).toBe('tilted');
+    const tiltLighter = computeScaleTilt(st);
+    expect(tiltLighter.balanced).toBe(false);
+    expect(tiltLighter.heavierSide).toBe('right');
+    expect(tiltLighter.angleDeg).toBeGreaterThan(0);
+
+    // Undo pops off the tilted drop cleanly!
+    expect(undoEquationStep(st)).toBe(true);
+    expect(computeScaleTilt(st).balanced).toBe(true);
+
+    // Drop +5 on left -> left gets heavier -> left pan sinks (angleDeg < 0, left heavier!)
+    expect(applyOperationToSide(st, 'left', 'add', 5, false).outcome).toBe('tilted');
+    const tiltHeavier = computeScaleTilt(st);
+    expect(tiltHeavier.balanced).toBe(false);
+    expect(tiltHeavier.heavierSide).toBe('left');
+    expect(tiltHeavier.angleDeg).toBeLessThan(0);
+
+    // Rejects dropping again on left, rejects wrong card on right, and blocks tile clicks while tilted!
+    expect(applyOperationToSide(st, 'left', 'add', 5, false).ok).toBe(false);
+    expect(applyOperationToSide(st, 'right', 'sub', 5, false).ok).toBe(false);
+    expect(getCombineChallenge(st, 'left', st.left[1].id, st.left[2].id).ok).toBe(false);
+
+    // Dropping matching +5 on right snaps the scale back to level!
+    expect(applyOperationToSide(st, 'right', 'add', 5, false).outcome).toBe('applied');
+    expect(computeScaleTilt(st)).toEqual({ angleDeg: 0, balanced: true, heavierSide: null });
+
+    // Cancel −5 and +5 -> keeps `+ 0` on left (no typing 0!)
+    expect(combineTwoTiles(st, 'left', st.left[1].id, st.left[2].id).outcome).toBe('cancelled');
+    expect(formatTile(st.left[1], false)).toBe('+ 0');
+
+    // Multiply BOTH sides by 30 WHILE `+ 0` is still on the left -> produces `+ 0 · 30`!
+    expect(applyOperationToSide(st, 'left', 'mul', 30, false).outcome).toBe('tilted');
+    expect(applyOperationToSide(st, 'right', 'mul', 30, false).outcome).toBe('applied');
+    expect(formatTile(st.left[1], false)).toBe('+ 0 · 30');
+
+    // Clicking `0 · 30` simplifies straight to `0` without typing 0!
+    const zeroMulCh = getSingleTileChallenge(st, 'left', st.left[1].id);
+    expect(zeroMulCh.ok && 'autoZero' in zeroMulCh && zeroMulCh.autoZero).toBe(true);
+    expect(clickSingleTile(st, 'left', st.left[1].id).outcome).toBe('simplified');
+    expect(formatTile(st.left[1], false)).toBe('+ 0');
+
+    // Clicking `+ 0` makes it vanish cleanly!
+    expect(clickSingleTile(st, 'left', st.left[1].id).outcome).toBe('zero-vanished');
+    expect(st.left.length).toBe(1);
+  });
+
+  it('walks through the entire Teacher Demo for 3x − 5 = 25 via getGuidedCoachStep demoActions (drag-twice tray + 1-tap zero) from start to confirm-solved', () => {
+    const st = createEquationState({
+      left: [
+        { kind: 'x', coeff: 3 },
+        { kind: 'const', value: -5 },
+      ],
+      right: [{ kind: 'const', value: 25 }],
+      targetX: 10,
+    });
+
+    const trayOverrides = new Map<string, 'add' | 'sub' | 'mul' | 'div'>();
+    const getTray = () =>
+      generateBalanceTrayCards(st).map((c) => {
+        const ov = trayOverrides.get(c.id);
+        return ov ? { ...c, op: ov } : c;
+      });
 
     const ui: GuidedCoachUiSnapshot = {
       activeOp: null,
@@ -359,11 +462,13 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
       resSlot2: '',
       resActiveSlot: 1,
       solvedReady: false,
+      trayCards: getTray(),
     };
 
     let steps = 0;
     let confirmed = false;
     while (!confirmed && steps++ < 40) {
+      ui.trayCards = getTray();
       const coach = getGuidedCoachStep(st, ui, true);
       expect(coach.instruction.de.length).toBeGreaterThan(10);
       expect(coach.instruction.en.length).toBeGreaterThan(10);
@@ -371,26 +476,29 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
       expect(act, `Missing demoAction at step ${steps}`).toBeDefined();
       if (!act) break;
 
-      if (act.kind === 'set-op') {
-        ui.activeOp = act.op;
-      } else if (act.kind === 'toggle-x') {
-        ui.opIsX = act.on;
-      } else if (act.kind === 'type-op-val') {
-        ui.opValueText = act.text;
-      } else if (act.kind === 'apply-op') {
-        const parsed = parseRatInput(ui.opValueText)!;
-        expect(ui.activeOp).not.toBeNull();
-        expect(applyOperationToBothSides(st, ui.activeOp!, parsed.rat, ui.opIsX).ok).toBe(true);
-        ui.activeOp = null;
-        ui.opValueText = '';
-        ui.opIsX = false;
+      if (act.kind === 'flip-card') {
+        const card = ui.trayCards.find((c) => c.id === act.cardId)!;
+        trayOverrides.set(card.id, flipTrayCard(card).op);
+      } else if (act.kind === 'drop-card') {
+        const res = applyOperationToSide(st, act.side, act.op, act.val, act.isXTerm);
+        expect(res.ok).toBe(true);
+        if (res.outcome === 'applied') trayOverrides.clear();
         ui.selectedTile = null;
       } else if (act.kind === 'click-tile') {
         const tile = st[act.side].find((t) => t.id === act.tileId)!;
-        if (tile.kind === 'div' || tile.kind === 'bracket' || tile.kind === 'div-bracket') {
+        if (
+          isRemovableZeroTile(st[act.side], tile) ||
+          tile.kind === 'div' ||
+          tile.kind === 'bracket' ||
+          tile.kind === 'div-bracket' ||
+          tile.kind === 'mul' ||
+          tile.kind === 'mul-bracket'
+        ) {
           const ch = getSingleTileChallenge(st, act.side, act.tileId);
           expect(ch.ok).toBe(true);
-          if (ch.ok) {
+          if (ch.ok && 'autoZero' in ch) {
+            expect(clickSingleTile(st, act.side, act.tileId).ok).toBe(true);
+          } else if (ch.ok && 'challenge' in ch) {
             ui.pendingChallenge = ch.challenge;
             ui.resSlot1 = '';
             ui.resSlot2 = '';
@@ -399,8 +507,11 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
           ui.selectedTile = { side: act.side, id: act.tileId };
         } else {
           const comb = getCombineChallenge(st, act.side, ui.selectedTile.id, act.tileId);
-          expect(comb.ok && 'challenge' in comb).toBe(true);
-          if (comb.ok && 'challenge' in comb) {
+          expect(comb.ok).toBe(true);
+          if (comb.ok && ('autoZero' in comb || 'autoDropZero' in comb)) {
+            expect(combineTwoTiles(st, act.side, ui.selectedTile.id, act.tileId).ok).toBe(true);
+            ui.selectedTile = null;
+          } else if (comb.ok && 'challenge' in comb) {
             ui.pendingChallenge = comb.challenge;
             ui.selectedTile = null;
             ui.resSlot1 = '';
@@ -605,7 +716,7 @@ describe('Interactive Step-by-Step Equation Engine (DragonBox Balance Scale)', (
     const s1 = getGuidedCoachStep(st, ui, true);
     expect(s1.demoAction?.kind).toBe('click-tile');
     const brCh = getSingleTileChallenge(st, 'left', st.left[0].id);
-    if (!brCh.ok) throw new Error('expected bracket challenge');
+    if (!brCh.ok || !('challenge' in brCh)) throw new Error('expected bracket challenge');
     ui.pendingChallenge = brCh.challenge;
 
     // Non-reveal mode for bracket challenge
