@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:e2e:mobile": "node scripts/mobile-e2e.mjs",
     "typecheck": "tsc --noEmit",
     "setup:jj": "bash scripts/setup-jj.sh"
   },

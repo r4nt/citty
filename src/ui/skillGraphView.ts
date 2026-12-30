@@ -353,9 +353,9 @@ export function renderInteractiveSkillGraph(
   const MAX_ZOOM = 2.4;
   const getFitZoom = (): number => {
     const availW = viewport.clientWidth > 80 ? viewport.clientWidth - 12 : Math.min(window.innerWidth || layout.width, layout.width) - 16;
-    return Math.min(1.15, Math.max(0.28, availW / Math.max(1, layout.width)));
+    return Math.min(1.15, Math.max(0.18, availW / Math.max(1, layout.width)));
   };
-  const getMinZoom = (): number => Math.min(0.35, getFitZoom());
+  const getMinZoom = (): number => Math.min(0.22, getFitZoom());
 
   // Desktop starts at fit-width; narrow mobile screens start at a comfortable readable zoom (and can pinch out to Fit or in to 2.4x!)
   const isNarrowViewport = (): boolean => {
