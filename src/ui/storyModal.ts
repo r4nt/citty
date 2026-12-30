@@ -1728,15 +1728,9 @@ export class StoryModalUI {
             m.unlockBanner = null;
             this.render();
           },
-          onToggleUnlockAllMode: (next) => {
-            this.callbacks.onSoundClick();
-            this.pacing.setUnlockAllMode(next);
-            this.render();
-          },
         },
         this.pacing.spellMastery,
         {
-          unlockAllMode: this.pacing.unlockAllMode,
           readyToLearn: this.pacing.getReadyToLearnSpells(CURRICULUM_SPELLS),
           allLearnedMastered: this.pacing.areAllLearnedSpellsMastered(CURRICULUM_SPELLS),
           learnMode: true,

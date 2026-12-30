@@ -402,15 +402,11 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(grimoireEl.querySelector('.lesson-rung-nav')).toBeNull();
     expect(grimoireEl.querySelector('.rpg-subview-bar')).not.toBeNull();
 
-    // Open ⚙️ Settings / Parent Drawer: Grade Range + Progression Mode toggle + Play Insights & JSON Export!
+    // Open ⚙️ Settings / Parent Drawer: Grade Range + Play Insights & JSON Export (no Free-Pick mode!)
     document.querySelector<HTMLButtonElement>('.grimoire-settings-btn')!.click();
     expect(document.querySelector('.grimoire-settings-panel')).not.toBeNull();
     expect(document.querySelector('[data-grade-bound="min"]')).not.toBeNull();
-    const settingsModeBtn = document.querySelector<HTMLButtonElement>('[data-action="settings-progression-mode"]')!;
-    expect(settingsModeBtn.textContent).toContain('Tree Mode');
-    settingsModeBtn.click();
-    expect(document.querySelector('[data-action="settings-progression-mode"]')?.textContent).toContain('Free-Pick');
-    document.querySelector<HTMLButtonElement>('[data-action="settings-progression-mode"]')!.click();
+    expect(document.querySelector('[data-action="settings-progression-mode"]')).toBeNull();
     expect(document.querySelector('.insights-panel')).not.toBeNull();
     expect(document.querySelectorAll('.insights-kpi').length).toBe(4);
     expect(getPlayEvents().length).toBeGreaterThan(0);

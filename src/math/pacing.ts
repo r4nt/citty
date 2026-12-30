@@ -90,8 +90,6 @@ export interface SavedPacingState {
   targetPower: number;
   minGrade?: number;
   maxGrade?: number;
-  /** When false (default), Battle spells follow Skill Tree progression; when true, any spell in Grade Range is selectable. */
-  unlockAllMode?: boolean;
   learnedSpellIds: string[];
   spellRatings: Record<string, SkullRating>;
   spellMastery?: Record<string, SpellMasteryRecord>;
@@ -118,8 +116,6 @@ export class AdaptivePacingEngine {
   /** Inclusive lower & upper grade bounds (1..7) restricting which spells can appear! */
   minGrade = 1;
   maxGrade = 7;
-  /** False (default) = RPG Tree Progression Mode (battles only use unlocked/learned spells); True = Free-Pick Mode. */
-  unlockAllMode = false;
   readonly learnedSpellIds = new Set<string>();
   readonly spellRatings = new Map<string, SkullRating>();
   readonly spellMastery = new Map<string, SpellMasteryRecord>();
@@ -151,7 +147,6 @@ export class AdaptivePacingEngine {
         targetPower: this.targetPower,
         minGrade: this.minGrade,
         maxGrade: this.maxGrade,
-        unlockAllMode: this.unlockAllMode,
         learnedSpellIds: [...this.learnedSpellIds],
         spellRatings: Object.fromEntries(this.spellRatings),
         spellMastery: Object.fromEntries(this.spellMastery),
@@ -188,9 +183,6 @@ export class AdaptivePacingEngine {
         const hi = Math.max(lo, Math.min(7, Math.round(data.maxGrade ?? 7)));
         this.minGrade = lo;
         this.maxGrade = hi;
-      }
-      if (typeof data.unlockAllMode === 'boolean') {
-        this.unlockAllMode = data.unlockAllMode;
       }
       if (Array.isArray(data.learnedSpellIds)) {
         this.learnedSpellIds.clear();
@@ -266,7 +258,6 @@ export class AdaptivePacingEngine {
       this.minGrade = 1;
       this.maxGrade = 7;
     }
-    this.unlockAllMode = false;
     this.learnedSpellIds.clear();
     this.spellRatings.clear();
     this.spellMastery.clear();
@@ -363,11 +354,6 @@ export class AdaptivePacingEngine {
       newlyUnlockedIds,
       allLearnedMastered: this.areAllLearnedSpellsMastered(allSpells),
     };
-  }
-
-  setUnlockAllMode(on: boolean): void {
-    this.unlockAllMode = on;
-    this.save();
   }
 
   /**
@@ -666,14 +652,12 @@ export class AdaptivePacingEngine {
 
   /**
    * Returns Skill-Ladder Tracks usable in Battles:
-   * - In Free-Pick Mode (`unlockAllMode === true`): all tracks in `[minGrade, maxGrade]`.
-   * - In RPG Tree Progression Mode (`unlockAllMode === false`, default): ONLY tracks with at least
-   *   one learned, mastered, or currently freed-up (`practicing`) spell in the Skill Tree — never
-   *   locked Grade 6/7 tracks like Fraction Prism before you unlock or learn them!
+   * ONLY tracks with at least one learned, mastered, or currently freed-up (`practicing`) spell in
+   * the RPG Skill Tree — never locked Grade 6/7 tracks like Fraction Prism before you unlock or
+   * learn them!
    */
   getBattleTrackSummaries(allSpells: readonly SpellDef[]): TrackSpellSummary[] {
     const all = this.getTrackSummaries(allSpells);
-    if (this.unlockAllMode) return all;
 
     const visible = allSpells.filter((s) => this.isSpellInGradeRange(s));
     const graph = computeSkillGraphState(

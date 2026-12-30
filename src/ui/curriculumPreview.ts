@@ -386,15 +386,9 @@ export class CurriculumPreviewUI {
           this.callbacks.onSoundClick?.();
           this.startChallenge(Math.max(0, globalIdx), 'skip');
         },
-        onToggleUnlockAllMode: (next) => {
-          this.callbacks.onSoundClick?.();
-          this.pacing.setUnlockAllMode(next);
-          this.render();
-        },
       },
       this.pacing.spellMastery,
       {
-        unlockAllMode: this.pacing.unlockAllMode,
         readyToLearn: this.pacing.getReadyToLearnSpells(CURRICULUM_SPELLS),
         allLearnedMastered: this.pacing.areAllLearnedSpellsMastered(CURRICULUM_SPELLS),
       },
@@ -1152,14 +1146,13 @@ export class CurriculumPreviewUI {
       collarLevel: this.pacing.collarLevel,
       minGrade: this.pacing.minGrade,
       maxGrade: this.pacing.maxGrade,
-      unlockAllMode: this.pacing.unlockAllMode,
       starlightSparks: this.pacing.starlightSparks,
       learnedSpellIds: [...this.pacing.learnedSpellIds],
       spellMastery: Object.fromEntries(this.pacing.spellMastery.entries()),
     };
   }
 
-  /** Parent / Teacher / Debug Settings Drawer (Grade Range, Tree/Free-Pick, Chapter Jump, Reset, Local Play Insights). */
+  /** Parent / Teacher / Debug Settings Drawer (Grade Range, Progress Reset, Chapter Jump, Local Play Insights). */
   private renderSettingsDrawer(): void {
     const lang = getLang();
     const wrap = document.createElement('div');
@@ -1180,43 +1173,21 @@ export class CurriculumPreviewUI {
       }),
     );
 
-    // 2. RPG Tree Progression vs Free-Pick Mode + Reset Controls
+    // 2. Progress Reset Controls
     const modeCard = document.createElement('div');
     modeCard.className = 'spell-stage-card settings-card-row';
     modeCard.innerHTML = `
       <div>
-        <div class="grade-range-title">${lang === 'de' ? '🌳 Spielmodus & Fortschritt' : '🌳 Progression Mode & Progress'}</div>
+        <div class="grade-range-title">${lang === 'de' ? '🌳 Fortschritt verwalten' : '🌳 Manage Progress'}</div>
         <div class="grade-range-sub">${
-          this.pacing.unlockAllMode
-            ? lang === 'de'
-              ? 'Freiwahl aktiv: Alle Zauber können sofort gelernt & geübt werden.'
-              : 'Free-Pick active: Any spell can be learned & practiced right away.'
-            : lang === 'de'
-              ? 'Talentbaum-Modus: Meistere Vorstufen (oder bestehe die 3×-Sprung-Prüfung), um neue Zauber freizuschalten.'
-              : 'Skill Tree Mode: Master prerequisites (or pass the 3× Skip-Ahead challenge) to unlock downstream spells.'
+          lang === 'de'
+            ? 'Meistere Vorstufen im Talentbaum (oder bestehe die 3×-Sprung-Prüfung), um neue Zauber freizuschalten.'
+            : 'Master prerequisites on the Skill Tree (or pass the 3× Skip-Ahead challenge) to unlock downstream spells.'
         }</div>
       </div>
     `;
     const modeActions = document.createElement('div');
     modeActions.className = 'settings-actions-row';
-
-    const toggleModeBtn = document.createElement('button');
-    toggleModeBtn.type = 'button';
-    toggleModeBtn.className = `mini-btn ${this.pacing.unlockAllMode ? 'mini-btn-primary' : ''}`;
-    toggleModeBtn.dataset.action = 'settings-progression-mode';
-    toggleModeBtn.textContent = this.pacing.unlockAllMode
-      ? lang === 'de'
-        ? '🔓 Freiwahl aktiv (zu Baum wechseln)'
-        : '🔓 Free-Pick Active (Switch to Tree)'
-      : lang === 'de'
-        ? '🌳 Baum-Modus aktiv (Freiwahl an)'
-        : '🌳 Tree Mode Active (Enable Free-Pick)';
-    toggleModeBtn.addEventListener('click', () => {
-      this.callbacks.onSoundClick?.();
-      this.pacing.setUnlockAllMode(!this.pacing.unlockAllMode);
-      this.render();
-    });
-    modeActions.appendChild(toggleModeBtn);
 
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';

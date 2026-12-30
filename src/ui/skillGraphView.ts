@@ -261,11 +261,9 @@ export interface SkillGraphViewCallbacks {
   onMasteryTrial?: (spellIndex: number) => void;
   /** Launch 3-in-a-row Challenge to Skip Ahead on a locked node! */
   onChallengeSkip?: (spellIndex: number) => void;
-  onToggleUnlockAllMode?: (next: boolean) => void;
 }
 
 export interface SkillGraphProgressionOptions {
-  unlockAllMode?: boolean;
   readyToLearn?: readonly ReadyToLearnSpell[];
   allLearnedMastered?: boolean;
   /** True when opened via a Teacher in Town ("Pick a next available spell to learn!"). */
@@ -276,8 +274,6 @@ export interface SkillGraphProgressionOptions {
  * Renders a spacious, interactive Top-Down RPG Skill Tree SVG with:
  * - 3 clear colors: Gold (Mastered ≥3× fast & hint-free), Cyan-Blue (Practicing / active), Slate (Not yet freed up)
  * - Battle Spell Track names displayed directly on every node & inspector (e.g. `🍕 Fraction Prism`)
- * - "✨ Ready to Learn Next" panel showing all spells whose prerequisites are fulfilled
- * - Progression Mode (`🌳 Tree Mode`) vs Sandbox (`🔓 Free-Pick`) toggle
  */
 export function renderInteractiveSkillGraph(
   spells: readonly SpellDef[],
@@ -285,7 +281,7 @@ export function renderInteractiveSkillGraph(
   spellRatings: ReadonlyMap<string, SkullRating>,
   callbacks: SkillGraphViewCallbacks,
   spellMastery?: ReadonlyMap<string, SpellMasteryRecord>,
-  progression?: SkillGraphProgressionOptions,
+  _progression?: SkillGraphProgressionOptions,
 ): HTMLElement {
   const lang = getLang();
   const globalIndexById = new Map<string, number>();
@@ -306,14 +302,9 @@ export function renderInteractiveSkillGraph(
   root.className = 'skill-graph-shell';
 
   let selectedId: string | null = null;
-  const unlockAllMode = Boolean(progression?.unlockAllMode);
 
-  /** Visual RPG tier respecting Free-Pick mode: in Free-Pick, locked nodes appear unlocked (cyan) so a 🔒 node NEVER offers Learn! */
-  const getDisplayTier = (spellId: string): RpgSkillTier => {
-    const raw = graphState.rpgTierById.get(spellId) ?? 'locked';
-    if (unlockAllMode && raw === 'locked') return 'practicing';
-    return raw;
-  };
+  const getDisplayTier = (spellId: string): RpgSkillTier =>
+    graphState.rpgTierById.get(spellId) ?? 'locked';
 
   const layout: SkillGraphLayout = computeSkillGraphLayout(spells, globalIndexById);
 
@@ -701,13 +692,9 @@ export function renderInteractiveSkillGraph(
             ? lang === 'de'
               ? `⚔️ Lernbar · ${cleanCount}/${MASTERY_CLEAN_SOLVES_REQUIRED} gemeistert`
               : `⚔️ Ready · ${cleanCount}/${MASTERY_CLEAN_SOLVES_REQUIRED} mastered`
-            : unlockAllMode
-              ? lang === 'de'
-                ? '🔓 Freiwahl aktiv'
-                : '🔓 Free-Pick'
-              : lang === 'de'
-                ? '🔒 Gesperrt · Überspringbar mit 3× Prüfung'
-                : '🔒 Locked · Skip ahead with 3× challenge';
+            : lang === 'de'
+              ? '🔒 Gesperrt · Überspringbar mit 3× Prüfung'
+              : '🔒 Locked · Skip ahead with 3× challenge';
 
     const info = document.createElement('div');
     info.className = 'graph-inspector-info';

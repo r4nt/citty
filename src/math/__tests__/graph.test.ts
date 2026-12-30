@@ -168,12 +168,11 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
     expect(gs.rpgTierById.get('g1-bridge-10')).toBe('practicing');
   });
 
-  it('syncs battle spells with Skill Tree progression (hiding locked Fraction Prism), reports newly unlocked spells on mastery, and supports Free-Pick mode', () => {
+  it('syncs battle spells with RPG Skill Tree progression (hiding locked Fraction Prism) and reports newly unlocked spells on mastery', () => {
     const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
     engine.reset();
 
-    // Default = Tree Progression Mode (unlockAllMode = false): locked Grade 6 Fraction Prism is NOT in battle spells!
-    expect(engine.unlockAllMode).toBe(false);
+    // Locked Grade 6 Fraction Prism is NOT in battle spells until prerequisites are mastered!
     const initialBattleTracks = engine.getBattleTrackSummaries(CURRICULUM_SPELLS).map((s) => s.track.id);
     expect(initialBattleTracks).toContain('add-sub');
     expect(initialBattleTracks).not.toContain('fractions');
@@ -218,11 +217,6 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
     expect(fracReady!.isNew).toBe(true);
     expect(fracReady!.trackSpellName?.en).toBe('Fraction Prism');
     expect(engine.getBattleTrackSummaries(CURRICULUM_SPELLS).map((s) => s.track.id)).toContain('fractions');
-
-    // Free-Pick Mode immediately exposes all 11 tracks even on a fresh reset!
-    engine.reset();
-    engine.setUnlockAllMode(true);
-    expect(engine.getBattleTrackSummaries(CURRICULUM_SPELLS).length).toBe(11);
   });
 
   it('scales Option 1C mastery intensity within a spell and grants instant mastery + downstream unlocks on Challenge-to-Skip-Ahead', () => {
