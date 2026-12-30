@@ -38,6 +38,7 @@ export function createTermSimplifierWidget(
   initialTiles: readonly EquationTermInit[],
   lang: Lang,
   onSubmit: (answer: StructuredUserAnswer) => void,
+  options?: { onHintUsed?: () => void },
 ): StructuredInputWidget {
   const wrap = document.createElement('div');
   wrap.className = 'eq-solver-wrap eq-term-simplifier-wrap';
@@ -679,6 +680,7 @@ export function createTermSimplifierWidget(
     hintBtn.className = 'mini-btn';
     hintBtn.textContent = lang === 'de' ? '💡 Tipp' : '💡 Hint';
     hintBtn.addEventListener('click', () => {
+      options?.onHintUsed?.();
       feedback = { kind: 'info', text: pick(getTermStepHint(state), lang) };
       render();
     });

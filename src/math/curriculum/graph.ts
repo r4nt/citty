@@ -2,15 +2,30 @@ import type { SkullRating, SpellDef } from '../types';
 
 export type NodeMasteryStatus = 'mastered' | 'trained' | 'frontier' | 'locked';
 
+/** The 3 clear RPG Skill Tree visual tiers. */
+export type RpgSkillTier = 'mastered' | 'practicing' | 'locked';
+
+export interface SpellMasteryRecord {
+  /** Number of exercises solved cleanly on the first try, relatively fast, and without hints. */
+  cleanFastSolves: number;
+  /** Total correct solves recorded for this spell. */
+  totalSolves: number;
+}
+
+/** Number of clean, fast, hint-free solves required to truly MASTER a skill node! */
+export const MASTERY_CLEAN_SOLVES_REQUIRED = 3;
+
 export interface SkillGraphState {
-  /** Spells explicitly learned by the player. */
+  /** Spells directly mastered (either >= 3 clean fast hint-free solves when `spellMastery` is provided, or legacy learned). */
   masteredDirect: ReadonlySet<string>;
   /** Spells implicitly trained/proven via mastering a higher spell (`spellId -> sourceSpellId`). */
   trainedImplicit: ReadonlyMap<string, string>;
   /** All spells considered covered (explicitly mastered OR implicitly trained). */
   coveredIds: ReadonlySet<string>;
-  /** Status of every spell node in the graph. */
+  /** Detailed status of every spell node in the graph. */
   statusById: ReadonlyMap<string, NodeMasteryStatus>;
+  /** Simplified 3-color RPG Skill Tree tier for every spell node: mastered | practicing | locked. */
+  rpgTierById: ReadonlyMap<string, RpgSkillTier>;
 }
 
 export interface GraphValidationResult {
@@ -21,23 +36,37 @@ export interface GraphValidationResult {
 
 /**
  * Computes live mastery & transitive implicit training across the Curriculum Skill Graph (DAG).
- * When a player masters a spell (explicitly learned and NOT struggling at 2 skulls),
- * every transitive descendant along `trains` edges is marked as implicitly trained!
+ * - When `spellMastery` is provided: a spell is directly MASTERED once it has at least
+ *   `MASTERY_CLEAN_SOLVES_REQUIRED` (3) clean, fast, hint-free solves (and isn't rated 2 Skulls).
+ * - Spells that are learned/in-progress (< 3 clean fast solves) OR whose in-range prerequisites
+ *   are all mastered are marked `'practicing'` (active to be chosen!).
+ * - Spells with unmastered prerequisites that haven't been started yet are `'locked'` (not yet freed up).
  */
 export function computeSkillGraphState(
   spells: readonly SpellDef[],
   learnedSpellIds: ReadonlySet<string>,
   spellRatings?: ReadonlyMap<string, SkullRating>,
+  spellMastery?: ReadonlyMap<string, SpellMasteryRecord>,
 ): SkillGraphState {
   const byId = new Map<string, SpellDef>(spells.map((s) => [s.id, s]));
   const masteredDirect = new Set<string>();
   const trainedImplicit = new Map<string, string>();
 
-  for (const id of learnedSpellIds) {
-    if (byId.has(id)) masteredDirect.add(id);
+  if (spellMastery) {
+    for (const spell of spells) {
+      const rec = spellMastery.get(spell.id);
+      const rating = spellRatings?.get(spell.id);
+      if (rec && rec.cleanFastSolves >= MASTERY_CLEAN_SOLVES_REQUIRED && rating !== 2) {
+        masteredDirect.add(spell.id);
+      }
+    }
+  } else {
+    for (const id of learnedSpellIds) {
+      if (byId.has(id)) masteredDirect.add(id);
+    }
   }
 
-  // Propagate implicit mastery transitively along `trains` edges for confidently learned spells (rating !== 2)
+  // Propagate implicit mastery transitively along `trains` edges for confidently mastered spells (rating !== 2)
   for (const sourceId of masteredDirect) {
     const rating = spellRatings?.get(sourceId);
     if (rating === 2) continue; // Keep underlying skills visible if student rated the higher skill Hard (2 skulls)
@@ -60,16 +89,23 @@ export function computeSkillGraphState(
 
   const coveredIds = new Set<string>([...masteredDirect, ...trainedImplicit.keys()]);
   const statusById = new Map<string, NodeMasteryStatus>();
+  const rpgTierById = new Map<string, RpgSkillTier>();
 
   for (const spell of spells) {
     if (masteredDirect.has(spell.id)) {
       statusById.set(spell.id, 'mastered');
+      rpgTierById.set(spell.id, 'mastered');
     } else if (trainedImplicit.has(spell.id)) {
       statusById.set(spell.id, 'trained');
+      rpgTierById.set(spell.id, 'mastered');
     } else {
       const reqs = spell.requires ?? [];
-      const allReqsCovered = reqs.every((r) => coveredIds.has(r));
-      statusById.set(spell.id, allReqsCovered ? 'frontier' : 'locked');
+      // Prerequisites outside the currently visible Grade Range are treated as already cleared
+      const allReqsCovered = reqs.every((r) => !byId.has(r) || coveredIds.has(r));
+      const isStarted = learnedSpellIds.has(spell.id) || (spellMastery?.get(spell.id)?.totalSolves ?? 0) > 0;
+      const isPracticing = allReqsCovered || isStarted;
+      statusById.set(spell.id, isPracticing ? 'frontier' : 'locked');
+      rpgTierById.set(spell.id, isPracticing ? 'practicing' : 'locked');
     }
   }
 
@@ -78,6 +114,7 @@ export function computeSkillGraphState(
     trainedImplicit,
     coveredIds,
     statusById,
+    rpgTierById,
   };
 }
 

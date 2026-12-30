@@ -343,17 +343,23 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     graphEl.querySelector<HTMLButtonElement>('.graph-inspector .mini-btn-primary')!.click();
     expect(learnedIdx).toBeGreaterThanOrEqual(0);
 
-    // 2. Spellbook Preview Modal (Adaptive -> Browser -> Battle -> Graph -> Map)
+    // 2. Spellbook Preview Modal defaults directly to the Top-Down RPG Skill Tree!
     const pacing = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
     pacing.reset();
     const preview = new CurriculumPreviewUI(document.body, {
       onSoundClick: vi.fn(),
       onSoundSuccess: vi.fn(),
     });
-    preview.open('adaptive');
+    preview.open();
     expect(preview.isOpened()).toBe(true);
-    // Decluttered Learn view: 11-track drawer starts collapsed & verbose pace-banner is removed!
     const grimoireEl = document.getElementById('grimoire-overlay')!;
+    expect(grimoireEl.querySelector('.rpg-skill-tree-svg')).not.toBeNull();
+    expect(grimoireEl.querySelector('.rpg-legend-3color')).not.toBeNull();
+    expect(grimoireEl.querySelectorAll('.rpg-node-practicing').length).toBeGreaterThan(0);
+    expect(grimoireEl.querySelectorAll('.rpg-node-locked').length).toBeGreaterThan(0);
+
+    // Switch to Adaptive Learn tab -> decluttered view!
+    preview.open('adaptive');
     expect(grimoireEl.querySelector('.pace-banner')).toBeNull();
     expect(grimoireEl.querySelector('.track-picker-trigger')).not.toBeNull();
     expect(grimoireEl.querySelectorAll('.track-chip').length).toBe(0);

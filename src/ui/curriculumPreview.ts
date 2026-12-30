@@ -152,7 +152,7 @@ export class CurriculumPreviewUI {
   private readonly langBtn: HTMLButtonElement;
 
   private isOpen = false;
-  private activeTab: PreviewTab = 'adaptive';
+  private activeTab: PreviewTab = 'graph';
   private showInsights = false;
   private insightsToast: string | null = null;
   private trackPickerOpen = false;
@@ -427,11 +427,11 @@ export class CurriculumPreviewUI {
       <span class="grimoire-badge grimoire-badge-ver" title="Build version">v${shortVer}</span>
     `;
 
-    // Tabs
+    // Tabs (RPG Skill Tree first & default!)
     this.tabsEl.innerHTML = '';
     const tabs: { id: PreviewTab; label: string }[] = [
+      { id: 'graph', label: `🌳 ${pick(UI_STRINGS.tabGraph, lang)}` },
       { id: 'map', label: `🗺️ ${pick(UI_STRINGS.tabMap, lang)}` },
-      { id: 'graph', label: `🕸️ ${pick(UI_STRINGS.tabGraph, lang)}` },
       { id: 'adaptive', label: pick(UI_STRINGS.tabAdaptive, lang) },
       { id: 'browser', label: pick(UI_STRINGS.tabBrowser, lang) },
       { id: 'battle', label: pick(UI_STRINGS.tabBattle, lang) },
@@ -811,6 +811,7 @@ export class CurriculumPreviewUI {
       container.appendChild(fb);
     }
 
+    let dummyHintUsed = false;
     const handleSubmit = (ans: StructuredUserAnswer) => {
       const res = validateAnswer(riddle.expected, ans);
       const elapsedMs = Math.max(200, Math.round(performance.now() - this.riddleStartMs));
@@ -830,6 +831,12 @@ export class CurriculumPreviewUI {
           ans.equationSolveMode === 'direct' ||
           (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
         this.lastSolveSeconds = Math.max(0.5, (performance.now() - this.riddleStartMs) / 1000);
+        this.pacing.recordExerciseSolve(spell.id, {
+          solveSeconds: this.lastSolveSeconds,
+          expectedSeconds: riddle.expectedSeconds,
+          retries: this.riddleRetries,
+          usedHint: dummyHintUsed,
+        });
         this.lastSpellPower = this.pacing.getScaledSpellPower(spell, this.currentIntensity, {
           isStoryPuzzle: riddle.riddleStyle === 'word-problem',
           isDirectEquation: usedDirect,
@@ -852,6 +859,9 @@ export class CurriculumPreviewUI {
     };
 
     this.activeInput = createStructuredMathInput(riddle.expected, lang, handleSubmit, {
+      onHintUsed: () => {
+        dummyHintUsed = true;
+      },
       onEquationModeChange: (nextMode) => {
         const nextPower = this.pacing.getScaledSpellPower(spell, this.currentIntensity, {
           isStoryPuzzle: dummyStoryBoost,
@@ -1020,6 +1030,7 @@ export class CurriculumPreviewUI {
           this.enterDummyStage();
         },
       },
+      this.pacing.spellMastery,
     );
     this.bodyEl.appendChild(graphEl);
   }
@@ -1673,21 +1684,32 @@ export class CurriculumPreviewUI {
     }
 
     const sandboxStartMs = performance.now();
-    this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans) => {
-      const res = validateAnswer(riddle.expected, ans);
-      recordPlayEvent({
-        type: 'riddle_attempt',
-        spellId: spell.id,
-        intensity: this.battleIntensity,
-        storyMode: riddle.riddleStyle === 'word-problem',
-        context: 'sandbox',
-        correct: res.correct,
-        attemptNum: 1,
-        elapsedMs: Math.max(200, Math.round(performance.now() - sandboxStartMs)),
-        note: res.note,
-      });
-      if (res.correct) {
-        const usedDirect =
+    let sandboxHintUsed = false;
+    this.activeInput = createStructuredMathInput(
+      riddle.expected,
+      lang,
+      (ans) => {
+        const res = validateAnswer(riddle.expected, ans);
+        const sbElapsedMs = Math.max(200, Math.round(performance.now() - sandboxStartMs));
+        recordPlayEvent({
+          type: 'riddle_attempt',
+          spellId: spell.id,
+          intensity: this.battleIntensity,
+          storyMode: riddle.riddleStyle === 'word-problem',
+          context: 'sandbox',
+          correct: res.correct,
+          attemptNum: 1,
+          elapsedMs: sbElapsedMs,
+          note: res.note,
+        });
+        if (res.correct) {
+          this.pacing.recordExerciseSolve(spell.id, {
+            solveSeconds: sbElapsedMs / 1000,
+            expectedSeconds: riddle.expectedSeconds,
+            retries: this.battleFeedback?.kind === 'error' ? 1 : 0,
+            usedHint: sandboxHintUsed,
+          });
+          const usedDirect =
           ans.equationSolveMode === 'direct' ||
           (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
         const castPower = this.pacing.getScaledSpellPower(spell, this.battleIntensity, {
@@ -1765,6 +1787,9 @@ export class CurriculumPreviewUI {
         this.render();
       }
     }, {
+      onHintUsed: () => {
+        sandboxHintUsed = true;
+      },
       onEquationModeChange: (nextMode) => {
         const nextPower = this.pacing.getScaledSpellPower(spell, this.battleIntensity, {
           isStoryPuzzle: battleBoost,

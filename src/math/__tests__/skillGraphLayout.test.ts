@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { CURRICULUM_SPELLS } from '../curriculum';
 import { computeSkillGraphLayout } from '../../ui/skillGraphView';
 
-describe('Interactive SVG Skill Graph Layout', () => {
-  it('places all 57 spells inside canvas bounds with ZERO overlapping nodes', () => {
+describe('Top-Down RPG Skill Tree Layout', () => {
+  it('places all 59 spells top-down (Grade 1 -> Grade 7) inside canvas bounds with ZERO overlaps and strictly downward edges', () => {
     const layout = computeSkillGraphLayout(CURRICULUM_SPELLS);
     expect(layout.nodes.length).toBe(CURRICULUM_SPELLS.length);
     expect(layout.edges.length).toBeGreaterThan(40);
-    expect(layout.width).toBeGreaterThan(1000);
-    expect(layout.height).toBeGreaterThan(500);
+    expect(layout.pillars.length).toBe(5);
+    expect(layout.tierRows.length).toBe(7);
+    expect(layout.width).toBeGreaterThan(800);
+    expect(layout.height).toBeGreaterThan(700);
 
     for (const n of layout.nodes) {
       expect(Number.isFinite(n.x)).toBe(true);
@@ -33,24 +35,16 @@ describe('Interactive SVG Skill Graph Layout', () => {
       }
     }
 
-    // Every edge must connect two valid laid-out nodes and NEVER go backwards to the left!
+    // Top-down RPG Skill Tree invariant: EVERY directed edge flows strictly TOP-TO-BOTTOM (from.y < to.y)!
     for (const e of layout.edges) {
       const from = layout.nodeById.get(e.fromId);
       const to = layout.nodeById.get(e.toId);
       expect(from).toBeDefined();
       expect(to).toBeDefined();
       expect(
-        from!.x,
-        `Edge ${e.fromId} -> ${e.toId} points backwards to the left!`,
-      ).toBeLessThanOrEqual(to!.x);
-
-      // Same-branch, same-grade prerequisites must sit cleanly ABOVE dependents (flowing ↓)
-      if (from!.x === to!.x && from!.spell.branch === to!.spell.branch) {
-        expect(
-          from!.y,
-          `Same-cell edge ${e.fromId} -> ${e.toId} should flow top-to-bottom`,
-        ).toBeLessThan(to!.y);
-      }
+        from!.y,
+        `Top-down edge ${e.fromId} -> ${e.toId} must flow strictly downward (from.y < to.y)!`,
+      ).toBeLessThan(to!.y);
     }
   });
 });

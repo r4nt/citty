@@ -7,6 +7,7 @@ import { createWrittenDivWidget, createWrittenMultWidget } from './writtenCalcWi
 
 export interface StructuredInputOptions {
   onEquationModeChange?: (mode: EquationSolveMode) => void;
+  onHintUsed?: () => void;
 }
 
 export interface StructuredInputWidget {
@@ -30,10 +31,13 @@ export function createStructuredMathInput(
   if (expected.kind === 'equation' && expected.equationSpec) {
     return createEquationSolverWidget(expected.equationSpec, lang, onSubmit, {
       onSolveModeChange: options?.onEquationModeChange,
+      onHintUsed: options?.onHintUsed,
     });
   }
   if (expected.kind === 'term' && expected.termTiles && expected.termTiles.length > 0) {
-    return createTermSimplifierWidget(expected.termTiles, lang, onSubmit);
+    return createTermSimplifierWidget(expected.termTiles, lang, onSubmit, {
+      onHintUsed: options?.onHintUsed,
+    });
   }
   if (expected.kind === 'written-div' && expected.writtenDivSpec) {
     return createWrittenDivWidget(expected.writtenDivSpec, lang, onSubmit);

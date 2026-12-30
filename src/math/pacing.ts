@@ -1,5 +1,9 @@
 import type { BiText } from '../i18n/strings';
-import { computeSkillGraphState } from './curriculum/graph';
+import {
+  computeSkillGraphState,
+  MASTERY_CLEAN_SOLVES_REQUIRED,
+  SpellMasteryRecord,
+} from './curriculum/graph';
 import {
   findGlobalSpellIndex,
   getTrackForSpellId,
@@ -69,6 +73,7 @@ export interface SavedPacingState {
   maxGrade?: number;
   learnedSpellIds: string[];
   spellRatings: Record<string, SkullRating>;
+  spellMastery?: Record<string, SpellMasteryRecord>;
   spellIntensities: Record<string, IntensityLevel>;
   branchVelocity: Record<string, number>;
   trackProgress?: Partial<Record<SkillTrackId, TrackProgress>>;
@@ -94,6 +99,7 @@ export class AdaptivePacingEngine {
   maxGrade = 7;
   readonly learnedSpellIds = new Set<string>();
   readonly spellRatings = new Map<string, SkullRating>();
+  readonly spellMastery = new Map<string, SpellMasteryRecord>();
   readonly spellIntensities = new Map<string, IntensityLevel>();
   readonly branchVelocity = new Map<MathBranch, number>();
   readonly trackProgress = new Map<SkillTrackId, TrackProgress>();
@@ -124,6 +130,7 @@ export class AdaptivePacingEngine {
         maxGrade: this.maxGrade,
         learnedSpellIds: [...this.learnedSpellIds],
         spellRatings: Object.fromEntries(this.spellRatings),
+        spellMastery: Object.fromEntries(this.spellMastery),
         spellIntensities: Object.fromEntries(this.spellIntensities),
         branchVelocity: Object.fromEntries(this.branchVelocity),
         trackProgress: Object.fromEntries(this.trackProgress),
@@ -165,6 +172,17 @@ export class AdaptivePacingEngine {
       if (data.spellRatings) {
         this.spellRatings.clear();
         for (const [k, v] of Object.entries(data.spellRatings)) this.spellRatings.set(k, v);
+      }
+      if (data.spellMastery) {
+        this.spellMastery.clear();
+        for (const [k, v] of Object.entries(data.spellMastery)) {
+          if (v && typeof v.cleanFastSolves === 'number') {
+            this.spellMastery.set(k, {
+              cleanFastSolves: Math.max(0, Math.round(v.cleanFastSolves)),
+              totalSolves: Math.max(0, Math.round(v.totalSolves ?? v.cleanFastSolves)),
+            });
+          }
+        }
       }
       if (data.spellIntensities) {
         this.spellIntensities.clear();
@@ -223,6 +241,7 @@ export class AdaptivePacingEngine {
     }
     this.learnedSpellIds.clear();
     this.spellRatings.clear();
+    this.spellMastery.clear();
     this.spellIntensities.clear();
     this.branchVelocity.clear();
     this.trackProgress.clear();
@@ -240,6 +259,48 @@ export class AdaptivePacingEngine {
       en: 'Path restarted — choose freely between gentle and powerful spells!',
     };
     this.save();
+  }
+
+  /** Returns the mastery record for a spell (clean fast hint-free solves & total solves). */
+  getSpellMastery(spellId: string): SpellMasteryRecord {
+    return this.spellMastery.get(spellId) ?? { cleanFastSolves: 0, totalSolves: 0 };
+  }
+
+  /** True when the player has earned direct mastery (>= 3 clean, fast, hint-free solves). */
+  isSpellMastered(spellId: string): boolean {
+    const rec = this.spellMastery.get(spellId);
+    return Boolean(
+      rec && rec.cleanFastSolves >= MASTERY_CLEAN_SOLVES_REQUIRED && this.spellRatings.get(spellId) !== 2,
+    );
+  }
+
+  /**
+   * Records a correctly solved exercise (from Dummy Practice, Monster Battle, Boss, or Code Lock).
+   * Counts toward Skill Tree Mastery (`cleanFastSolves`) ONLY when solved on the first try,
+   * without hints, and relatively fast (`solveSeconds <= expectedSeconds * 1.25`).
+   */
+  recordExerciseSolve(
+    spellId: string,
+    opts: {
+      solveSeconds: number;
+      expectedSeconds: number;
+      retries: number;
+      usedHint: boolean;
+    },
+  ): SpellMasteryRecord {
+    this.learnedSpellIds.add(spellId);
+    const prev = this.getSpellMastery(spellId);
+    const isCleanFast =
+      opts.retries === 0 &&
+      !opts.usedHint &&
+      opts.solveSeconds <= Math.max(8, opts.expectedSeconds * 1.25);
+    const next: SpellMasteryRecord = {
+      cleanFastSolves: prev.cleanFastSolves + (isCleanFast ? 1 : 0),
+      totalSolves: prev.totalSolves + 1,
+    };
+    this.spellMastery.set(spellId, next);
+    this.save();
+    return next;
   }
 
   /**

@@ -1764,17 +1764,52 @@ body,
 
 .skill-graph-viewport {
   width: 100%;
-  max-height: 430px;
+  max-height: 490px;
   overflow: auto;
   border-radius: 14px;
-  background: radial-gradient(circle at 30% 20%, rgba(28, 38, 68, 0.85), rgba(8, 12, 26, 0.96));
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  padding: 6px;
+  background: radial-gradient(circle at 50% 10%, rgba(28, 38, 68, 0.88), rgba(7, 11, 24, 0.98));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  padding: 8px;
   -webkit-overflow-scrolling: touch;
+}
+
+.rpg-legend-3color {
+  gap: 12px;
+}
+
+.rpg-leg-mastered {
+  color: #fde68a;
+}
+
+.rpg-leg-practicing {
+  color: #7dd3fc;
+}
+
+.rpg-leg-locked {
+  color: #94a3b8;
+}
+
+.rpg-pill-mastered {
+  background: rgba(251, 191, 36, 0.22) !important;
+  color: #fde68a !important;
+  border: 1px solid rgba(251, 191, 36, 0.55);
+}
+
+.rpg-pill-practicing {
+  background: rgba(56, 189, 248, 0.2) !important;
+  color: #7dd3fc !important;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+}
+
+.rpg-pill-locked {
+  background: rgba(71, 85, 105, 0.32) !important;
+  color: #94a3b8 !important;
+  border: 1px solid rgba(100, 116, 139, 0.45);
 }
 
 .skill-graph-svg {
   display: block;
+  margin: 0 auto;
 }
 
 .svg-graph-node:hover rect {

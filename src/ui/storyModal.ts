@@ -1892,6 +1892,7 @@ export class StoryModalUI {
         spellCard.appendChild(fb);
       }
 
+      let dummyHintUsed = false;
       this.activeInput = createStructuredMathInput(
         riddle.expected,
         lang,
@@ -1914,6 +1915,12 @@ export class StoryModalUI {
               ans.equationSolveMode === 'direct' ||
               (ans.equationSolveMode === undefined && isDirectEquationModeActive(riddle.expected));
             m.lastSolveSec = Math.max(0.5, (performance.now() - m.startMs) / 1000);
+            this.pacing.recordExerciseSolve(spell.id, {
+              solveSeconds: m.lastSolveSec,
+              expectedSeconds: riddle.expectedSeconds,
+              retries: m.retries,
+              usedHint: dummyHintUsed,
+            });
             m.lastPower = this.pacing.getScaledSpellPower(spell, m.intensity, {
               isStoryPuzzle: riddle.riddleStyle === 'word-problem',
               isDirectEquation: usedDirect,
@@ -1936,6 +1943,9 @@ export class StoryModalUI {
           }
         },
         {
+          onHintUsed: () => {
+            dummyHintUsed = true;
+          },
           onEquationModeChange: (nextMode) => {
             const nextPower = this.pacing.getScaledSpellPower(spell, m.intensity, {
               isStoryPuzzle: activeStoryBoost,
@@ -2194,21 +2204,32 @@ export class StoryModalUI {
     }
 
     const codeStartMs = performance.now();
-    this.activeInput = createStructuredMathInput(riddle.expected, lang, (ans) => {
-      const res = validateAnswer(riddle.expected, ans);
-      recordPlayEvent({
-        type: 'riddle_attempt',
-        spellId: spell.id,
-        intensity: 0,
-        storyMode: riddle.riddleStyle === 'word-problem',
-        context: 'codelock',
-        correct: res.correct,
-        attemptNum: 1,
-        elapsedMs: Math.max(200, Math.round(performance.now() - codeStartMs)),
-        note: res.note,
-      });
-      if (res.correct) {
-        this.callbacks.onSoundSuccess();
+    let codeHintUsed = false;
+    this.activeInput = createStructuredMathInput(
+      riddle.expected,
+      lang,
+      (ans) => {
+        const res = validateAnswer(riddle.expected, ans);
+        const codeElapsedMs = Math.max(200, Math.round(performance.now() - codeStartMs));
+        recordPlayEvent({
+          type: 'riddle_attempt',
+          spellId: spell.id,
+          intensity: 0,
+          storyMode: riddle.riddleStyle === 'word-problem',
+          context: 'codelock',
+          correct: res.correct,
+          attemptNum: 1,
+          elapsedMs: codeElapsedMs,
+          note: res.note,
+        });
+        if (res.correct) {
+          this.pacing.recordExerciseSolve(spell.id, {
+            solveSeconds: codeElapsedMs / 1000,
+            expectedSeconds: riddle.expectedSeconds,
+            retries: m.feedback?.kind === 'error' ? 1 : 0,
+            usedHint: codeHintUsed,
+          });
+          this.callbacks.onSoundSuccess();
         const runes = ['✦', '❖', '★'];
         m.crackedSymbols.push(runes[m.step] ?? '✓');
         if (m.step + 1 < 3) {
@@ -2241,6 +2262,10 @@ export class StoryModalUI {
         };
         this.render();
       }
+    }, {
+      onHintUsed: () => {
+        codeHintUsed = true;
+      },
     });
     card.appendChild(this.activeInput.element);
     body.appendChild(card);
@@ -2482,11 +2507,13 @@ export class StoryModalUI {
     }
 
     const monsterStartMs = performance.now();
+    let monsterHintUsed = false;
     this.activeInput = createStructuredMathInput(
       riddle.expected,
       lang,
       (ans) => {
         const res = validateAnswer(riddle.expected, ans);
+        const monsterElapsedMs = Math.max(200, Math.round(performance.now() - monsterStartMs));
         recordPlayEvent({
           type: 'riddle_attempt',
           spellId: spell.id,
@@ -2495,7 +2522,7 @@ export class StoryModalUI {
           context: 'monster',
           correct: res.correct,
           attemptNum: 1,
-          elapsedMs: Math.max(200, Math.round(performance.now() - monsterStartMs)),
+          elapsedMs: monsterElapsedMs,
           note: res.note,
         });
         if (res.correct) {
@@ -2509,7 +2536,12 @@ export class StoryModalUI {
             isBoss: false,
           });
           const overkill = castPower >= overkillThreshold;
-          this.pacing.learnedSpellIds.add(spell.id);
+          this.pacing.recordExerciseSolve(spell.id, {
+            solveSeconds: monsterElapsedMs / 1000,
+            expectedSeconds: riddle.expectedSeconds,
+            retries: m.feedback?.kind === 'error' ? 1 : 0,
+            usedHint: monsterHintUsed,
+          });
           this.pacing.addSparks(overkill ? 3 : 1);
           this.defeatedMonsterCount += 1;
           if (this.currentChapter === 2) {
@@ -2535,6 +2567,9 @@ export class StoryModalUI {
         }
       },
       {
+        onHintUsed: () => {
+          monsterHintUsed = true;
+        },
         onEquationModeChange: (nextMode) => {
           const nextPower = this.pacing.getScaledSpellPower(spell, m.intensity, {
             isStoryPuzzle: monsterBoost,
@@ -2776,8 +2811,12 @@ export class StoryModalUI {
           m.hp = Math.max(0, m.hp - castPower);
           m.turnsLeft -= 1;
           m.riddle = null;
-          this.pacing.learnedSpellIds.add(spell.id);
-          this.pacing.save();
+          this.pacing.recordExerciseSolve(spell.id, {
+            solveSeconds: Math.max(0.2, (performance.now() - miniStartMs) / 1000),
+            expectedSeconds: riddle.expectedSeconds,
+            retries: m.feedback?.kind === 'error' ? 1 : 0,
+            usedHint: false,
+          });
           this.callbacks.onMiniBossHitVisual(m.shardId);
           this.callbacks.onSoundSuccess();
           if (m.hp <= 0) {
@@ -3164,8 +3203,12 @@ export class StoryModalUI {
           m.hp = Math.max(0, m.hp - castPower);
           m.turnsLeft -= 1;
           m.riddle = null;
-          this.pacing.learnedSpellIds.add(spell.id);
-          this.pacing.save();
+          this.pacing.recordExerciseSolve(spell.id, {
+            solveSeconds: Math.max(0.2, (performance.now() - bossStartMs) / 1000),
+            expectedSeconds: riddle.expectedSeconds,
+            retries: m.feedback?.kind === 'error' ? 1 : 0,
+            usedHint: false,
+          });
           if (isCh2) this.callbacks.onChapter2BossHitVisual();
           else this.callbacks.onBossHitVisual();
           this.callbacks.onSoundSuccess();

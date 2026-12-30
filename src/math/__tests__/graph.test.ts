@@ -121,6 +121,52 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
       'g7-equations',
     ]);
   });
+
+  it('tracks 3-tier RPG mastery (Mastered >= 3 fast hint-free solves, Practicing active, Locked until freed up)', () => {
+    const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
+    engine.reset();
+
+    // Fresh game: Grade 1 root (g1-add-10) is practicing, downstream g1-bridge-10 is locked!
+    let gs = computeSkillGraphState(
+      CURRICULUM_SPELLS,
+      engine.learnedSpellIds,
+      engine.spellRatings,
+      engine.spellMastery,
+    );
+    expect(gs.rpgTierById.get('g1-add-10')).toBe('practicing');
+    expect(gs.rpgTierById.get('g1-bridge-10')).toBe('locked');
+
+    // Slow solve, hinted solve, and retried solve do NOT earn cleanFastSolves toward mastery!
+    engine.recordExerciseSolve('g1-add-10', { solveSeconds: 40, expectedSeconds: 10, retries: 0, usedHint: false });
+    engine.recordExerciseSolve('g1-add-10', { solveSeconds: 5, expectedSeconds: 10, retries: 0, usedHint: true });
+    engine.recordExerciseSolve('g1-add-10', { solveSeconds: 5, expectedSeconds: 10, retries: 1, usedHint: false });
+    expect(engine.getSpellMastery('g1-add-10')).toEqual({ cleanFastSolves: 0, totalSolves: 3 });
+    expect(engine.isSpellMastered('g1-add-10')).toBe(false);
+
+    // 2 clean fast hint-free solves -> still practicing (2/3)!
+    engine.recordExerciseSolve('g1-add-10', { solveSeconds: 6, expectedSeconds: 10, retries: 0, usedHint: false });
+    engine.recordExerciseSolve('g1-add-10', { solveSeconds: 7, expectedSeconds: 10, retries: 0, usedHint: false });
+    gs = computeSkillGraphState(
+      CURRICULUM_SPELLS,
+      engine.learnedSpellIds,
+      engine.spellRatings,
+      engine.spellMastery,
+    );
+    expect(gs.rpgTierById.get('g1-add-10')).toBe('practicing');
+    expect(gs.rpgTierById.get('g1-bridge-10')).toBe('locked');
+
+    // 3rd clean fast hint-free solve -> MASTERED! And frees up g1-bridge-10 to 'practicing'!
+    engine.recordExerciseSolve('g1-add-10', { solveSeconds: 8, expectedSeconds: 10, retries: 0, usedHint: false });
+    expect(engine.isSpellMastered('g1-add-10')).toBe(true);
+    gs = computeSkillGraphState(
+      CURRICULUM_SPELLS,
+      engine.learnedSpellIds,
+      engine.spellRatings,
+      engine.spellMastery,
+    );
+    expect(gs.rpgTierById.get('g1-add-10')).toBe('mastered');
+    expect(gs.rpgTierById.get('g1-bridge-10')).toBe('practicing');
+  });
 });
 
 describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () => {

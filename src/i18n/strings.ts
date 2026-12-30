@@ -56,7 +56,7 @@ export const UI_STRINGS = {
   tabBrowser: { de: 'Alle Zauber (Kl. 1–7)', en: 'All Spells (Gr. 1–7)' },
   tabBattle: { de: 'Kampf-Test', en: 'Battle Sandbox' },
   tabMap: { de: 'Stadtplan', en: 'Town Map' },
-  tabGraph: { de: 'Wissensnetz', en: 'Skill Graph' },
+  tabGraph: { de: 'Talentbaum', en: 'Skill Tree' },
   wordProblemBadge: { de: '📝 Sachaufgabe / Klassenarbeit', en: '📝 Exam Word Puzzle' },
   tryWordProblemBtn: { de: '📝 Textaufgabe üben', en: '📝 Try Word Puzzle' },
   chooseSpellPrompt: {

@@ -78,6 +78,8 @@ export interface EquationSolverOptions {
   teacherName?: string;
   /** Fired whenever the player toggles between 'steps' and 'direct' mode so parent power displays update live. */
   onSolveModeChange?: (mode: EquationSolveMode) => void;
+  /** Fired whenever the player requests a hint or turns on the step guide. */
+  onHintUsed?: () => void;
 }
 
 /**
@@ -926,6 +928,7 @@ export function createEquationSolverWidget(
     hintBtn.className = 'mini-btn';
     hintBtn.textContent = lang === 'de' ? '💡 Tipp zur Gleichung' : '💡 Equation Hint';
     hintBtn.addEventListener('click', () => {
+      options?.onHintUsed?.();
       feedback = {
         kind: 'info',
         text: spec.sampleEquation
@@ -1722,6 +1725,7 @@ export function createEquationSolverWidget(
     hintBtn.className = 'mini-btn';
     hintBtn.textContent = lang === 'de' ? '💡 Tipp' : '💡 Hint';
     hintBtn.addEventListener('click', () => {
+      options?.onHintUsed?.();
       recordPlayEvent({ type: 'widget_event', widget: 'equation', action: 'hint' });
       feedback = { kind: 'info', text: pick(getEquationStepHint(state), lang) };
       render();
@@ -1750,6 +1754,7 @@ export function createEquationSolverWidget(
           : '🎓 Guide: OFF';
       guideToggle.addEventListener('click', () => {
         guidedOn = !guidedOn;
+        if (guidedOn) options?.onHintUsed?.();
         recordPlayEvent({
           type: 'widget_event',
           widget: 'equation',

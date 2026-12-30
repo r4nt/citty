@@ -29,10 +29,13 @@ export {
 } from './tracks';
 export {
   computeSkillGraphState,
+  MASTERY_CLEAN_SOLVES_REQUIRED,
   validateSkillGraphDAG,
   type GraphValidationResult,
   type NodeMasteryStatus,
+  type RpgSkillTier,
   type SkillGraphState,
+  type SpellMasteryRecord,
 } from './graph';
 export { LEHRPLAN_BY_CODE, LEHRPLAN_ITEMS, type LehrplanItem } from './lehrplan';
 export {
