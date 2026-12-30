@@ -353,13 +353,28 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     preview.open();
     expect(preview.isOpened()).toBe(true);
     const grimoireEl = document.getElementById('grimoire-overlay')!;
+    expect(grimoireEl.querySelector('.grimoire-panel.grimoire-wide')).not.toBeNull();
+    expect(grimoireEl.querySelector('.grimoire-body.grimoire-body-tree')).not.toBeNull();
     expect(grimoireEl.querySelector('.rpg-skill-tree-svg')).not.toBeNull();
     expect(grimoireEl.querySelector('.rpg-legend-3color')).not.toBeNull();
     expect(grimoireEl.querySelectorAll('.rpg-node-practicing').length).toBeGreaterThan(0);
     expect(grimoireEl.querySelectorAll('.rpg-node-locked').length).toBeGreaterThan(0);
 
+    // Branch filter pills narrow to a single RPG pillar cleanly, and Next Active selects a practicing node!
+    const logicFilter = grimoireEl.querySelector<HTMLButtonElement>('[data-branch-filter="logic"]')!;
+    expect(logicFilter).not.toBeNull();
+    logicFilter.click();
+    const logicNodes = grimoireEl.querySelectorAll('.svg-graph-node').length;
+    expect(logicNodes).toBeGreaterThan(5);
+    expect(logicNodes).toBeLessThan(CURRICULUM_SPELLS.length);
+    grimoireEl.querySelector<HTMLButtonElement>('[data-action="jump-active"]')!.click();
+    expect(grimoireEl.querySelector('.graph-inspector .mini-btn-primary')).not.toBeNull();
+    grimoireEl.querySelector<HTMLButtonElement>('[data-branch-filter="all"]')!.click();
+    expect(grimoireEl.querySelectorAll('.svg-graph-node').length).toBe(CURRICULUM_SPELLS.length);
+
     // Switch to Adaptive Learn tab -> decluttered view!
     preview.open('adaptive');
+    expect(grimoireEl.querySelector('.grimoire-panel.grimoire-wide')).toBeNull();
     expect(grimoireEl.querySelector('.pace-banner')).toBeNull();
     expect(grimoireEl.querySelector('.track-picker-trigger')).not.toBeNull();
     expect(grimoireEl.querySelectorAll('.track-chip').length).toBe(0);

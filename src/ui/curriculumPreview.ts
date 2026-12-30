@@ -144,6 +144,7 @@ export class CurriculumPreviewUI {
   readonly pacing = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
 
   private readonly overlay: HTMLDivElement;
+  private readonly panelEl: HTMLDivElement;
   private readonly bodyEl: HTMLDivElement;
   private readonly metaEl: HTMLDivElement;
   private readonly tabsEl: HTMLDivElement;
@@ -203,6 +204,7 @@ export class CurriculumPreviewUI {
 
     const panel = document.createElement('div');
     panel.className = 'grimoire-panel';
+    this.panelEl = panel;
 
     // Header
     const header = document.createElement('div');
@@ -427,8 +429,18 @@ export class CurriculumPreviewUI {
       <span class="grimoire-badge grimoire-badge-ver" title="Build version">v${shortVer}</span>
     `;
 
-    // Tabs (RPG Skill Tree first & default!)
+    // Responsive Spellbook sizing: spacious wide canvas for RPG Skill Tree & All Spells/Map!
+    const isTreeTab = !this.showInsights && this.activeTab === 'graph';
+    const isMediumTab =
+      !this.showInsights && (this.activeTab === 'browser' || this.activeTab === 'map');
+    this.panelEl.classList.toggle('grimoire-wide', isTreeTab);
+    this.panelEl.classList.toggle('grimoire-medium', isMediumTab);
+    this.bodyEl.classList.toggle('grimoire-body-tree', isTreeTab);
+
+    // Tabs (RPG Skill Tree first & default!) + inline Grade Range limiter on the same bar
     this.tabsEl.innerHTML = '';
+    const tabsGroup = document.createElement('div');
+    tabsGroup.className = 'grimoire-tabs-group';
     const tabs: { id: PreviewTab; label: string }[] = [
       { id: 'graph', label: `🌳 ${pick(UI_STRINGS.tabGraph, lang)}` },
       { id: 'map', label: `🗺️ ${pick(UI_STRINGS.tabMap, lang)}` },
@@ -450,40 +462,42 @@ export class CurriculumPreviewUI {
         }
         this.render();
       });
-      this.tabsEl.appendChild(btn);
+      tabsGroup.appendChild(btn);
+    }
+    this.tabsEl.appendChild(tabsGroup);
+
+    if (!this.showInsights && this.activeTab !== 'map') {
+      const gradeCtl = renderGradeRangeControl({
+        minGrade: this.pacing.minGrade,
+        maxGrade: this.pacing.maxGrade,
+        variant: 'inline',
+        onChange: (lo, hi) => {
+          this.callbacks.onSoundClick?.();
+          this.pacing.setGradeRange(lo, hi, CURRICULUM_SPELLS);
+          if (!this.pacing.isSpellInGradeRange(CURRICULUM_SPELLS[this.activeSpellIndex])) {
+            this.activeSpellIndex = this.pacing.cursorIndex;
+            this.currentRiddle = null;
+            this.cardIndex = 0;
+          }
+          if (
+            typeof this.browserGradeFilter === 'number' &&
+            (this.browserGradeFilter < lo || this.browserGradeFilter > hi)
+          ) {
+            this.browserGradeFilter = 'all';
+          }
+          this.callbacks.onGradeRangeChanged?.();
+          if (this.activeTab === 'battle') {
+            this.startBattle();
+            return;
+          }
+          this.render();
+        },
+      });
+      gradeCtl.classList.add('grimoire-tab-grade-range');
+      this.tabsEl.appendChild(gradeCtl);
     }
 
     this.bodyEl.innerHTML = '';
-    if (!this.showInsights && this.activeTab !== 'map') {
-      this.bodyEl.appendChild(
-        renderGradeRangeControl({
-          minGrade: this.pacing.minGrade,
-          maxGrade: this.pacing.maxGrade,
-          variant: 'inline',
-          onChange: (lo, hi) => {
-            this.callbacks.onSoundClick?.();
-            this.pacing.setGradeRange(lo, hi, CURRICULUM_SPELLS);
-            if (!this.pacing.isSpellInGradeRange(CURRICULUM_SPELLS[this.activeSpellIndex])) {
-              this.activeSpellIndex = this.pacing.cursorIndex;
-              this.currentRiddle = null;
-              this.cardIndex = 0;
-            }
-            if (
-              typeof this.browserGradeFilter === 'number' &&
-              (this.browserGradeFilter < lo || this.browserGradeFilter > hi)
-            ) {
-              this.browserGradeFilter = 'all';
-            }
-            this.callbacks.onGradeRangeChanged?.();
-            if (this.activeTab === 'battle') {
-              this.startBattle();
-              return;
-            }
-            this.render();
-          },
-        }),
-      );
-    }
     if (this.showInsights) {
       this.renderInsightsTab();
     } else if (this.activeTab === 'map') {
