@@ -510,17 +510,11 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
   const actions = document.createElement('div');
   actions.className = 'lesson-actions';
 
-  if (opts.onPickAnother) {
+  if (opts.onPickAnother && !opts.hideRungJump) {
     const backToChoose = document.createElement('button');
     backToChoose.type = 'button';
     backToChoose.className = 'ghost-link-btn';
-    backToChoose.textContent = opts.hideRungJump
-      ? lang === 'de'
-        ? '← 🌳 Talentbaum'
-        : '← 🌳 Skill Tree'
-      : lang === 'de'
-        ? '← Andere Wahl'
-        : '← Pick Another';
+    backToChoose.textContent = lang === 'de' ? '← Andere Wahl' : '← Pick Another';
     backToChoose.addEventListener('click', () => opts.onPickAnother?.());
     actions.appendChild(backToChoose);
   }
@@ -558,16 +552,20 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
     nextBtn.addEventListener('click', () => opts.onCardIndexChange(safeIdx + 1));
     actions.appendChild(nextBtn);
   } else if (opts.onStartMasteryTrial) {
-    const practiceBtn = document.createElement('button');
-    practiceBtn.type = 'button';
-    practiceBtn.className = 'icon-btn';
-    practiceBtn.textContent = lang === 'de' ? '🎯 Entspannt üben' : '🎯 Practice';
-    practiceBtn.addEventListener('click', () => opts.onTryDummy());
-
+    const isAlreadyLearned = opts.learnedSpellIds?.has(spell.id) ?? false;
     const left = Math.max(1, Math.min(3, opts.masteryRemaining ?? 3));
+
+    const hintEl = document.createElement('div');
+    hintEl.className = 'lesson-cta-hint';
+    hintEl.textContent =
+      lang === 'de'
+        ? '🎯 Erst entspannt ausprobieren (mit Tipp) · ⚡ Oder in 3 schnellen Zügen sofort meistern & Folge-Zauber freischalten!'
+        : '🎯 Try calmly first (hints allowed) · ⚡ Or master in 3 fast tries to turn it ★ Gold & unlock the next spells!';
+    container.appendChild(hintEl);
+
     const masterBtn = document.createElement('button');
     masterBtn.type = 'button';
-    masterBtn.className = 'primary-btn rpg-master-cta';
+    masterBtn.className = 'icon-btn rpg-master-cta';
     masterBtn.textContent =
       left === 3
         ? lang === 'de'
@@ -577,7 +575,20 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
           ? `⚡ Jetzt meistern (${left} übrig)`
           : `⚡ Master Now (${left} left)`;
     masterBtn.addEventListener('click', () => opts.onStartMasteryTrial?.());
-    actions.append(practiceBtn, masterBtn);
+
+    const practiceBtn = document.createElement('button');
+    practiceBtn.type = 'button';
+    practiceBtn.className = 'primary-btn rpg-practice-cta';
+    practiceBtn.textContent = isAlreadyLearned
+      ? lang === 'de'
+        ? '🎯 Entspannt üben'
+        : '🎯 Practice Spell'
+      : lang === 'de'
+        ? '🎯 Zauber ausprobieren!'
+        : '🎯 Try the Spell!';
+    practiceBtn.addEventListener('click', () => opts.onTryDummy());
+
+    actions.append(masterBtn, practiceBtn);
   } else {
     const tryBtn = document.createElement('button');
     tryBtn.type = 'button';

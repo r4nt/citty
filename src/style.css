@@ -4821,7 +4821,89 @@ body,
 }
 
 .rpg-master-cta {
-  background: linear-gradient(135deg, #f59e0b, #fbbf24) !important;
-  color: #1e1b4b !important;
+  background: rgba(251, 191, 36, 0.14) !important;
+  border-color: rgba(251, 191, 36, 0.55) !important;
+  color: #fde68a !important;
+  font-weight: 800;
+}
+
+.rpg-master-cta:hover {
+  background: rgba(251, 191, 36, 0.24) !important;
+}
+
+.lesson-cta-hint {
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: #cbd5e1;
+  text-align: center;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.58);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.rpg-starter-nudge {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 58px;
+  z-index: 4;
+  max-width: 540px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(14, 34, 64, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.65);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  color: #e0f2fe;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.3;
+  backdrop-filter: blur(8px);
+}
+
+.rpg-starter-nudge-close {
+  appearance: none;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.6);
+  color: #cbd5e1;
+  font-size: 0.75rem;
   font-weight: 900;
+  cursor: pointer;
+}
+
+@media (max-width: 900px), (max-height: 620px) {
+  .rpg-starter-nudge {
+    bottom: 54px;
+    padding: 6px 10px;
+    font-size: 0.76rem;
+  }
+
+  .lesson-cta-hint {
+    font-size: 0.72rem;
+    padding: 4px 8px;
+  }
+
+  .grimoire-panel .lesson-lumia-bubble,
+  .grimoire-panel .lesson-speech-bubble {
+    padding: 8px 10px;
+  }
+
+  .grimoire-panel .lesson-actions {
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .grimoire-panel .lesson-actions .primary-btn {
+    padding: 9px 18px;
+    font-size: 1.05rem;
+  }
 }

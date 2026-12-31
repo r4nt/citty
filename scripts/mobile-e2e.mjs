@@ -478,18 +478,37 @@ async function runViewportSuite(cdp, baseUrl, preset, outDir, consoleErrors) {
     m5.panel ? `${m5.panel.w}x${m5.panel.h}` : 'missing',
   );
 
-  // Advance to the final Lesson card -> click "⚡ Master Now (3× fast)" (or "Practice")!
+  // Advance to the final Lesson card, capture it, then launch Mastery Trial!
   for (let i = 0; i < 4; i++) {
-    const hasMasterCta = await cdp.evalJs(`(() => {
-      const masterBtn = document.querySelector('#grimoire-overlay .rpg-master-cta');
-      if (masterBtn) { masterBtn.click(); return 'master'; }
+    const state = await cdp.evalJs(`(() => {
+      if (document.querySelector('#grimoire-overlay .rpg-practice-cta')) return 'final';
       const nextBtn = document.querySelector('#grimoire-overlay .lesson-actions .primary-btn');
       if (nextBtn) { nextBtn.click(); return 'next'; }
       return 'none';
     })()`);
     await delay(240);
-    if (hasMasterCta === 'master' || hasMasterCta === 'none') break;
+    if (state === 'final' || state === 'none') break;
   }
+
+  const m5b = await capture(
+    '05b_learn_lesson_final',
+    'Final Lesson Card (Try the Spell Primary + Master Now Secondary)',
+    'Is "Try the Spell!" clearly the primary default button, "Master Now" secondary, and the 1-line guidance hint crisp and readable?',
+    `(() => ({
+      hasPrimaryPractice: Boolean(document.querySelector('#grimoire-overlay .rpg-practice-cta.primary-btn')),
+      hasSecondaryMaster: Boolean(document.querySelector('#grimoire-overlay .rpg-master-cta.icon-btn')),
+      hasHint: Boolean(document.querySelector('#grimoire-overlay .lesson-cta-hint')),
+    }))()`,
+  );
+  check(
+    '05b_learn_lesson_final',
+    'Try the Spell is primary CTA & Master Now is secondary',
+    Boolean(m5b.extra?.hasPrimaryPractice && m5b.extra?.hasSecondaryMaster && m5b.extra?.hasHint),
+    JSON.stringify(m5b.extra),
+  );
+
+  await cdp.evalJs(`document.querySelector('#grimoire-overlay .rpg-master-cta')?.click()`);
+  await delay(280);
 
   // ── Step 6: Live Practice / Mastery Trial + Touch Keypad ──
   const m6 = await capture(

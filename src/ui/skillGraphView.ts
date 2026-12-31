@@ -344,6 +344,32 @@ export function renderInteractiveSkillGraph(
 
   zoomFab.append(zoomOutBtn, zoomFitBtn, zoomInBtn);
   stage.appendChild(zoomFab);
+
+  // One-time gentle onboarding nudge ONLY before the player has learned their very first spell!
+  let starterNudgeDismissed = learnedSpellIds.size > 0;
+  let starterNudgeEl: HTMLDivElement | null = null;
+  if (!starterNudgeDismissed) {
+    starterNudgeEl = document.createElement('div');
+    starterNudgeEl.className = 'rpg-starter-nudge';
+    const textSpan = document.createElement('span');
+    textSpan.textContent =
+      lang === 'de'
+        ? '🦉 Tippe einen leuchtend blauen Zauber an für deinen 1. Zauber — oder 🔒 zum Überspringen!'
+        : '🦉 Tap any glowing blue spell to learn your 1st spell — or tap 🔒 to skip ahead!';
+    const dismissBtn = document.createElement('button');
+    dismissBtn.type = 'button';
+    dismissBtn.className = 'rpg-starter-nudge-close';
+    dismissBtn.textContent = '✕';
+    dismissBtn.setAttribute('aria-label', lang === 'de' ? 'Hinweis schließen' : 'Dismiss tip');
+    dismissBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      starterNudgeDismissed = true;
+      starterNudgeEl?.classList.add('hidden');
+    });
+    starterNudgeEl.append(textSpan, dismissBtn);
+    stage.appendChild(starterNudgeEl);
+  }
+
   root.appendChild(stage);
 
   const inspector = document.createElement('div');
@@ -859,6 +885,9 @@ export function renderInteractiveSkillGraph(
     const isEmpty = !selectedId;
     inspector.classList.toggle('is-empty', isEmpty);
     inspector.classList.toggle('compact', isEmpty);
+    if (starterNudgeEl) {
+      starterNudgeEl.classList.toggle('hidden', starterNudgeDismissed || !isEmpty);
+    }
     if (!selectedId) {
       return;
     }

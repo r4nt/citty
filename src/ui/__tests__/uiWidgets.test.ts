@@ -358,8 +358,9 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(grimoireEl.querySelector('.rpg-skill-tree-svg')).not.toBeNull();
     expect(grimoireEl.querySelector('.rpg-tree-toolbar')).toBeNull();
     expect(grimoireEl.querySelector('.rpg-ready-strip')).toBeNull();
-    // Zero bottom waste when no node is selected!
+    // Zero bottom waste when no node is selected + one-time starter nudge while 0 spells are learned!
     expect(grimoireEl.querySelector('.graph-inspector.is-empty')).not.toBeNull();
+    expect(grimoireEl.querySelector('.rpg-starter-nudge:not(.hidden)')).not.toBeNull();
     // Floating zoom controls resize the vector SVG cleanly!
     const treeSvg = grimoireEl.querySelector<SVGSVGElement>('.rpg-skill-tree-svg')!;
     const widthBeforeZoom = parseFloat(treeSvg.style.width);
@@ -372,11 +373,12 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(grimoireEl.querySelectorAll('.rpg-node-locked').length).toBeGreaterThan(0);
     expect(grimoireEl.querySelectorAll('.svg-graph-node').length).toBe(CURRICULUM_SPELLS.length);
 
-    // Clicking a practicing node shows Learn + Master Now + Track badge (and un-hides the bottom inspector)!
+    // Clicking a practicing node shows Learn + Master Now + Track badge (and un-hides the bottom inspector & hides starter nudge)!
     grimoireEl
       .querySelector<SVGGElement>('g.svg-graph-node.rpg-node-practicing')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(grimoireEl.querySelector('.graph-inspector.is-empty')).toBeNull();
+    expect(grimoireEl.querySelector('.rpg-starter-nudge.hidden')).not.toBeNull();
     expect(grimoireEl.querySelector('.graph-inspector .mini-btn-primary')).not.toBeNull();
     expect(grimoireEl.querySelector('.graph-inspector .rpg-master-now-btn')).not.toBeNull();
     expect(grimoireEl.querySelector('.graph-inspector .rpg-track-badge')).not.toBeNull();
@@ -414,6 +416,14 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     grimoireEl.querySelector<HTMLButtonElement>('.graph-inspector .mini-btn-primary')!.click();
     expect(grimoireEl.querySelector('.lesson-rung-nav')).toBeNull();
     expect(grimoireEl.querySelector('.rpg-subview-bar')).not.toBeNull();
+    // Advance to final lesson card: Practice ("Try the Spell!") is primary CTA; Master Now is secondary!
+    for (let step = 0; step < 4 && !grimoireEl.querySelector('.rpg-practice-cta'); step++) {
+      grimoireEl.querySelector<HTMLButtonElement>('.lesson-actions .primary-btn')?.click();
+    }
+    expect(grimoireEl.querySelector('.rpg-practice-cta.primary-btn')).not.toBeNull();
+    expect(grimoireEl.querySelector('.rpg-master-cta.icon-btn')).not.toBeNull();
+    expect(grimoireEl.querySelector('.rpg-master-cta.primary-btn')).toBeNull();
+    expect(grimoireEl.querySelector('.lesson-cta-hint')).not.toBeNull();
 
     // Open ⚙️ Settings / Parent Drawer: Grade Range + Play Insights & JSON Export (no Free-Pick mode!)
     document.querySelector<HTMLButtonElement>('.grimoire-settings-btn')!.click();
