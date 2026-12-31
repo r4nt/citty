@@ -588,7 +588,7 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
         : '🎯 Try the Spell!';
     practiceBtn.addEventListener('click', () => opts.onTryDummy());
 
-    actions.append(masterBtn, practiceBtn);
+    actions.append(practiceBtn, masterBtn);
   } else {
     const tryBtn = document.createElement('button');
     tryBtn.type = 'button';
