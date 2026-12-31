@@ -1,3 +1,4 @@
+import { buildCacheBustedUrl, RELOAD_GUARD_KEY } from '../game/autoUpdate';
 import {
   buildPlayLogExport,
   clearPlayLog,
@@ -1159,6 +1160,57 @@ export class CurriculumPreviewUI {
     const lang = getLang();
     const wrap = document.createElement('div');
     wrap.className = 'grimoire-settings-panel';
+
+    // 0. App Version & Manual Update Check (always visible on mobile & desktop!)
+    const appVersion = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
+    const verCard = document.createElement('div');
+    verCard.className = 'settings-version-bar';
+    const verLeft = document.createElement('div');
+    verLeft.className = 'settings-version-info';
+    const verLabel = document.createElement('span');
+    verLabel.className = 'settings-version-label';
+    verLabel.textContent = lang === 'de' ? 'App-Version' : 'App Version';
+    const verChip = document.createElement('code');
+    verChip.className = 'settings-version-chip';
+    verChip.textContent = `v${appVersion}`;
+    const verStatus = document.createElement('span');
+    verStatus.className = 'settings-version-status';
+    verLeft.append(verLabel, verChip, verStatus);
+
+    const checkBtn = document.createElement('button');
+    checkBtn.type = 'button';
+    checkBtn.className = 'mini-btn settings-update-btn';
+    checkBtn.textContent = lang === 'de' ? '↻ Update prüfen' : '↻ Check Update';
+    checkBtn.addEventListener('click', async () => {
+      checkBtn.disabled = true;
+      verStatus.textContent = lang === 'de' ? 'Prüfe…' : 'Checking…';
+      try {
+        const resp = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!resp.ok) throw new Error('http');
+        const data = (await resp.json()) as { version?: string };
+        const remote = typeof data.version === 'string' ? data.version.trim() : '';
+        if (remote && remote !== appVersion) {
+          verStatus.textContent =
+            lang === 'de' ? `Neu: v${remote} — lade neu…` : `New: v${remote} — updating…`;
+          try {
+            sessionStorage.setItem(RELOAD_GUARD_KEY, remote);
+          } catch {
+            // ignore
+          }
+          window.location.replace(buildCacheBustedUrl(window.location.href, remote));
+          return;
+        }
+        verStatus.textContent = lang === 'de' ? '✓ Aktuell' : '✓ Up to date';
+      } catch {
+        verStatus.textContent =
+          lang === 'de' ? 'Offline / nicht erreichbar' : 'Offline / unreachable';
+      } finally {
+        checkBtn.disabled = false;
+      }
+    });
+
+    verCard.append(verLeft, checkBtn);
+    wrap.appendChild(verCard);
 
     // 1. Grade Range Limiter (1..7)
     wrap.appendChild(

@@ -433,9 +433,11 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(grimoireEl.querySelector('.rpg-master-cta.primary-btn')).toBeNull();
     expect(grimoireEl.querySelector('.lesson-cta-hint')).not.toBeNull();
 
-    // Open ⚙️ Settings / Parent Drawer: Grade Range + Play Insights & JSON Export (no Free-Pick mode!)
+    // Open ⚙️ Settings / Parent Drawer: App Version + Grade Range + Play Insights & JSON Export (no Free-Pick mode!)
     document.querySelector<HTMLButtonElement>('.grimoire-settings-btn')!.click();
     expect(document.querySelector('.grimoire-settings-panel')).not.toBeNull();
+    expect(document.querySelector('.settings-version-chip')?.textContent).toMatch(/^v/);
+    expect(document.querySelector('.settings-update-btn')).not.toBeNull();
     expect(document.querySelector('[data-grade-bound="min"]')).not.toBeNull();
     expect(document.querySelector('[data-action="settings-progression-mode"]')).toBeNull();
     expect(document.querySelector('.insights-panel')).not.toBeNull();
