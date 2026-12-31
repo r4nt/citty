@@ -239,6 +239,6 @@ describe('Hybrid 11-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spo
     const addSubNext = getBranchingNextPaths('g3-written-sub', CURRICULUM_SPELLS);
     const addSubTrackIds = addSubNext.map((p) => p.track.id);
     expect(addSubTrackIds).toContain('div');
-    expect(addSubTrackIds).toContain('decimals-pct');
+    expect(addSubTrackIds).toContain('mult');
   });
 });

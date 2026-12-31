@@ -183,27 +183,27 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
     expect(initialReady).toContain('g1-add-10');
     expect(initialReady).not.toContain('g6-equiv-frac');
 
-    // Master g2-mult & g2-div-rem (3x fast hint-free each) -> g6-equiv-frac (Fraction Mirror / Fraction Prism) unlocks!
+    // Master g4-big-div & g5-primes-counting (3x fast hint-free each) -> g6-equiv-frac (Fraction Mirror / Fraction Prism) unlocks!
     for (let i = 0; i < 3; i++) {
       engine.recordExerciseSolve(
-        'g2-mult',
+        'g4-big-div',
         { solveSeconds: 5, expectedSeconds: 10, retries: 0, usedHint: false },
         CURRICULUM_SPELLS,
       );
     }
     let lastOutcome = engine.recordExerciseSolve(
-      'g2-div-rem',
+      'g5-primes-counting',
       { solveSeconds: 5, expectedSeconds: 10, retries: 0, usedHint: false },
       CURRICULUM_SPELLS,
     );
     expect(lastOutcome.justMastered).toBe(false);
     engine.recordExerciseSolve(
-      'g2-div-rem',
+      'g5-primes-counting',
       { solveSeconds: 5, expectedSeconds: 10, retries: 0, usedHint: false },
       CURRICULUM_SPELLS,
     );
     lastOutcome = engine.recordExerciseSolve(
-      'g2-div-rem',
+      'g5-primes-counting',
       { solveSeconds: 5, expectedSeconds: 10, retries: 0, usedHint: false },
       CURRICULUM_SPELLS,
     );
@@ -240,6 +240,25 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
     expect(addSubSummary?.currentSpell.id).toBe('g1-bridge-10');
   });
 
+  it('starts cleanly with 4-5 on-grade starter spells for every minGrade 1..7 (zero higher-grade leaks)', () => {
+    for (let minGrade = 1; minGrade <= 7; minGrade++) {
+      const visible = CURRICULUM_SPELLS.filter((s) => s.grade >= minGrade);
+      const gs = computeSkillGraphState(visible, new Set(), new Map());
+      const starters = visible.filter((s) => gs.rpgTierById.get(s.id) === 'practicing');
+      expect(
+        starters.length,
+        `minGrade=${minGrade} starters: ${starters.map((s) => s.id).join(', ')}`,
+      ).toBeGreaterThanOrEqual(4);
+      expect(
+        starters.length,
+        `minGrade=${minGrade} starters: ${starters.map((s) => s.id).join(', ')}`,
+      ).toBeLessThanOrEqual(5);
+      for (const s of starters) {
+        expect(s.grade, `minGrade=${minGrade} leaked higher-grade starter ${s.id}`).toBe(minGrade);
+      }
+    }
+  });
+
   it('scales Option 1C mastery intensity within a spell and grants instant mastery + downstream unlocks on Challenge-to-Skip-Ahead', () => {
     const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
     engine.reset();
@@ -265,14 +284,14 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
     expect(engine.getMasteryIntensity('g7-equations', true)).toBe(2);
 
     // Challenge-to-Skip-Ahead on a locked node (g2-div-rem) immediately masters it (3/3),
-    // cascades `trains` basics gold, and unlocks downstream children (e.g. g6-equiv-frac)!
+    // cascades `trains` basics gold, and unlocks downstream children (e.g. g1-bridge-10 & g2-time)!
     engine.reset();
     expect(engine.isSpellMastered('g2-div-rem')).toBe(false);
     const skipOutcome = engine.grantChallengeMastery('g2-div-rem', CURRICULUM_SPELLS);
     expect(skipOutcome.justMastered).toBe(true);
     expect(engine.isSpellMastered('g2-div-rem')).toBe(true);
     expect(engine.learnedSpellIds.has('g2-div-rem')).toBe(true);
-    expect(skipOutcome.newlyUnlockedIds).toContain('g6-equiv-frac');
+    expect(skipOutcome.newlyUnlockedIds).toContain('g2-time');
   });
 });
 
