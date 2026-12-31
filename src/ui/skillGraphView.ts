@@ -809,7 +809,7 @@ export function renderInteractiveSkillGraph(
     // 4. Ornate 3-Color RPG Talent Nodes with larger legible typography & live 3-gem Mastery Pips!
     const tierStyle: Record<
       RpgSkillTier,
-      { fill: string; stroke: string; text: string; meta: string; icon: string; filter: string }
+      { fill: string; stroke: string; text: string; meta: string; icon: string; halo: string }
     > = {
       mastered: {
         fill: 'url(#rpg-node-mastered)',
@@ -817,7 +817,7 @@ export function renderInteractiveSkillGraph(
         text: '#fef9c3',
         meta: '#ffd25a',
         icon: '★',
-        filter: 'url(#rpg-glow-gold)',
+        halo: 'rgba(255, 210, 90, 0.34)',
       },
       practicing: {
         fill: 'url(#rpg-node-practicing)',
@@ -825,7 +825,7 @@ export function renderInteractiveSkillGraph(
         text: '#f0f9ff',
         meta: '#7dd3fc',
         icon: '⚔',
-        filter: 'url(#rpg-glow-cyan)',
+        halo: 'rgba(56, 189, 248, 0.34)',
       },
       locked: {
         fill: 'url(#rpg-node-locked)',
@@ -833,7 +833,7 @@ export function renderInteractiveSkillGraph(
         text: '#94a3b8',
         meta: '#64748b',
         icon: '🔒',
-        filter: '',
+        halo: '',
       },
     };
 
@@ -876,8 +876,14 @@ export function renderInteractiveSkillGraph(
           return `<circle cx="${cx}" cy="${cy}" r="3.3" fill="${fill}" stroke="${gemStroke}" stroke-width="0.95" />`;
         }).join('');
 
+        // Soft outer halo rect instead of SVG <filter> (avoids iOS Safari/mobile GPU disappearing filtered nodes!)
+        const haloRect = st.halo
+          ? `<rect x="-2.5" y="-2.5" width="${n.width + 5}" height="${n.height + 5}" rx="14.5" fill="none" stroke="${st.halo}" stroke-width="3.5" />`
+          : '';
+
         return `
-          <g class="svg-graph-node rpg-node-${tier}" data-spell-id="${n.spell.id}" data-rpg-tier="${tier}" transform="translate(${n.x}, ${n.y})" opacity="${opacity}" style="cursor:pointer" ${st.filter ? `filter="${st.filter}"` : ''}>
+          <g class="svg-graph-node rpg-node-${tier}" data-spell-id="${n.spell.id}" data-rpg-tier="${tier}" transform="translate(${n.x}, ${n.y})" opacity="${opacity}" style="cursor:pointer">
+            ${haloRect}
             <rect width="${n.width}" height="${n.height}" rx="12" fill="${st.fill}" stroke="${strokeColor}" stroke-width="${strokeWidth}" />
             <text x="8" y="16" font-size="9.5" font-weight="800" fill="${st.meta}">${escapeXml(metaLine)}</text>
             <text x="${n.width - 7}" y="16" text-anchor="end" font-size="8.2" font-weight="700" fill="${st.meta}" opacity="0.9">${escapeXml(trackTag)}</text>
@@ -922,12 +928,6 @@ export function renderInteractiveSkillGraph(
             <stop offset="0%" stop-color="#192238" />
             <stop offset="100%" stop-color="#0f1626" />
           </linearGradient>
-          <filter id="rpg-glow-gold" x="-15%" y="-15%" width="130%" height="130%">
-            <feDropShadow dx="0" dy="0" stdDeviation="2.6" flood-color="#ffd25a" flood-opacity="0.4" />
-          </filter>
-          <filter id="rpg-glow-cyan" x="-15%" y="-15%" width="130%" height="130%">
-            <feDropShadow dx="0" dy="0" stdDeviation="2.4" flood-color="#38bdf8" flood-opacity="0.38" />
-          </filter>
           <marker id="rpg-arrow-mastered" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
             <path d="M 0 1 L 10 5 L 0 9 z" fill="#ffd25a" />
           </marker>

@@ -413,19 +413,41 @@ async function runViewportSuite(cdp, baseUrl, preset, outDir, consoleErrors) {
       const svg = document.querySelector('#grimoire-overlay .rpg-skill-tree-svg')?.getBoundingClientRect();
       const fab = document.querySelector('#grimoire-overlay .rpg-zoom-fab')?.getBoundingClientRect();
       const stage = document.querySelector('#grimoire-overlay .skill-graph-stage')?.getBoundingClientRect();
+      const closeBtn = document.querySelector('#grimoire-overlay .grimoire-header [aria-label="Close"]')?.getBoundingClientRect();
+      const startNodes = [...document.querySelectorAll('#grimoire-overlay g.svg-graph-node.rpg-node-practicing')];
+      const filteredNodes = startNodes.filter((g) => g.hasAttribute('filter')).length;
+      const firstStartRect = startNodes[0]?.getBoundingClientRect();
       return {
         svgW: svg ? Math.round(svg.width) : 0,
         svgH: svg ? Math.round(svg.height) : 0,
         stageH: stage ? Math.round(stage.height) : 0,
+        closeInViewport: Boolean(closeBtn && closeBtn.left >= 0 && closeBtn.right <= window.innerWidth + 1 && closeBtn.width >= 20),
+        startNodeCount: startNodes.length,
+        filteredNodes,
+        firstStartBox: firstStartRect ? { w: Math.round(firstStartRect.width), h: Math.round(firstStartRect.height) } : null,
         fabInViewport: Boolean(fab && fab.bottom <= window.innerHeight && fab.right <= window.innerWidth),
       };
     })()`,
   );
   check(
     '03_skill_tree_idle',
-    'Slim top header (<= 52px)',
-    m3.header && m3.header.h <= 52,
-    m3.header ? `headerH=${m3.header.h}px` : 'missing',
+    'Slim top header (<= 52px) & Close (X) button 100% inside viewport',
+    Boolean(m3.header && m3.header.h <= 52 && m3.extra?.closeInViewport),
+    m3.header ? `headerH=${m3.header.h}px, closeInViewport=${m3.extra?.closeInViewport}` : 'missing',
+  );
+  check(
+    '03_skill_tree_idle',
+    'Starter spell boxes rendered without SVG filter bugs',
+    Boolean(
+      (m3.extra?.startNodeCount ?? 0) >= 4 &&
+        m3.extra?.filteredNodes === 0 &&
+        (m3.extra?.firstStartBox?.w ?? 0) > 40,
+    ),
+    JSON.stringify({
+      startNodeCount: m3.extra?.startNodeCount,
+      filteredNodes: m3.extra?.filteredNodes,
+      firstStartBox: m3.extra?.firstStartBox,
+    }),
   );
   check(
     '03_skill_tree_idle',
