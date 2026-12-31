@@ -172,10 +172,11 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
     const engine = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
     engine.reset();
 
-    // Locked Grade 6 Fraction Prism is NOT in battle spells until prerequisites are mastered!
+    // Locked Grade 6 Fraction Prism (and unlearned tracks) are NOT in battle spells!
     const initialBattleTracks = engine.getBattleTrackSummaries(CURRICULUM_SPELLS).map((s) => s.track.id);
-    expect(initialBattleTracks).toContain('add-sub');
+    expect(initialBattleTracks).toEqual(['add-sub']);
     expect(initialBattleTracks).not.toContain('fractions');
+    expect(initialBattleTracks).not.toContain('measures');
 
     // Ready-to-Learn starts with root spells (and NOT g6-equiv-frac!)
     const initialReady = engine.getReadyToLearnSpells(CURRICULUM_SPELLS).map((r) => r.spell.id);
@@ -210,13 +211,33 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
     expect(lastOutcome.newlyUnlockedIds).toContain('g6-equiv-frac');
     expect(lastOutcome.allLearnedMastered).toBe(true);
 
-    // Now Fraction Mirror appears in Ready-to-Learn AND Fraction Prism is freed up for Battles!
+    // Now Fraction Mirror appears in Ready-to-Learn, but does NOT enter Battles until actually learned!
     const readyNow = engine.getReadyToLearnSpells(CURRICULUM_SPELLS);
     const fracReady = readyNow.find((r) => r.spell.id === 'g6-equiv-frac');
     expect(fracReady).toBeDefined();
     expect(fracReady!.isNew).toBe(true);
     expect(fracReady!.trackSpellName?.en).toBe('Fraction Prism');
-    expect(engine.getBattleTrackSummaries(CURRICULUM_SPELLS).map((s) => s.track.id)).toContain('fractions');
+    expect(engine.getBattleTrackSummaries(CURRICULUM_SPELLS).map((s) => s.track.id)).not.toContain('fractions');
+
+    // Once the player actually learns Fraction Mirror, Fraction Prism joins their Battle spells!
+    engine.learnedSpellIds.add('g6-equiv-frac');
+    const battleAfterLearn = engine.getBattleTrackSummaries(CURRICULUM_SPELLS);
+    expect(battleAfterLearn.map((s) => s.track.id)).toContain('fractions');
+    expect(battleAfterLearn.find((s) => s.track.id === 'fractions')?.currentSpell.id).toBe('g6-equiv-frac');
+
+    // Within a track, an actively practicing (unmastered) learned spell is preferred over an already mastered one!
+    for (let i = 0; i < 3; i++) {
+      engine.recordExerciseSolve(
+        'g1-add-10',
+        { solveSeconds: 4, expectedSeconds: 10, retries: 0, usedHint: false },
+        CURRICULUM_SPELLS,
+      );
+    }
+    engine.learnedSpellIds.add('g1-bridge-10');
+    const addSubSummary = engine
+      .getBattleTrackSummaries(CURRICULUM_SPELLS)
+      .find((s) => s.track.id === 'add-sub');
+    expect(addSubSummary?.currentSpell.id).toBe('g1-bridge-10');
   });
 
   it('scales Option 1C mastery intensity within a spell and grants instant mastery + downstream unlocks on Challenge-to-Skip-Ahead', () => {

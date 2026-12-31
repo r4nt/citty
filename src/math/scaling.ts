@@ -274,6 +274,8 @@ export interface AutoBattleSpellCandidate {
   spell: SpellDef;
   spellIndex: number;
   savedIntensity: IntensityLevel;
+  /** True when the spell is learned & still being practiced (< 3/3 ★ Mastery) — prioritized in battles! */
+  isPracticing?: boolean;
 }
 
 export interface AutoBattleSpellPick {
@@ -359,7 +361,8 @@ export function pickAutoAdjustedBattleSpell(opts: {
 }): AutoBattleSpellPick {
   const rng = opts.rng ?? Math.random;
 
-  // Keep the player's strongest learned spell per non-immune Skill Track
+  // Keep the player's best learned spell per non-immune Skill Track
+  // (preferring actively practicing unmastered spells over already-mastered spells!)
   const bestPerTrack = new Map<
     string,
     AutoBattleSpellCandidate & {
@@ -378,7 +381,14 @@ export function pickAutoAdjustedBattleSpell(opts: {
       isBoss: opts.isBoss,
     });
     const prev = bestPerTrack.get(trackKey);
-    if (!prev || c.spell.basePower > prev.spell.basePower) {
+    const curPracticing = Boolean(c.isPracticing);
+    const prevPracticing = Boolean(prev?.isPracticing);
+    const better =
+      !prev ||
+      (curPracticing !== prevPracticing
+        ? curPracticing
+        : c.spell.basePower > prev.spell.basePower);
+    if (better) {
       bestPerTrack.set(trackKey, { ...c, aff, adj });
     }
   }
@@ -410,17 +420,20 @@ export function pickAutoAdjustedBattleSpell(opts: {
   };
 
   if (learnedList.length > 0) {
-    // Pool ALL viable non-immune learned tracks (auto-adjusted up to +2 Overload) so a single
-    // weak track never locks out all your other learned spells!
-    const anyViable = learnedList.filter((x) => x.adj.meetsTarget);
+    // Prefer actively practicing (unmastered) learned spells by default so battles naturally help master them!
+    const practicingList = learnedList.filter((x) => x.isPracticing);
+    const candidatePool = practicingList.length > 0 ? practicingList : learnedList;
+
+    // Pool ALL viable non-immune tracks in the active pool (auto-adjusted up to +2 Overload)
+    const anyViable = candidatePool.filter((x) => x.adj.meetsTarget);
     if (anyViable.length > 0) return chooseWeightedRandom(anyViable);
 
-    // If none meet targetPower yet, prefer 💥 Weak learned tracks, otherwise strongest learned tracks
-    const weakAny = learnedList.filter((x) => x.aff === 'weak');
+    // If none meet targetPower yet, prefer 💥 Weak tracks, otherwise strongest tracks in the pool
+    const weakAny = candidatePool.filter((x) => x.aff === 'weak');
     if (weakAny.length > 0) return chooseWeightedRandom(weakAny);
 
-    const maxPower = Math.max(...learnedList.map((x) => x.adj.power));
-    const topLearned = learnedList.filter((x) => x.adj.power >= Math.round(maxPower * 0.75));
+    const maxPower = Math.max(...candidatePool.map((x) => x.adj.power));
+    const topLearned = candidatePool.filter((x) => x.adj.power >= Math.round(maxPower * 0.75));
     return chooseWeightedRandom(topLearned);
   }
 

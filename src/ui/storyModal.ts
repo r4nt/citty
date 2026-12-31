@@ -3,6 +3,7 @@ import type { CodeLockId, ShardId } from '../game/creatures';
 import type { KittyAppearance } from '../game/kitty';
 import { recordPlayEvent } from '../game/telemetry';
 import {
+  computeSkillGraphState,
   CURRICULUM_SPELLS,
   findGlobalSpellIndex,
   generateWordProblem,
@@ -968,32 +969,29 @@ export class StoryModalUI {
     isBoss: boolean,
   ): { spellIndex: number; intensity: IntensityLevel } {
     const summaries = this.pacing.getBattleTrackSummaries(CURRICULUM_SPELLS);
-    const learnedMap = new Map<number, { spell: SpellDef; spellIndex: number; savedIntensity: IntensityLevel }>();
-    for (const spellIndex of learned) {
+    const visible = CURRICULUM_SPELLS.filter((s) => this.pacing.isSpellInGradeRange(s));
+    const graph = computeSkillGraphState(
+      visible,
+      this.pacing.learnedSpellIds,
+      this.pacing.spellRatings,
+      this.pacing.spellMastery,
+    );
+
+    // Strictly use spells the player has actually LEARNED — never unlearned spells from the tree!
+    const learnedCandidates = learned.map((spellIndex) => {
       const spell = CURRICULUM_SPELLS[spellIndex];
-      learnedMap.set(spellIndex, {
+      return {
         spell,
         spellIndex,
         savedIntensity: this.pacing.getIntensity(spell.id),
-      });
-    }
-    // Also include current adaptive rung of any unlocked track the player has practiced/progressed in!
-    for (const s of summaries) {
-      if (s.progress.trials > 0 || s.progress.rungIndex > 0) {
-        if (!learnedMap.has(s.currentSpellIndex)) {
-          learnedMap.set(s.currentSpellIndex, {
-            spell: s.currentSpell,
-            spellIndex: s.currentSpellIndex,
-            savedIntensity: s.progress.intensity,
-          });
-        }
-      }
-    }
-    const learnedCandidates = Array.from(learnedMap.values());
+        isPracticing: !graph.coveredIds.has(spell.id),
+      };
+    });
     const fallbackCandidates = summaries.map((s) => ({
       spell: s.currentSpell,
       spellIndex: s.currentSpellIndex,
       savedIntensity: s.progress.intensity,
+      isPracticing: !graph.coveredIds.has(s.currentSpell.id),
     }));
     return pickAutoAdjustedBattleSpell({
       learnedCandidates,
@@ -2593,10 +2591,14 @@ export class StoryModalUI {
     lang: 'de' | 'en',
   ): string {
     const usedTrack = getTrackForSpellId(usedSpellId)?.track;
-    if (usedTrack && !m.shieldedTracks.includes(usedTrack.id)) {
+    const eligible = this.pacing.getBossEligibleTracks(CURRICULUM_SPELLS);
+    if (usedTrack && eligible.length > 1 && !m.shieldedTracks.includes(usedTrack.id)) {
       m.shieldedTracks.push(usedTrack.id);
     }
-    const eligible = this.pacing.getBossEligibleTracks(CURRICULUM_SPELLS);
+    // Never soft-lock a player with few learned tracks: always keep at least 1 learned track unshielded!
+    while (m.shieldedTracks.length >= eligible.length && m.shieldedTracks.length > 0) {
+      m.shieldedTracks.shift();
+    }
     m.weakTrack = pickNextBossWeakness(m.shieldedTracks, eligible, m.weakTrack);
     const nextSlot = this.getTrackCurrentSpellIndex(m.weakTrack);
     const nextSpell = CURRICULUM_SPELLS[nextSlot.spellIndex];

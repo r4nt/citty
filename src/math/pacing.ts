@@ -652,9 +652,9 @@ export class AdaptivePacingEngine {
 
   /**
    * Returns Skill-Ladder Tracks usable in Battles:
-   * ONLY tracks with at least one learned, mastered, or currently freed-up (`practicing`) spell in
-   * the RPG Skill Tree — never locked Grade 6/7 tracks like Fraction Prism before you unlock or
-   * learn them!
+   * ONLY tracks where the player has actually LEARNED at least one spell (`learnedSpellIds`) —
+   * never unlearned spells waiting in the Spell Tree! Within each learned track, prefers an
+   * actively practicing (learned & not yet ★ Mastered) spell so battles naturally help master it.
    */
   getBattleTrackSummaries(allSpells: readonly SpellDef[]): TrackSpellSummary[] {
     const all = this.getTrackSummaries(allSpells);
@@ -669,24 +669,15 @@ export class AdaptivePacingEngine {
 
     const out: TrackSpellSummary[] = [];
     for (const summary of all) {
-      const unlockedInTrack = summary.track.spellIds.filter((id) => {
-        const tier = graph.rpgTierById.get(id);
-        return tier === 'mastered' || tier === 'practicing' || this.learnedSpellIds.has(id);
-      });
-      if (unlockedInTrack.length === 0) continue;
+      const learnedInTrack = summary.track.spellIds.filter((id) => this.learnedSpellIds.has(id));
+      if (learnedInTrack.length === 0) continue;
 
-      // Prefer the track's current rung if it is unlocked; otherwise pick the highest learned/practicing rung!
-      let chosenId = unlockedInTrack.includes(summary.currentSpell.id)
-        ? summary.currentSpell.id
-        : unlockedInTrack[unlockedInTrack.length - 1];
-
-      // If the player explicitly learned an unmastered spell in this track, keep it handy for mastery!
-      const learnedUnmastered = unlockedInTrack.filter(
-        (id) => this.learnedSpellIds.has(id) && !graph.coveredIds.has(id),
-      );
-      if (!unlockedInTrack.includes(summary.currentSpell.id) && learnedUnmastered.length > 0) {
-        chosenId = learnedUnmastered[learnedUnmastered.length - 1];
-      }
+      // Prefer an actively practicing (learned & unmastered) spell in this track; otherwise latest learned spell!
+      const practicingInTrack = learnedInTrack.filter((id) => !graph.coveredIds.has(id));
+      const chosenId =
+        practicingInTrack.length > 0
+          ? practicingInTrack[practicingInTrack.length - 1]
+          : learnedInTrack[learnedInTrack.length - 1];
 
       const idx = findGlobalSpellIndex(allSpells, chosenId);
       if (idx < 0) continue;
@@ -703,7 +694,9 @@ export class AdaptivePacingEngine {
         battlePower: computeScaledSpellPower(spell.basePower, summary.progress.intensity),
       });
     }
-    return out.length > 0 ? out : all.slice(0, 1);
+    if (out.length > 0) return out;
+    const starter = all.find((s) => s.track.id === 'add-sub') ?? all[0];
+    return starter ? [starter] : [];
   }
 
   addSparks(amount: number): void {

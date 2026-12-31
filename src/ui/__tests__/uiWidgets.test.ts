@@ -983,6 +983,8 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     const pacing = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
     pacing.reset();
     const eqIdx = findGlobalSpellIndex(CURRICULUM_SPELLS, 'g7-equations');
+    pacing.learnedSpellIds.add('g1-add-10');
+    pacing.learnedSpellIds.add('g4-big-div');
     pacing.learnedSpellIds.add('g7-equations');
     pacing.trackProgress.set('algebra', {
       rungIndex: 3,

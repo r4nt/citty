@@ -258,6 +258,21 @@ describe('Monster, Mini-Boss & Endboss Scaling Invariants', () => {
       isBoss: false,
       rng: () => 0.0,
     });
+
+    // 4. Actively practicing (unmastered) learned spells are prioritized over already ★ Mastered spells!
+    const practicingPick = pickAutoAdjustedBattleSpell({
+      learnedCandidates: [
+        { ...eqCand, isPracticing: false }, // mastered higher power
+        { ...divCand, isPracticing: true }, // actively practicing
+      ],
+      fallbackCandidates: [],
+      affinity: { weakTracks: ['algebra'], immuneTracks: [] },
+      targetPower: 20,
+      overkillTarget: 26,
+      isBoss: false,
+      rng: () => 0.0,
+    });
+    expect(CURRICULUM_SPELLS[practicingPick.spellIndex].id).toBe('g4-big-div');
     expect(divOnlyPick.spellIndex).toBe(divCand.spellIndex);
     expect(divOnlyPick.intensity).toBe(2);
 
