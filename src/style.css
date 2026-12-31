@@ -4908,17 +4908,21 @@ body,
   }
 }
 
-/* One-time Ollie Welcome Card when opening the Spell Tree for the first time */
+/* One-time Ollie Welcome Card floating over the visible, unblurred Spell Tree */
 .tree-welcome-backdrop {
   position: absolute;
   inset: 0;
   z-index: 12;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  padding: 10px;
-  background: rgba(6, 10, 22, 0.72);
-  backdrop-filter: blur(5px);
+  padding: 12px 10px 14px;
+  background: linear-gradient(
+    to bottom,
+    rgba(6, 10, 22, 0.04) 0%,
+    rgba(6, 10, 22, 0.18) 38%,
+    rgba(6, 10, 22, 0.52) 100%
+  );
 }
 
 .tree-welcome-card {
@@ -4928,12 +4932,13 @@ body,
   -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px;
+  gap: 8px;
+  padding: 12px 14px;
   border-radius: 18px;
-  background: linear-gradient(165deg, rgba(20, 32, 62, 0.98), rgba(11, 16, 32, 0.98));
-  border: 1.5px solid rgba(56, 189, 248, 0.55);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65);
+  background: linear-gradient(165deg, rgba(16, 26, 52, 0.92), rgba(10, 15, 30, 0.94));
+  border: 1.5px solid rgba(56, 189, 248, 0.65);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(8px);
 }
 
 .tree-welcome-head {

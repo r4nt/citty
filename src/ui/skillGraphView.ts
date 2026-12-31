@@ -458,10 +458,18 @@ export function renderInteractiveSkillGraph(
     okBtn.className = 'primary-btn tree-welcome-cta';
     okBtn.textContent =
       lang === 'de' ? '🦉 Verstanden, los geht’s!' : '🦉 Got it, let’s explore!';
-    okBtn.addEventListener('click', (e) => {
+    if (starterNudgeEl) starterNudgeEl.classList.add('hidden');
+    const dismissWelcome = (e: Event) => {
       e.stopPropagation();
       markSpellTreeIntroSeen();
       backdrop.remove();
+      if (starterNudgeEl && !starterNudgeDismissed && !selectedId) {
+        starterNudgeEl.classList.remove('hidden');
+      }
+    };
+    okBtn.addEventListener('click', dismissWelcome);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) dismissWelcome(e);
     });
     card.appendChild(okBtn);
     backdrop.appendChild(card);
@@ -984,7 +992,8 @@ export function renderInteractiveSkillGraph(
     inspector.classList.toggle('is-empty', isEmpty);
     inspector.classList.toggle('compact', isEmpty);
     if (starterNudgeEl) {
-      starterNudgeEl.classList.toggle('hidden', starterNudgeDismissed || !isEmpty);
+      const welcomeOpen = Boolean(stage.querySelector('.tree-welcome-backdrop'));
+      starterNudgeEl.classList.toggle('hidden', welcomeOpen || starterNudgeDismissed || !isEmpty);
     }
     if (!selectedId) {
       return;
