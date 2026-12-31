@@ -254,6 +254,36 @@ function truncateLabel(s: string, maxChars: number): string {
   return s.length > maxChars ? `${s.slice(0, maxChars - 1)}…` : s;
 }
 
+const TREE_INTRO_STORAGE_KEY = 'citty_spell_tree_intro_seen_v1';
+
+function hasSeenSpellTreeIntro(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(TREE_INTRO_STORAGE_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function markSpellTreeIntroSeen(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(TREE_INTRO_STORAGE_KEY, '1');
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function resetSpellTreeIntroSeen(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(TREE_INTRO_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export interface SkillGraphViewCallbacks {
   onLearnSpell: (spellIndex: number) => void;
   onPracticeDummy: (spellIndex: number, wordProblemOnly?: boolean) => void;
@@ -354,8 +384,8 @@ export function renderInteractiveSkillGraph(
     const textSpan = document.createElement('span');
     textSpan.textContent =
       lang === 'de'
-        ? '🦉 Tippe einen leuchtend blauen Zauber an für deinen 1. Zauber — oder 🔒 zum Überspringen!'
-        : '🦉 Tap any glowing blue spell to learn your 1st spell — or tap 🔒 to skip ahead!';
+        ? '🦉 Tippe einen leuchtend blauen Zauber an für deinen 1. Zauber!'
+        : '🦉 Tap any glowing blue spell to learn your 1st spell!';
     const dismissBtn = document.createElement('button');
     dismissBtn.type = 'button';
     dismissBtn.className = 'rpg-starter-nudge-close';
@@ -368,6 +398,74 @@ export function renderInteractiveSkillGraph(
     });
     starterNudgeEl.append(textSpan, dismissBtn);
     stage.appendChild(starterNudgeEl);
+  }
+
+  // One-time Ollie Welcome Card on the very first visit to the Spell Tree (remembered in localStorage)
+  if (learnedSpellIds.size === 0 && !hasSeenSpellTreeIntro()) {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'tree-welcome-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute(
+      'aria-label',
+      lang === 'de' ? 'Willkommen im Zauberbaum' : 'Welcome to your Spell Tree',
+    );
+
+    const card = document.createElement('div');
+    card.className = 'tree-welcome-card';
+    card.innerHTML = `
+      <div class="tree-welcome-head">
+        <span class="tree-welcome-owl" aria-hidden="true">🦉</span>
+        <div>
+          <div class="tree-welcome-speaker">${lang === 'de' ? 'Ollie die Laterneneule' : 'Ollie the Lantern Owl'}</div>
+          <h3 class="tree-welcome-title">${lang === 'de' ? 'Willkommen in deinem Zauberbaum!' : 'Welcome to your Spell Tree!'}</h3>
+        </div>
+      </div>
+      <div class="tree-welcome-list">
+        <div class="tree-welcome-row tree-welcome-blue">
+          <span class="tree-welcome-badge">⚔️</span>
+          <span><strong>${lang === 'de' ? 'Leuchtend Blau' : 'Glowing Blue'}:</strong> ${
+            lang === 'de'
+              ? 'Bereit zum Lernen! Tippe einen blauen Zauber an, um die Lektion zu öffnen und ihn auszuprobieren.'
+              : 'Ready to learn! Tap any blue spell to open its lesson and try it out.'
+          }</span>
+        </div>
+        <div class="tree-welcome-row tree-welcome-gold">
+          <span class="tree-welcome-badge">★</span>
+          <span><strong>${lang === 'de' ? 'Gold' : 'Gold'}:</strong> ${
+            lang === 'de'
+              ? 'Gemeistert! Wenn alle 3 Edelsteine eines Zaubers leuchten, öffnen sich die Pfeile zu neuen Zaubern darunter.'
+              : 'Mastered! When a spell’s 3 gems light up Gold, the arrows open new spells below it.'
+          }</span>
+        </div>
+        <div class="tree-welcome-row tree-welcome-locked">
+          <span class="tree-welcome-badge">🔒</span>
+          <span><strong>${lang === 'de' ? 'Gesperrt' : 'Locked'}:</strong> ${
+            lang === 'de'
+              ? 'Schalte sie frei, indem du die Zauber darüber meisterst — oder tippe sie an, falls du das Thema schon gut kannst.'
+              : 'Unlock these by mastering the spells above — or tap one if you already know the topic and want to test out.'
+          }</span>
+        </div>
+      </div>
+      <div class="tree-welcome-navtip">${
+        lang === 'de'
+          ? '👆 Ziehen zum Verschieben · Mit 2 Fingern oder − / Fit / + zoomen'
+          : '👆 Drag to move around · Pinch or tap − / Fit / + to zoom'
+      }</div>
+    `;
+
+    const okBtn = document.createElement('button');
+    okBtn.type = 'button';
+    okBtn.className = 'primary-btn tree-welcome-cta';
+    okBtn.textContent =
+      lang === 'de' ? '🦉 Verstanden, los geht’s!' : '🦉 Got it, let’s explore!';
+    okBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      markSpellTreeIntroSeen();
+      backdrop.remove();
+    });
+    card.appendChild(okBtn);
+    backdrop.appendChild(card);
+    stage.appendChild(backdrop);
   }
 
   root.appendChild(stage);

@@ -50,7 +50,7 @@ import {
   renderPracticeModeToggle,
 } from './lessonStage';
 import { createStructuredMathInput, StructuredInputWidget } from './mathInput';
-import { renderInteractiveSkillGraph } from './skillGraphView';
+import { renderInteractiveSkillGraph, resetSpellTreeIntroSeen } from './skillGraphView';
 
 export type StoryPhase =
   | 'prologue_woods'
@@ -393,6 +393,7 @@ export class StoryModalUI {
 
   resetStory(): void {
     this.pacing.reset();
+    resetSpellTreeIntroSeen();
     this.phase = 'prologue_woods';
     this.collectedShards.clear();
     this.brokenCodeLocks.clear();

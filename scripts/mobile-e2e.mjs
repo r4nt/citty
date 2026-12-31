@@ -374,9 +374,36 @@ async function runViewportSuite(cdp, baseUrl, preset, outDir, consoleErrors) {
     JSON.stringify(m2.extra),
   );
 
-  // ── Step 3: Spellbook → RPG Skill Tree (Idle) ──
+  // ── Step 3a: First-Time Spell Tree Welcome Card (Ollie explains the 3 colors) ──
   await cdp.evalJs(`document.getElementById('btn-grimoire')?.click()`);
   await delay(350);
+
+  const m3a = await capture(
+    '03a_skill_tree_welcome',
+    'First-Time Ollie Spell Tree Welcome Card',
+    'Does Ollie’s one-time welcome card clearly explain blue/gold/locked spells and fit cleanly with its "Got it!" button visible?',
+    `(() => {
+      const card = document.querySelector('#grimoire-overlay .tree-welcome-card')?.getBoundingClientRect();
+      const cta = document.querySelector('#grimoire-overlay .tree-welcome-cta')?.getBoundingClientRect();
+      return {
+        hasCard: Boolean(card && card.height > 100),
+        cardInViewport: Boolean(card && card.top >= 0 && card.bottom <= window.innerHeight + 1),
+        ctaInViewport: Boolean(cta && cta.top >= 0 && cta.bottom <= window.innerHeight + 1),
+      };
+    })()`,
+  );
+  check(
+    '03a_skill_tree_welcome',
+    'First-time Ollie Welcome Card & CTA fit cleanly inside viewport',
+    Boolean(m3a.extra?.hasCard && m3a.extra?.cardInViewport && m3a.extra?.ctaInViewport),
+    JSON.stringify(m3a.extra),
+  );
+
+  // Dismiss Ollie's one-time welcome card -> enters the live Spell Tree!
+  await cdp.evalJs(`document.querySelector('#grimoire-overlay .tree-welcome-cta')?.click()`);
+  await delay(220);
+
+  // ── Step 3b: Spellbook → RPG Skill Tree (Idle) ──
 
   const m3 = await capture(
     '03_skill_tree_idle',

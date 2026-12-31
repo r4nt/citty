@@ -13,7 +13,7 @@ import {
   renderPracticeModeToggle,
 } from '../lessonStage';
 import { createStructuredMathInput } from '../mathInput';
-import { renderInteractiveSkillGraph } from '../skillGraphView';
+import { renderInteractiveSkillGraph, resetSpellTreeIntroSeen } from '../skillGraphView';
 import { StoryModalUI } from '../storyModal';
 import { createWrittenDivWidget, createWrittenMultWidget } from '../writtenCalcWidget';
 
@@ -342,6 +342,7 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     expect(learnedIdx).toBeGreaterThanOrEqual(0);
 
     // 2. Spellbook Preview Modal defaults directly to the clean Top-Down RPG Skill Tree (zero top toolbar clutter!)
+    resetSpellTreeIntroSeen();
     const pacing = new AdaptivePacingEngine(CURRICULUM_SPELLS.length);
     pacing.reset();
     const preview = new CurriculumPreviewUI(document.body, {
@@ -351,6 +352,13 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
     preview.open();
     expect(preview.isOpened()).toBe(true);
     const grimoireEl = document.getElementById('grimoire-overlay')!;
+    // First-time Ollie Welcome Card appears once, dismisses cleanly, and does not reappear on reopen!
+    expect(grimoireEl.querySelector('.tree-welcome-card')).not.toBeNull();
+    grimoireEl.querySelector<HTMLButtonElement>('.tree-welcome-cta')!.click();
+    expect(grimoireEl.querySelector('.tree-welcome-card')).toBeNull();
+    preview.close();
+    preview.open();
+    expect(grimoireEl.querySelector('.tree-welcome-card')).toBeNull();
     expect(grimoireEl.classList.contains('grimoire-overlay-tree')).toBe(true);
     expect(grimoireEl.querySelector('.grimoire-panel.grimoire-wide')).not.toBeNull();
     expect(grimoireEl.querySelector('.grimoire-body.grimoire-body-tree')).not.toBeNull();

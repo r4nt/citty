@@ -4907,3 +4907,136 @@ body,
     font-size: 1.05rem;
   }
 }
+
+/* One-time Ollie Welcome Card when opening the Spell Tree for the first time */
+.tree-welcome-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  background: rgba(6, 10, 22, 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.tree-welcome-card {
+  width: min(100%, 440px);
+  max-height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: linear-gradient(165deg, rgba(20, 32, 62, 0.98), rgba(11, 16, 32, 0.98));
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65);
+}
+
+.tree-welcome-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tree-welcome-owl {
+  font-size: 2rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.tree-welcome-speaker {
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #7dd3fc;
+}
+
+.tree-welcome-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  color: #fff;
+  line-height: 1.15;
+}
+
+.tree-welcome-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.tree-welcome-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 0.84rem;
+  line-height: 1.35;
+  color: #e2e8f0;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(15, 23, 42, 0.72);
+}
+
+.tree-welcome-blue {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(14, 52, 86, 0.55);
+}
+
+.tree-welcome-gold {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(74, 52, 16, 0.45);
+}
+
+.tree-welcome-locked {
+  border-color: rgba(100, 116, 139, 0.42);
+}
+
+.tree-welcome-badge {
+  font-size: 1.05rem;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+.tree-welcome-navtip {
+  text-align: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.tree-welcome-cta {
+  align-self: center;
+  padding: 10px 22px;
+  font-size: 1.05rem;
+}
+
+@media (max-width: 900px), (max-height: 520px) {
+  .tree-welcome-card {
+    padding: 10px 12px;
+    gap: 7px;
+  }
+
+  .tree-welcome-owl {
+    font-size: 1.6rem;
+  }
+
+  .tree-welcome-title {
+    font-size: 1.08rem;
+  }
+
+  .tree-welcome-row {
+    padding: 6px 8px;
+    font-size: 0.78rem;
+    line-height: 1.28;
+  }
+
+  .tree-welcome-cta {
+    padding: 8px 18px;
+    font-size: 0.96rem;
+  }
+}
