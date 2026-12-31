@@ -110,7 +110,7 @@ export class CittyGame {
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -173,11 +173,15 @@ export class CittyGame {
   }
 
   private bindEvents(): void {
-    window.addEventListener('resize', () => {
-      this.camera.aspect = window.innerWidth / window.innerHeight;
+    const syncCanvasSize = () => {
+      const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
+      const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
+      this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      this.renderer.setSize(window.innerWidth, window.innerHeight);
-    });
+      this.renderer.setSize(w, h, false);
+    };
+    window.addEventListener('resize', syncCanvasSize);
+    window.visualViewport?.addEventListener('resize', syncCanvasSize);
 
     window.addEventListener('keydown', (e) => {
       this.sound.unlock();

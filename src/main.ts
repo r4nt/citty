@@ -475,6 +475,7 @@ async function bootstrap(): Promise<void> {
       webkitRequestFullscreen?: () => Promise<void> | void;
     };
     const fsDoc = document as WebkitFullscreenDoc;
+    const fsTarget = appRoot as WebkitFullscreenEl;
     const fsRoot = document.documentElement as WebkitFullscreenEl;
 
     const isFullscreenNow = (): boolean =>
@@ -492,6 +493,8 @@ async function bootstrap(): Promise<void> {
         : lang === 'de'
           ? 'Vollbild'
           : 'Fullscreen';
+      // Ensure Three.js canvas & layout sync immediately on fullscreen entry/exit
+      window.dispatchEvent(new Event('resize'));
     };
 
     document.addEventListener('fullscreenchange', syncFullscreenBtn);
@@ -507,12 +510,17 @@ async function bootstrap(): Promise<void> {
           else if (fsDoc.webkitExitFullscreen) await fsDoc.webkitExitFullscreen();
           return;
         }
-        if (fsRoot.requestFullscreen) {
-          await fsRoot.requestFullscreen();
+        const el =
+          typeof fsTarget.requestFullscreen === 'function' ||
+          typeof fsTarget.webkitRequestFullscreen === 'function'
+            ? fsTarget
+            : fsRoot;
+        if (typeof el.requestFullscreen === 'function') {
+          await el.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions);
           return;
         }
-        if (fsRoot.webkitRequestFullscreen) {
-          await fsRoot.webkitRequestFullscreen();
+        if (typeof el.webkitRequestFullscreen === 'function') {
+          await el.webkitRequestFullscreen();
           return;
         }
       } catch {

@@ -644,17 +644,21 @@ async function runViewportSuite(cdp, baseUrl, preset, outDir, consoleErrors) {
   const m9 = await capture(
     '09_settings_drawer',
     'Settings Drawer (Grade Range + Play Insights)',
-    'Are the Grade Range selector, Story jump buttons, and Play Insights summary clean, legible, and scrollable on mobile?',
+    'Are the Grade Range selector, Story jump buttons, and Play Insights summary clean, centered, legible, and scrollable on mobile?',
     `(() => {
       const hasFreePick = Boolean(document.querySelector('[data-action="settings-progression-mode"]'));
       const kpis = document.querySelectorAll('#grimoire-overlay .insights-kpi').length;
-      return { hasFreePick, kpis };
+      const p = document.querySelector('#grimoire-overlay .grimoire-panel')?.getBoundingClientRect();
+      const leftGap = p ? Math.round(p.left) : -1;
+      const rightGap = p ? Math.round(window.innerWidth - p.right) : -1;
+      const centered = Boolean(p && Math.abs(leftGap - rightGap) <= 2);
+      return { hasFreePick, kpis, leftGap, rightGap, centered };
     })()`,
   );
   check(
     '09_settings_drawer',
-    'Settings drawer clean (no Free-Pick mode, 4 insights KPIs)',
-    Boolean(m9.panel?.inViewport && !m9.extra?.hasFreePick && m9.extra?.kpis === 4),
+    'Settings drawer clean, centered, no Free-Pick mode, 4 insights KPIs',
+    Boolean(m9.panel?.inViewport && m9.extra?.centered && !m9.extra?.hasFreePick && m9.extra?.kpis === 4),
     JSON.stringify(m9.extra),
   );
 
