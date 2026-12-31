@@ -802,7 +802,7 @@ export function renderInteractiveSkillGraph(
     const svgSizeAttrs = `class="skill-graph-svg rpg-skill-tree-svg ${multiCls}" style="width:${initW}px;height:${initH}px;max-width:none;"`;
 
     viewport.innerHTML = `
-      <svg ${svgSizeAttrs} viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="Interactive RPG Skill Tree">
+      <svg ${svgSizeAttrs} viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="Interactive Spell Tree">
         <defs>
           <linearGradient id="rpg-node-mastered" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#5e4213" />

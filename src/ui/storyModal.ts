@@ -225,8 +225,8 @@ const PROLOGUE_CARDS: readonly { speaker: BiText; icon: string; text: BiText }[]
     icon: '🦉',
     speaker: { de: 'Lumia (Waldfee)', en: 'Lumia (Woodland Fairy)' },
     text: {
-      de: 'Schau, Ollie die Laterneneule wartet gleich dort drüben! Bei jedem Lehrer öffnet sich dein Zauber-Talentbaum: Tippe einen leuchtend blauen Zauber an, um ihn zu lernen. Meisterst du ihn 3× schnell (★ Gold), schaltet er die nächsten Zauber darunter frei — oder tippe direkt einen 🔒 gesperrten Zauber an für eine 3× Sprung-Prüfung!',
-      en: 'Look! Ollie the Lantern Owl is perched right over there! Every teacher opens your RPG Skill Tree: tap a glowing blue spell to learn it. Master it 3× fast (★ Gold) to unlock the next spells below — or tap any 🔒 locked spell lower down to take a 3× Challenge and skip ahead!',
+      de: 'Schau, Ollie die Laterneneule wartet gleich dort drüben! Er zeigt dir unseren Zauberbaum — tippe einfach einen leuchtend blauen Zauber an, um ihn kennenzulernen und auszuprobieren. Wenn du einen Zauber sicher beherrschst, leuchtet er ★ golden und öffnet neue Zauber darunter!',
+      en: 'Look! Ollie the Lantern Owl is perched right over there! He can show you our Spell Tree — tap any glowing blue spell to learn how it works and try it out. As you grow confident with a spell, it turns ★ Gold and opens up new spells deeper in the tree!',
     },
   },
 ];

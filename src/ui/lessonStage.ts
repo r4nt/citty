@@ -559,8 +559,8 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
     hintEl.className = 'lesson-cta-hint';
     hintEl.textContent =
       lang === 'de'
-        ? '🎯 Erst entspannt ausprobieren (mit Tipp) · ⚡ Oder in 3 schnellen Zügen sofort meistern & Folge-Zauber freischalten!'
-        : '🎯 Try calmly first (hints allowed) · ⚡ Or master in 3 fast tries to turn it ★ Gold & unlock the next spells!';
+        ? '🎯 Probier es erst ganz in Ruhe aus (Tipps sind immer okay!) · ⚡ Kannst du das schon gut? Die 3× Meister-Prüfung schaltet direkt die nächsten Zauber frei!'
+        : '🎯 Try it calmly first (hints are always okay!) · ⚡ Already know this well? Take the 3× Mastery Trial to unlock the next spells!';
     container.appendChild(hintEl);
 
     const masterBtn = document.createElement('button');
