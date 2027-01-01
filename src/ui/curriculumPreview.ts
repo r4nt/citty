@@ -16,7 +16,7 @@ import {
   hasWordProblem,
   MASTERY_CLEAN_SOLVES_REQUIRED,
 } from '../math/curriculum';
-import { AdaptivePacingEngine, SolveMasteryOutcome } from '../math/pacing';
+import { AdaptivePacingEngine, getChallengeIntensity, SolveMasteryOutcome } from '../math/pacing';
 import { IntensityLevel, MathRiddle, resolveExpr, SpellDef } from '../math/types';
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { renderDiagramSVG } from './diagrams';
@@ -278,7 +278,7 @@ export class CurriculumPreviewUI {
     this.challengeFailReason = '';
     this.lastUnlockBanner = null;
     this.lastFeedback = null;
-    this.currentIntensity = mode === 'mastery' ? this.pacing.getMasteryIntensity(spell.id) : 0;
+    this.currentIntensity = getChallengeIntensity(this.challengeStreak);
     this.currentRiddle = this.generateChallengeRiddle(spell, this.currentIntensity);
     this.riddleStartMs = performance.now();
     this.riddleRetries = 0;
@@ -763,6 +763,14 @@ export class CurriculumPreviewUI {
       return `<span class="rpg-challenge-gem ${done ? 'done' : active ? 'active' : ''}">${done ? '★' : i + 1}</span>`;
     }).join('');
     const isMasteryMode = this.challengeMode === 'mastery';
+    const tierBadge =
+      this.currentIntensity >= 2
+        ? lang === 'de'
+          ? '🔥 Heldenhaft (+2)'
+          : '🔥 Heroic (+2)'
+        : lang === 'de'
+          ? '⚡ Geladen (+1)'
+          : '⚡ Charged (+1)';
     challengeBar.innerHTML = `
       <div class="rpg-challenge-title">⚡ ${
         isMasteryMode
@@ -772,7 +780,11 @@ export class CurriculumPreviewUI {
           : lang === 'de'
             ? 'Sprung-Prüfung'
             : 'Challenge to Skip Ahead'
-      }: <strong>${pick(spell.name, lang)}</strong></div>
+      }: <strong>${pick(spell.name, lang)}</strong>${
+        this.challengeStatus === 'playing'
+          ? ` <span class="rpg-challenge-tier">${tierBadge}</span>`
+          : ''
+      }</div>
       <div class="rpg-challenge-gems">${gems}</div>
       <div class="rpg-challenge-sub">${
         isMasteryMode
@@ -967,7 +979,7 @@ export class CurriculumPreviewUI {
             this.challengeStatus = 'won';
             this.render();
           } else {
-            this.currentIntensity = this.pacing.getMasteryIntensity(spell.id);
+            this.currentIntensity = getChallengeIntensity(this.challengeStreak);
             this.currentRiddle = this.generateChallengeRiddle(spell, this.currentIntensity);
             this.riddleStartMs = performance.now();
             this.lastFeedback = {
@@ -985,7 +997,8 @@ export class CurriculumPreviewUI {
           this.challengeStatus = 'won';
           this.render();
         } else {
-          this.currentRiddle = this.generateChallengeRiddle(spell, 0);
+          this.currentIntensity = getChallengeIntensity(this.challengeStreak);
+          this.currentRiddle = this.generateChallengeRiddle(spell, this.currentIntensity);
           this.riddleStartMs = performance.now();
           this.lastFeedback = {
             kind: 'success',

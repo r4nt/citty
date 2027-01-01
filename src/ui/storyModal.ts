@@ -13,7 +13,7 @@ import {
   SKILL_TRACKS,
   SkillTrackId,
 } from '../math/curriculum';
-import { AdaptivePacingEngine, SolveMasteryOutcome } from '../math/pacing';
+import { AdaptivePacingEngine, getChallengeIntensity, SolveMasteryOutcome } from '../math/pacing';
 import {
   autoAdjustIntensityForTarget,
   computeDiverseBossConfig,
@@ -1696,11 +1696,11 @@ export class StoryModalUI {
             this.callbacks.onSoundClick();
             m.spellIndex = Math.max(0, globalIdx);
             m.challengeMode = 'mastery';
-            m.intensity = this.pacing.getMasteryIntensity(chosenSpell.id);
             m.challengeStreak = Math.min(
               MASTERY_CLEAN_SOLVES_REQUIRED - 1,
               this.pacing.getSpellMastery(chosenSpell.id).cleanFastSolves,
             );
+            m.intensity = getChallengeIntensity(m.challengeStreak);
             m.challengeStatus = 'playing';
             m.challengeFailReason = '';
             m.storyMode = false;
@@ -1719,12 +1719,12 @@ export class StoryModalUI {
             this.callbacks.onSoundClick();
             m.spellIndex = Math.max(0, globalIdx);
             m.challengeMode = 'skip';
-            m.intensity = 0;
             m.challengeStreak = 0;
+            m.intensity = getChallengeIntensity(0);
             m.challengeStatus = 'playing';
             m.challengeFailReason = '';
             m.storyMode = false;
-            m.riddle = this.generateSpellOrStoryRiddle(chosenSpell, 0, m.storyMode);
+            m.riddle = this.generateSpellOrStoryRiddle(chosenSpell, m.intensity, m.storyMode);
             m.startMs = performance.now();
             m.retries = 0;
             m.stage = 'challenge';
@@ -1777,6 +1777,14 @@ export class StoryModalUI {
         return `<span class="rpg-challenge-gem ${done ? 'done' : active ? 'active' : ''}">${done ? '★' : i + 1}</span>`;
       }).join('');
       const isMasteryMode = m.challengeMode === 'mastery';
+      const tierBadge =
+        m.intensity >= 2
+          ? lang === 'de'
+            ? '🔥 Heldenhaft (+2)'
+            : '🔥 Heroic (+2)'
+          : lang === 'de'
+            ? '⚡ Geladen (+1)'
+            : '⚡ Charged (+1)';
       challengeBar.innerHTML = `
         <div class="rpg-challenge-title">⚡ ${
           isMasteryMode
@@ -1786,7 +1794,11 @@ export class StoryModalUI {
             : lang === 'de'
               ? 'Sprung-Prüfung'
               : 'Challenge to Skip Ahead'
-        }: <strong>${pick(spell.name, lang)}</strong></div>
+        }: <strong>${pick(spell.name, lang)}</strong>${
+          status === 'playing'
+            ? ` <span class="rpg-challenge-tier">${tierBadge}</span>`
+            : ''
+        }</div>
         <div class="rpg-challenge-gems">${gems}</div>
         <div class="rpg-challenge-sub">${
           isMasteryMode
@@ -1865,7 +1877,7 @@ export class StoryModalUI {
               : 0;
           m.challengeStatus = 'playing';
           m.challengeFailReason = '';
-          m.intensity = m.challengeMode === 'mastery' ? this.pacing.getMasteryIntensity(spell.id) : 0;
+          m.intensity = getChallengeIntensity(m.challengeStreak);
           m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
           m.startMs = performance.now();
           m.feedback = null;
@@ -1998,7 +2010,7 @@ export class StoryModalUI {
               m.challengeStatus = 'won';
               this.render();
             } else {
-              m.intensity = this.pacing.getMasteryIntensity(spell.id);
+              m.intensity = getChallengeIntensity(m.challengeStreak);
               m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
               m.startMs = performance.now();
               m.feedback = {
@@ -2018,7 +2030,8 @@ export class StoryModalUI {
             m.challengeStatus = 'won';
             this.render();
           } else {
-            m.riddle = this.generateSpellOrStoryRiddle(spell, 0, m.storyMode);
+            m.intensity = getChallengeIntensity(m.challengeStreak);
+            m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
             m.startMs = performance.now();
             m.feedback = {
               kind: 'success',
@@ -2102,11 +2115,11 @@ export class StoryModalUI {
           ? undefined
           : () => {
               m.challengeMode = 'mastery';
-              m.intensity = this.pacing.getMasteryIntensity(spell.id);
               m.challengeStreak = Math.min(
                 MASTERY_CLEAN_SOLVES_REQUIRED - 1,
                 this.pacing.getSpellMastery(spell.id).cleanFastSolves,
               );
+              m.intensity = getChallengeIntensity(m.challengeStreak);
               m.challengeStatus = 'playing';
               m.challengeFailReason = '';
               m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
@@ -2339,11 +2352,11 @@ export class StoryModalUI {
           masterNowBtn.addEventListener('click', () => {
             this.callbacks.onSoundClick();
             m.challengeMode = 'mastery';
-            m.intensity = this.pacing.getMasteryIntensity(spell.id);
             m.challengeStreak = Math.min(
               MASTERY_CLEAN_SOLVES_REQUIRED - 1,
               this.pacing.getSpellMastery(spell.id).cleanFastSolves,
             );
+            m.intensity = getChallengeIntensity(m.challengeStreak);
             m.challengeStatus = 'playing';
             m.challengeFailReason = '';
             m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);

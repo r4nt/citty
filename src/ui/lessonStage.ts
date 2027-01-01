@@ -22,8 +22,10 @@ import { createEquationSolverWidget } from './equationSolver';
 import {
   extractLumiaSpeech,
   formatLessonCard,
+  formatLessonLineHtml,
   formatMathHtml,
   getTeacherProfile,
+  splitChalkboardSteps,
 } from './lessonFormatter';
 import type { StructuredInputWidget } from './mathInput';
 
@@ -427,19 +429,24 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
     bubble.appendChild(cue);
   }
 
-  // Bite-sized spoken lines instead of one dense paragraph
+  // Bite-sized spoken lines with crisp visual lead + step beats instead of one running wall of text
   const formatted = formatLessonCard(card, lang);
   const beatsWrap = document.createElement('div');
   beatsWrap.className = 'lesson-beats';
-  for (const line of formatted.lines) {
+  const multiBeats = formatted.lines.length >= 2;
+  formatted.lines.forEach((line, idx) => {
     const p = document.createElement('p');
-    p.className = 'lesson-beat-line';
-    p.innerHTML = formatMathHtml(line, false);
+    p.className = multiBeats
+      ? idx === 0
+        ? 'lesson-beat-line lesson-beat-lead'
+        : 'lesson-beat-line lesson-beat-step'
+      : 'lesson-beat-line';
+    p.innerHTML = formatLessonLineHtml(line);
     beatsWrap.appendChild(p);
-  }
+  });
   bubble.appendChild(beatsWrap);
 
-  // Magic Chalkboard callout for worked math examples!
+  // Magic Chalkboard callout: separate example cards + vertical step stacks for multi-arrow chains!
   if (formatted.examples.length > 0) {
     const board = document.createElement('div');
     board.className = 'lesson-chalkboard';
@@ -447,12 +454,38 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
     boardLabel.className = 'lesson-chalkboard-label';
     boardLabel.textContent = lang === 'de' ? '✨ Zaubertafel' : '✨ Magic Chalkboard';
     board.appendChild(boardLabel);
+
+    const cardsWrap = document.createElement('div');
+    cardsWrap.className = 'lesson-chalk-cards';
     for (const ex of formatted.examples) {
-      const exEl = document.createElement('div');
-      exEl.className = 'lesson-chalkboard-expr';
-      exEl.innerHTML = formatMathHtml(ex, true);
-      board.appendChild(exEl);
+      const cardEl = document.createElement('div');
+      cardEl.className = 'lesson-chalk-card';
+      const steps = splitChalkboardSteps(ex);
+      if (steps.length >= 2) {
+        const stepsList = document.createElement('div');
+        stepsList.className = 'lesson-chalk-steps';
+        steps.forEach((stepText, stepIdx) => {
+          const rowEl = document.createElement('div');
+          const isFirst = stepIdx === 0;
+          const isFinal = stepIdx === steps.length - 1 && steps.length >= 3;
+          rowEl.className = `lesson-chalk-step ${
+            isFirst ? 'lesson-chalk-step-start' : isFinal ? 'lesson-chalk-step-final' : ''
+          }`;
+          rowEl.innerHTML = isFirst
+            ? `<span class="lesson-chalk-text">${formatMathHtml(stepText, true)}</span>`
+            : `<span class="lesson-chalk-arrow" aria-hidden="true">→</span><span class="lesson-chalk-text">${formatMathHtml(stepText, true)}</span>`;
+          stepsList.appendChild(rowEl);
+        });
+        cardEl.appendChild(stepsList);
+      } else {
+        const exEl = document.createElement('div');
+        exEl.className = 'lesson-chalkboard-expr';
+        exEl.innerHTML = formatMathHtml(ex, true);
+        cardEl.appendChild(exEl);
+      }
+      cardsWrap.appendChild(cardEl);
     }
+    board.appendChild(cardsWrap);
     bubble.appendChild(board);
   }
 

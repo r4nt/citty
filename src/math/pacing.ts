@@ -108,6 +108,15 @@ export interface SavedPacingState {
 
 const STORAGE_KEY = 'citty_pacing_v2';
 
+/**
+ * Escalating intensity ladder for "Master Now" & "Challenge to Skip Ahead" 3-gem trials:
+ *   - Gems 1 & 2 (streak 0..1) -> Charged (+1): harder numbers & fuller concepts right away
+ *   - Gem 3      (streak >= 2) -> Heroic  (+2): capstone master-level numbers from the lesson
+ */
+export function getChallengeIntensity(streak: number): IntensityLevel {
+  return streak >= 2 ? 2 : 1;
+}
+
 export class AdaptivePacingEngine {
   cursorIndex = 0;
   stepVelocity = 1.0;

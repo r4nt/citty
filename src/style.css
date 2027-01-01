@@ -4000,28 +4000,62 @@ body:-webkit-full-screen,
 .lesson-beats {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
 }
 
 .lesson-beat-line {
   margin: 0;
-  font-size: 1rem;
-  line-height: 1.55;
+  font-size: 0.98rem;
+  line-height: 1.5;
   font-weight: 600;
-  color: #f8fafc;
+  color: #f1f5f9;
+}
+
+.lesson-beat-lead {
+  padding-left: 10px;
+  border-left: 3px solid color-mix(in srgb, var(--char-accent, #ffd25a) 80%, #ffffff);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.lesson-beat-step {
+  position: relative;
+  padding-left: 16px;
+  color: #e2e8f0;
+  font-size: 0.94rem;
+}
+
+.lesson-beat-step::before {
+  content: '▸';
+  position: absolute;
+  left: 2px;
+  top: 0;
+  color: var(--char-accent, #ffd25a);
+  font-weight: 900;
+}
+
+.lesson-step-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  margin-right: 2px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--char-accent, #ffd25a) 18%, rgba(15, 23, 42, 0.7));
+  border: 1px solid color-mix(in srgb, var(--char-accent, #ffd25a) 40%, transparent);
+  color: #fef08a;
+  font-weight: 800;
+  font-size: 0.88em;
 }
 
 .lesson-chalkboard {
   margin-top: 2px;
-  padding: 10px 14px;
+  padding: 10px 12px;
   border-radius: 12px;
-  background: linear-gradient(135deg, rgba(8, 28, 34, 0.92), rgba(15, 23, 42, 0.95));
+  background: linear-gradient(135deg, rgba(8, 28, 34, 0.94), rgba(15, 23, 42, 0.96));
   border: 1px solid rgba(98, 255, 208, 0.42);
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  text-align: center;
+  align-items: stretch;
+  gap: 7px;
 }
 
 .lesson-chalkboard-label {
@@ -4030,16 +4064,83 @@ body:-webkit-full-screen,
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #62ffd0;
+  text-align: center;
+}
+
+.lesson-chalk-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lesson-chalk-card {
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, 0.56);
+  border: 1px solid rgba(98, 255, 208, 0.18);
 }
 
 .lesson-chalkboard-expr {
   font-family: var(--font-display);
-  font-size: clamp(1rem, 3vw, 1.28rem);
+  font-size: clamp(0.98rem, 2.8vw, 1.22rem);
   color: #fef08a;
   letter-spacing: 0.02em;
   line-height: 1.35;
+  text-align: center;
   text-wrap: balance;
   max-width: 100%;
+}
+
+.lesson-chalk-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  align-items: flex-start;
+  text-align: left;
+}
+
+.lesson-chalk-step {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: clamp(0.94rem, 2.6vw, 1.12rem);
+  color: #fef08a;
+  line-height: 1.35;
+  width: 100%;
+}
+
+.lesson-chalk-step-start {
+  color: #f8fafc;
+}
+
+.lesson-chalk-step-final {
+  color: #62ffd0;
+}
+
+.lesson-chalk-arrow {
+  flex: 0 0 auto;
+  color: #62ffd0;
+  font-weight: 900;
+  font-size: 0.95em;
+}
+
+.lesson-chalk-text {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.rpg-challenge-tier {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  vertical-align: middle;
+  background: rgba(251, 191, 36, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
 }
 
 .lesson-lumia-row {

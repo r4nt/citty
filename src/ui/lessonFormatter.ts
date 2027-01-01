@@ -299,6 +299,38 @@ export function splitChalkboardExamples(example: string): string[] {
 }
 
 /**
+ * Splits a multi-step chalkboard chain ("A → B → C" or a long "A → B" > 34 chars)
+ * on top-level `→` arrows (outside parentheses) so complex worked examples render as
+ * a clean vertical step stack instead of one cramped running line.
+ */
+export function splitChalkboardSteps(example: string): string[] {
+  const trimmed = example.trim();
+  const steps: string[] = [];
+  let cur = '';
+  let depth = 0;
+
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+    if (ch === '(') depth++;
+    else if (ch === ')' && depth > 0) depth--;
+
+    if (depth === 0 && ch === '→') {
+      const piece = cur.trim();
+      if (piece) steps.push(piece);
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  const tail = cur.trim();
+  if (tail) steps.push(tail);
+
+  if (steps.length >= 3) return steps;
+  if (steps.length === 2 && trimmed.length > 34) return steps;
+  return [trimmed];
+}
+
+/**
  * Inserts non-breaking spaces inside atomic math chunks so narrow screens never break
  * inside parentheses `(x + 4)`, orphan `= ?`, or split a number from its unit (`12 cm`, `4 €`).
  */
@@ -339,6 +371,77 @@ export function formatMathHtml(text: string, applyMathBreaks = false): string {
     /□/g,
     '<span class="math-blank-box" aria-label="?">?</span>',
   );
+}
+
+/**
+ * Formats a teacher's spoken beat line, highlighting short leading step/concept labels
+ * (e.g. "Step 1:", "Schritt 2:", "ERWEITERN:", "Cool trick:") as a crisp inline tag.
+ */
+export function formatLessonLineHtml(line: string): string {
+  const m = line.match(/^([A-ZÄÖÜ][^:]{1,26}:)\s+(.+)$/);
+  if (m && !/[=→≈+×·÷<>]/.test(m[1]) && !/\s:$/.test(m[1])) {
+    return `<span class="lesson-step-tag">${escapeHtml(m[1])}</span> ${formatMathHtml(m[2], false)}`;
+  }
+  return formatMathHtml(line, false);
+}
+
+/**
+ * Breaks a very long single beat (> 115 chars) at a top-level " — " em-dash pivot or
+ * inline "Schritt 2:" / "Step 2:" marker so children never face a dense running line.
+ */
+function splitLongRunningBeat(line: string): string[] {
+  // 1. Split inline "Step 2:" / "Schritt 2:" markers preceded by comma/semicolon
+  const stepSplit = line.replace(
+    /([,;])\s+((?:Schritt|Step)\s+[2-9]\b)/gi,
+    '\n$2',
+  );
+  if (stepSplit.includes('\n')) {
+    const parts = stepSplit
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.length > 1 && parts.every((p) => hasBalancedParens(p))) {
+      return parts.flatMap((p) => splitLongRunningBeat(p));
+    }
+  }
+
+  if (line.length <= 115) return [line];
+
+  // 2. Find a balanced top-level " — " pivot near the middle of a long sentence
+  let depth = 0;
+  let bestIdx = -1;
+  let bestDist = Infinity;
+  const mid = line.length / 2;
+  for (let i = 0; i < line.length - 2; i++) {
+    const ch = line[i];
+    if (ch === '(') depth++;
+    else if (ch === ')' && depth > 0) depth--;
+    if (depth === 0 && line.slice(i, i + 3) === ' — ') {
+      const left = line.slice(0, i).trim();
+      const right = line.slice(i + 3).trim();
+      if (
+        left.length >= 32 &&
+        right.length >= 32 &&
+        hasBalancedParens(left) &&
+        hasBalancedParens(right) &&
+        !/[=→≈+×·−:]$/.test(left) &&
+        !/^[=→≈+×·:]/.test(right)
+      ) {
+        const dist = Math.abs(i - mid);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = i;
+        }
+      }
+    }
+  }
+  if (bestIdx >= 0) {
+    const left = line.slice(0, bestIdx).trim();
+    const right = line.slice(bestIdx + 3).trim();
+    const rightCap = right.charAt(0).toUpperCase() + right.slice(1);
+    return [left, rightCap];
+  }
+  return [line];
 }
 
 /**
@@ -414,7 +517,7 @@ export function formatLessonCard(card: TeachingCard, lang: Lang): FormattedLesso
       }
     }
 
-    lines.push(sentence);
+    lines.push(...splitLongRunningBeat(sentence));
   }
 
   // Fallback: never return zero lines

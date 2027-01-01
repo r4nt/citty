@@ -3,10 +3,12 @@ import { CURRICULUM_SPELLS } from '../curriculum';
 import {
   extractLumiaSpeech,
   formatLessonCard,
+  formatLessonLineHtml,
   formatMathHtml,
   getTeacherProfile,
   preventAwkwardMathBreaks,
   splitChalkboardExamples,
+  splitChalkboardSteps,
 } from '../../ui/lessonFormatter';
 
 describe('Conversational Character Lesson Formatter', () => {
@@ -129,5 +131,23 @@ describe('Conversational Character Lesson Formatter', () => {
     expect(html).toContain('<span class="math-blank-box" aria-label="?">?</span>');
     expect(html).toContain('&lt;,');
     expect(html).toContain('&gt;)');
+
+    // Multi-arrow chalkboard chains stack cleanly onto individual steps; short 1-arrow pairs stay 1 line
+    expect(splitChalkboardSteps('2/3 = ?/12 → 12 ÷ 3 = 4 → 2 × 4 = 8 → 8/12')).toEqual([
+      '2/3 = ?/12',
+      '12 ÷ 3 = 4',
+      '2 × 4 = 8',
+      '8/12',
+    ]);
+    expect(splitChalkboardSteps('r = 7 cm → d = 14 cm')).toEqual(['r = 7 cm → d = 14 cm']);
+    // Parenthesized arrow inside (→ 200 ct) must NOT break open parens
+    expect(splitChalkboardSteps('500 ct − 175 ct: +25 ct (→ 200 ct) = 325 ct')).toEqual([
+      '500 ct − 175 ct: +25 ct (→ 200 ct) = 325 ct',
+    ]);
+
+    // Step/concept prefixes highlight as inline badges
+    expect(formatLessonLineHtml('Step 1: Find 10% first!')).toContain(
+      '<span class="lesson-step-tag">Step 1:</span>',
+    );
   });
 });

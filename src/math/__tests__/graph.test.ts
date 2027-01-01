@@ -8,7 +8,7 @@ import {
   MATH_TOPIC_CLASSES,
   validateSkillGraphDAG,
 } from '../curriculum';
-import { AdaptivePacingEngine } from '../pacing';
+import { AdaptivePacingEngine, getChallengeIntensity } from '../pacing';
 import { type ExpectedAnswer, type IntensityLevel, resolveExpr, type SkullRating } from '../types';
 import { StructuredUserAnswer, validateAnswer } from '../validator';
 
@@ -282,6 +282,11 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
     );
     expect(engine.getMasteryIntensity('g7-equations', false)).toBe(1);
     expect(engine.getMasteryIntensity('g7-equations', true)).toBe(2);
+
+    // Mastery Trial / Skip-Ahead uses harder numbers right away (+1 Charged -> +1 Charged -> +2 Heroic finale!)
+    expect(getChallengeIntensity(0)).toBe(1);
+    expect(getChallengeIntensity(1)).toBe(1);
+    expect(getChallengeIntensity(2)).toBe(2);
 
     // Challenge-to-Skip-Ahead on a locked node (g2-div-rem) immediately masters it (3/3),
     // cascades `trains` basics gold, and unlocks downstream children (e.g. g1-bridge-10 & g2-time)!
