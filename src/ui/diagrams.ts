@@ -401,6 +401,68 @@ export function renderDiagramSVG(diagram: VisualDiagram, lang: Lang): string {
   }
 
   if (diagram.kind === 'tally-marks') {
+    const drawTallyRow = (countRaw: number, startX: number, topY: number): string[] => {
+      const c = Math.max(1, countRaw);
+      const bundles = Math.floor(c / 5);
+      const singles = c % 5;
+      const groupW = 46;
+      const rowParts: string[] = [];
+      for (let g = 0; g < bundles; g++) {
+        const gx = startX + g * groupW;
+        rowParts.push(
+          `<rect x="${gx - 5}" y="${topY}" width="38" height="44" rx="7" fill="rgba(197,120,255,0.12)" stroke="rgba(197,120,255,0.35)"/>`,
+        );
+        for (let i = 0; i < 4; i++) {
+          const lx = gx + i * 8;
+          rowParts.push(
+            `<line x1="${lx}" y1="${topY + 7}" x2="${lx}" y2="${topY + 37}" stroke="#f8fafc" stroke-width="2.8" stroke-linecap="round"/>`,
+          );
+        }
+        rowParts.push(
+          `<line x1="${gx - 3}" y1="${topY + 32}" x2="${gx + 27}" y2="${topY + 11}" stroke="#ffd25a" stroke-width="3" stroke-linecap="round"/>`,
+        );
+      }
+      if (singles > 0) {
+        const gx = startX + bundles * groupW;
+        for (let i = 0; i < singles; i++) {
+          const lx = gx + i * 9;
+          rowParts.push(
+            `<line x1="${lx}" y1="${topY + 7}" x2="${lx}" y2="${topY + 37}" stroke="#62ffd0" stroke-width="2.8" stroke-linecap="round"/>`,
+          );
+        }
+      }
+      return rowParts;
+    };
+
+    if (diagram.rows && diagram.rows.length > 0) {
+      const labelW = 104;
+      const groupW = 46;
+      const padX = 16;
+      const maxGroups = Math.max(
+        1,
+        ...diagram.rows.map((r) => Math.floor(Math.max(1, r.count) / 5) + (Math.max(1, r.count) % 5 > 0 ? 1 : 0)),
+      );
+      const w = Math.max(240, padX + labelW + maxGroups * groupW + 12);
+      const rowH = 56;
+      const h = 14 + diagram.rows.length * rowH;
+      const parts: string[] = [
+        `<rect x="4" y="4" width="${w - 8}" height="${h - 8}" rx="10" fill="rgba(15,23,42,0.72)" stroke="rgba(197,120,255,0.35)" stroke-width="1.4"/>`,
+      ];
+      diagram.rows.forEach((row, idx) => {
+        const topY = 12 + idx * rowH;
+        if (idx > 0) {
+          parts.push(
+            `<line x1="14" y1="${topY - 6}" x2="${w - 14}" y2="${topY - 6}" stroke="rgba(148,163,184,0.22)" stroke-width="1"/>`,
+          );
+        }
+        parts.push(
+          `<text x="${padX}" y="${topY + 26}" fill="#fde68a" font-size="12" font-weight="800">${esc(pick(row.label, lang))}</text>`,
+          ...drawTallyRow(row.count, padX + labelW, topY),
+        );
+      });
+      return `<svg class="math-diagram-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Tally marks">${parts.join('')}</svg>`;
+    }
+
     const count = Math.max(1, diagram.count);
     const bundles = Math.floor(count / 5);
     const singles = count % 5;
@@ -408,31 +470,7 @@ export function renderDiagramSVG(diagram: VisualDiagram, lang: Lang): string {
     const totalGroups = bundles + (singles > 0 ? 1 : 0);
     const padX = 18;
     const w = Math.max(160, padX * 2 + totalGroups * groupW);
-    const parts: string[] = [];
-    for (let g = 0; g < bundles; g++) {
-      const gx = padX + g * groupW;
-      parts.push(
-        `<rect x="${gx - 5}" y="12" width="38" height="44" rx="7" fill="rgba(197,120,255,0.12)" stroke="rgba(197,120,255,0.35)"/>`,
-      );
-      for (let i = 0; i < 4; i++) {
-        const lx = gx + i * 8;
-        parts.push(
-          `<line x1="${lx}" y1="19" x2="${lx}" y2="49" stroke="#f8fafc" stroke-width="2.8" stroke-linecap="round"/>`,
-        );
-      }
-      parts.push(
-        `<line x1="${gx - 3}" y1="44" x2="${gx + 27}" y2="23" stroke="#ffd25a" stroke-width="3" stroke-linecap="round"/>`,
-      );
-    }
-    if (singles > 0) {
-      const gx = padX + bundles * groupW;
-      for (let i = 0; i < singles; i++) {
-        const lx = gx + i * 9;
-        parts.push(
-          `<line x1="${lx}" y1="19" x2="${lx}" y2="49" stroke="#62ffd0" stroke-width="2.8" stroke-linecap="round"/>`,
-        );
-      }
-    }
+    const parts = drawTallyRow(count, padX, 12);
     return `<svg class="math-diagram-svg" viewBox="0 0 ${w} 68" role="img" aria-label="Tally marks">${parts.join('')}</svg>`;
   }
 

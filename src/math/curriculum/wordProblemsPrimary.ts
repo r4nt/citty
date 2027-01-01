@@ -709,8 +709,8 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Toby führt am Brunnen eine Strichliste für alle vorbeilaufenden Katzen: Er hat schon ${bundles} volle Fünfer-Bündel und ${extra} einzelne Striche! Wie viele Katzen waren da?`,
-          en: `Toby keeps a tally by the fountain of every cat walking past: he already has ${bundles} full bundles of 5 and ${extra} single marks! How many cats walked by?`,
+          de: 'Toby führt am Brunnen diese Strichliste für alle vorbeilaufenden Katzen! Wie viele Katzen hat er gezählt?',
+          en: 'Toby keeps this tally by the fountain for every cat walking past! How many cats has he counted?',
         },
         expression: '',
         expected: { kind: 'integer', numberValue: total },
@@ -719,20 +719,30 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
         expectedSeconds: 13,
       };
     }
-    const b1 = intensity === 1 ? randInt(2, 4) : randInt(4, 7);
+    const b1 = intensity === 1 ? randInt(2, 4) : randInt(4, 6);
     const e1 = randInt(1, 4);
-    const b2 = intensity === 1 ? randInt(1, 3) : randInt(3, 6);
+    const b2 = intensity === 1 ? randInt(1, 3) : randInt(3, 5);
     const e2 = randInt(1, 4);
-    const total = b1 * 5 + e1 + b2 * 5 + e2;
+    const n1 = b1 * 5 + e1;
+    const n2 = b2 * 5 + e2;
+    const total = n1 + n2;
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Auf dem Laternenfest zählt Lumia Besucher: Am Nordtor sind es ${b1} Fünfer-Bündel plus ${e1} Striche, am Hafen ${b2} Fünfer-Bündel plus ${e2} Striche. Wie viele Gäste sind insgesamt da?`,
-        en: `At the Lantern Festival, Lumia tallies guests: ${b1} bundles of 5 plus ${e1} marks at the North Gate, and ${b2} bundles of 5 plus ${e2} marks at the Harbor. How many guests altogether?`,
+        de: 'Auf dem Laternenfest zählt Lumia die Besucher am Nordtor und am Hafen in ihrer Strichliste! Wie viele Gäste sind insgesamt da?',
+        en: 'At the Lantern Festival, Lumia tallies visitors at the North Gate and at the Harbor! How many guests are there altogether?',
       },
       expression: '',
       expected: { kind: 'integer', numberValue: total },
-      hint: { de: `Nordtor = ${b1 * 5 + e1}, Hafen = ${b2 * 5 + e2}. Zähle beide zusammen!`, en: `North Gate = ${b1 * 5 + e1}, Harbor = ${b2 * 5 + e2}. Add both!` },
+      hint: { de: `Nordtor = ${n1}, Hafen = ${n2}. Zähle beide zusammen!`, en: `North Gate = ${n1}, Harbor = ${n2}. Add both!` },
+      diagram: {
+        kind: 'tally-marks',
+        count: total,
+        rows: [
+          { label: { de: 'Nordtor', en: 'North Gate' }, count: n1 },
+          { label: { de: 'Hafen', en: 'Harbor' }, count: n2 },
+        ],
+      },
       expectedSeconds: 18,
     };
   },

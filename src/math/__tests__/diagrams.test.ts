@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderDiagramSVG } from '../../ui/diagrams';
-import { CURRICULUM_SPELLS } from '../curriculum';
+import { CURRICULUM_SPELLS, generateWordProblem } from '../curriculum';
 import type { IntensityLevel, VisualDiagram } from '../types';
 
 describe('Math Visual SVG Diagrams', () => {
@@ -27,6 +27,14 @@ describe('Math Visual SVG Diagrams', () => {
     { kind: 'clock-span', startH: 14, startM: 40, endH: 15, endM: 15 },
     { kind: 'clock-span', startH: 12, startM: 0, hoursCount: 2 },
     { kind: 'tally-marks', count: 17 },
+    {
+      kind: 'tally-marks',
+      count: 30,
+      rows: [
+        { label: { de: 'Nordtor', en: 'North Gate' }, count: 17 },
+        { label: { de: 'Hafen', en: 'Harbor' }, count: 13 },
+      ],
+    },
     { kind: 'marble-bag', red: 7, blue: 4 },
     { kind: 'mirror-grid', minCol: 1, maxCol: 9, mirrorCol: 5, pointCol: 3 },
     { kind: 'solid-3d', solid: 'cube', dimA: '4 cm' },
@@ -128,6 +136,20 @@ describe('Math Visual SVG Diagrams', () => {
         expect(riddle.diagram, `Spell ${id} at tier ${tier} must include a VisualDiagram`).toBeDefined();
         for (const lang of ['de', 'en'] as const) {
           const svg = renderDiagramSVG(riddle.diagram!, lang);
+          expect(svg.startsWith('<svg')).toBe(true);
+          expect(svg).not.toContain('NaN');
+          expect(svg).not.toContain('undefined');
+        }
+      }
+    }
+
+    // Story puzzles for tally marks, marble bags, data tables, and spinners MUST always draw their diagrams across all 4 tiers!
+    for (const id of ['g2-dice-tally', 'g2-marble-chance', 'g4-charts-chance', 'g4-spinner-chance']) {
+      for (const tier of tiers) {
+        const wp = generateWordProblem(id, tier);
+        expect(wp?.diagram, `Story puzzle ${id} at tier ${tier} must include a VisualDiagram`).toBeDefined();
+        for (const lang of ['de', 'en'] as const) {
+          const svg = renderDiagramSVG(wp!.diagram!, lang);
           expect(svg.startsWith('<svg')).toBe(true);
           expect(svg).not.toContain('NaN');
           expect(svg).not.toContain('undefined');

@@ -74,7 +74,7 @@ export type VisualDiagram =
       endM?: number;
       hoursCount?: number;
     }
-  | { kind: 'tally-marks'; count: number }
+  | { kind: 'tally-marks'; count: number; rows?: readonly { label: BiText; count: number }[] }
   | { kind: 'marble-bag'; red: number; blue: number }
   | { kind: 'mirror-grid'; minCol: number; maxCol: number; mirrorCol: number; pointCol: number }
   | {
