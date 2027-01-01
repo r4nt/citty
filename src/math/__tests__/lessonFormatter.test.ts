@@ -3,6 +3,7 @@ import { CURRICULUM_SPELLS } from '../curriculum';
 import {
   extractLumiaSpeech,
   formatLessonCard,
+  formatMathHtml,
   getTeacherProfile,
   preventAwkwardMathBreaks,
   splitChalkboardExamples,
@@ -122,5 +123,11 @@ describe('Conversational Character Lesson Formatter', () => {
     const longExpr = preventAwkwardMathBreaks('(18 m × 6 m) − (4 m × 3 m) = ? m²');
     expect(longExpr).toContain('(18\u00A0m\u00A0×\u00A06\u00A0m)');
     expect(longExpr).toContain('=\u00A0?\u00A0m²');
+
+    // Blank comparison square □ renders as a styled [?] box while safely escaping < and >
+    const html = formatMathHtml('8 □ 5 (<, =, >)', true);
+    expect(html).toContain('<span class="math-blank-box" aria-label="?">?</span>');
+    expect(html).toContain('&lt;,');
+    expect(html).toContain('&gt;)');
   });
 });

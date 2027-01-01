@@ -22,8 +22,8 @@ import { createEquationSolverWidget } from './equationSolver';
 import {
   extractLumiaSpeech,
   formatLessonCard,
+  formatMathHtml,
   getTeacherProfile,
-  preventAwkwardMathBreaks,
 } from './lessonFormatter';
 import type { StructuredInputWidget } from './mathInput';
 
@@ -434,7 +434,7 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
   for (const line of formatted.lines) {
     const p = document.createElement('p');
     p.className = 'lesson-beat-line';
-    p.textContent = line;
+    p.innerHTML = formatMathHtml(line, false);
     beatsWrap.appendChild(p);
   }
   bubble.appendChild(beatsWrap);
@@ -450,7 +450,7 @@ export function renderCharacterLessonStage(opts: CharacterLessonOptions): void {
     for (const ex of formatted.examples) {
       const exEl = document.createElement('div');
       exEl.className = 'lesson-chalkboard-expr';
-      exEl.textContent = preventAwkwardMathBreaks(ex);
+      exEl.innerHTML = formatMathHtml(ex, true);
       board.appendChild(exEl);
     }
     bubble.appendChild(board);

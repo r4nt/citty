@@ -320,6 +320,27 @@ export function preventAwkwardMathBreaks(expr: string): string {
   return out;
 }
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Safely renders math expressions or lesson/prompt text as HTML, turning every blank
+ * comparison/placeholder square (`□`) into a crisp `[ ? ]` box (`<span class="math-blank-box">?</span>`).
+ */
+export function formatMathHtml(text: string, applyMathBreaks = false): string {
+  const prepared = applyMathBreaks ? preventAwkwardMathBreaks(text) : text;
+  return escapeHtml(prepared).replace(
+    /□/g,
+    '<span class="math-blank-box" aria-label="?">?</span>',
+  );
+}
+
 /**
  * Splits a dense textbook-style paragraph into short, airy conversational lines
  * and extracts explicit worked examples (like "Beispiel: 3x + 2x = 5x" or "Example: ...")

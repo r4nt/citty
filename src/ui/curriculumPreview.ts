@@ -21,7 +21,7 @@ import { IntensityLevel, MathRiddle, resolveExpr, SpellDef } from '../math/types
 import { StructuredUserAnswer, validateAnswer } from '../math/validator';
 import { renderDiagramSVG } from './diagrams';
 import { isDirectEquationModeActive } from './equationSolver';
-import { preventAwkwardMathBreaks } from './lessonFormatter';
+import { formatMathHtml } from './lessonFormatter';
 import {
   isInteractiveExpected,
   renderCharacterLessonStage,
@@ -558,14 +558,14 @@ export class CurriculumPreviewUI {
     const prompt = document.createElement('div');
     prompt.className =
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
-    prompt.textContent = pick(riddle.prompt, lang);
+    prompt.innerHTML = formatMathHtml(pick(riddle.prompt, lang), false);
     spellCard.appendChild(prompt);
 
     const exprText = resolveExpr(riddle.expression, lang);
     if (exprText.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
       const expr = document.createElement('div');
       expr.className = 'riddle-expression';
-      expr.textContent = preventAwkwardMathBreaks(exprText);
+      expr.innerHTML = formatMathHtml(exprText, true);
       spellCard.appendChild(expr);
     }
 
@@ -842,14 +842,14 @@ export class CurriculumPreviewUI {
 
     const prompt = document.createElement('div');
     prompt.className = 'riddle-prompt';
-    prompt.textContent = pick(riddle.prompt, lang);
+    prompt.innerHTML = formatMathHtml(pick(riddle.prompt, lang), false);
     spellCard.appendChild(prompt);
 
     const exprText = resolveExpr(riddle.expression, lang);
     if (exprText.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
       const expr = document.createElement('div');
       expr.className = 'riddle-expression';
-      expr.textContent = preventAwkwardMathBreaks(exprText);
+      expr.innerHTML = formatMathHtml(exprText, true);
       spellCard.appendChild(expr);
     }
 

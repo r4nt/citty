@@ -40,7 +40,7 @@ import {
   isDirectEquationModeActive,
   setSavedEquationSolveMode,
 } from './equationSolver';
-import { preventAwkwardMathBreaks } from './lessonFormatter';
+import { formatMathHtml } from './lessonFormatter';
 import {
   isInteractiveExpected,
   renderBattleAffinityStrip,
@@ -1898,13 +1898,13 @@ export class StoryModalUI {
       }
       const pr = document.createElement('div');
       pr.className = 'riddle-prompt';
-      pr.textContent = pick(riddle.prompt, lang);
+      pr.innerHTML = formatMathHtml(pick(riddle.prompt, lang), false);
       challengeCard.appendChild(pr);
       const exprText = resolveExpr(riddle.expression, lang);
       if (exprText.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
         const ex = document.createElement('div');
         ex.className = 'riddle-expression';
-        ex.textContent = preventAwkwardMathBreaks(exprText);
+        ex.innerHTML = formatMathHtml(exprText, true);
         challengeCard.appendChild(ex);
       }
       if (m.feedback) {
@@ -2158,13 +2158,13 @@ export class StoryModalUI {
       const pr = document.createElement('div');
       pr.className =
         riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
-      pr.textContent = pick(riddle.prompt, lang);
+      pr.innerHTML = formatMathHtml(pick(riddle.prompt, lang), false);
       spellCard.appendChild(pr);
       const dummyExpr = resolveExpr(riddle.expression, lang);
       if (dummyExpr.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
         const ex = document.createElement('div');
         ex.className = 'riddle-expression';
-        ex.textContent = preventAwkwardMathBreaks(dummyExpr);
+        ex.innerHTML = formatMathHtml(dummyExpr, true);
         spellCard.appendChild(ex);
       }
 
@@ -2465,13 +2465,13 @@ export class StoryModalUI {
     const pr = document.createElement('div');
     pr.className =
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
-    pr.textContent = pick(riddle.prompt, lang);
+    pr.innerHTML = formatMathHtml(pick(riddle.prompt, lang), false);
     card.appendChild(pr);
     const exprStr = resolveExpr(riddle.expression, lang);
     if (exprStr.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = preventAwkwardMathBreaks(exprStr);
+      ex.innerHTML = formatMathHtml(exprStr, true);
       card.appendChild(ex);
     }
 
@@ -2803,13 +2803,13 @@ export class StoryModalUI {
     const pr = document.createElement('div');
     pr.className =
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
-    pr.textContent = pick(riddle.prompt, lang);
+    pr.innerHTML = formatMathHtml(pick(riddle.prompt, lang), false);
     card.appendChild(pr);
     const exprStr = resolveExpr(riddle.expression, lang);
     if (exprStr.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = preventAwkwardMathBreaks(exprStr);
+      ex.innerHTML = formatMathHtml(exprStr, true);
       card.appendChild(ex);
     }
 
@@ -3114,13 +3114,13 @@ export class StoryModalUI {
     const pr = document.createElement('div');
     pr.className =
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
-    pr.textContent = pick(riddle.prompt, lang);
+    pr.innerHTML = formatMathHtml(pick(riddle.prompt, lang), false);
     card.appendChild(pr);
     const exprStr = resolveExpr(riddle.expression, lang);
     if (exprStr.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = preventAwkwardMathBreaks(exprStr);
+      ex.innerHTML = formatMathHtml(exprStr, true);
       card.appendChild(ex);
     }
 
@@ -3313,7 +3313,7 @@ export class StoryModalUI {
         : `Show Lumia the right answer (${pick(spell.name, lang)}):`;
     const ex = document.createElement('div');
     ex.className = 'riddle-expression';
-    ex.textContent = preventAwkwardMathBreaks(resolveExpr(mistake.expression, lang));
+    ex.innerHTML = formatMathHtml(resolveExpr(mistake.expression, lang), true);
     card.append(pr, ex);
 
     if (m.feedback) {
@@ -3529,13 +3529,13 @@ export class StoryModalUI {
     const pr = document.createElement('div');
     pr.className =
       riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
-    pr.textContent = pick(riddle.prompt, lang);
+    pr.innerHTML = formatMathHtml(pick(riddle.prompt, lang), false);
     card.appendChild(pr);
     const exprStr = resolveExpr(riddle.expression, lang);
     if (exprStr.trim().length > 0 && !isInteractiveExpected(riddle.expected)) {
       const ex = document.createElement('div');
       ex.className = 'riddle-expression';
-      ex.textContent = preventAwkwardMathBreaks(exprStr);
+      ex.innerHTML = formatMathHtml(exprStr, true);
       card.appendChild(ex);
     }
 

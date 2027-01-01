@@ -611,6 +611,25 @@ body:-webkit-full-screen,
   padding: 4px 0;
 }
 
+.math-blank-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35em;
+  height: 1.35em;
+  padding: 0 0.2em;
+  margin: 0 0.14em;
+  border-radius: 0.28em;
+  border: 2px dashed rgba(255, 211, 42, 0.85);
+  background: rgba(255, 179, 71, 0.16);
+  color: #ffe27a;
+  font-family: var(--font-body);
+  font-weight: 900;
+  line-height: 1;
+  vertical-align: -0.08em;
+  box-shadow: 0 0 10px rgba(255, 179, 71, 0.22);
+}
+
 .math-feedback {
   padding: 9px 14px;
   border-radius: 12px;
