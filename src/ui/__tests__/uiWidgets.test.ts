@@ -415,6 +415,16 @@ describe('UI Widgets & Modal Flows (happy-dom)', () => {
       .dispatchEvent(new MouseEvent('click', { bubbles: true }));
     grimoireEl.querySelector<HTMLButtonElement>('.rpg-master-now-btn')!.click();
     expect(grimoireEl.querySelector('.rpg-challenge-title')?.textContent).toContain('Mastery Trial');
+    // Can switch between Pure Math and Story Puzzle right inside Mastery Trial without losing the 3-gem bar!
+    const challengeToggleBtns = grimoireEl.querySelectorAll<HTMLButtonElement>(
+      '.rpg-challenge-card .practice-mode-pill',
+    );
+    expect(challengeToggleBtns.length).toBe(2);
+    challengeToggleBtns[1].click();
+    expect(grimoireEl.querySelector('.rpg-challenge-card .riddle-prompt-story')).not.toBeNull();
+    expect(grimoireEl.querySelectorAll('.rpg-challenge-gem').length).toBe(3);
+    grimoireEl.querySelectorAll<HTMLButtonElement>('.rpg-challenge-card .practice-mode-pill')[0].click();
+    expect(grimoireEl.querySelector('.rpg-challenge-card .riddle-prompt-story')).toBeNull();
 
     // Back to Tree, click Learn -> inline Lesson (no track-jumping nav!)
     grimoireEl.querySelector<HTMLButtonElement>('.rpg-subview-bar .mini-btn')!.click();

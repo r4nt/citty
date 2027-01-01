@@ -92,6 +92,7 @@ export class CurriculumPreviewUI {
   private lastFeedback: { kind: 'error' | 'info' | 'success'; text: string } | null = null;
   private challengeStreak = 0;
   private challengeMode: 'skip' | 'mastery' = 'skip';
+  private challengeStoryMode = false;
   private challengeStatus: 'playing' | 'won' | 'failed' = 'playing';
   private challengeFailReason = '';
   private activeInput: StructuredInputWidget | null = null;
@@ -260,10 +261,15 @@ export class CurriculumPreviewUI {
     this.render();
   }
 
-  private startChallenge(spellIndex: number, mode: 'skip' | 'mastery' = 'skip'): void {
+  private startChallenge(
+    spellIndex: number,
+    mode: 'skip' | 'mastery' = 'skip',
+    storyMode = false,
+  ): void {
     this.activeSpellIndex = Math.max(0, Math.min(CURRICULUM_SPELLS.length - 1, spellIndex));
     const spell = CURRICULUM_SPELLS[this.activeSpellIndex];
     this.challengeMode = mode;
+    this.challengeStoryMode = Boolean(storyMode && hasWordProblem(spell.id));
     this.challengeStreak =
       mode === 'mastery'
         ? Math.min(CHALLENGE_REQUIRED_STREAK - 1, this.pacing.getSpellMastery(spell.id).cleanFastSolves)
@@ -273,7 +279,7 @@ export class CurriculumPreviewUI {
     this.lastUnlockBanner = null;
     this.lastFeedback = null;
     this.currentIntensity = mode === 'mastery' ? this.pacing.getMasteryIntensity(spell.id) : 0;
-    this.currentRiddle = spell.generate(this.currentIntensity);
+    this.currentRiddle = this.generateChallengeRiddle(spell, this.currentIntensity);
     this.riddleStartMs = performance.now();
     this.riddleRetries = 0;
     this.showSettings = false;
@@ -283,6 +289,14 @@ export class CurriculumPreviewUI {
 
   private generatePracticeRiddle(spell: SpellDef, intensity: IntensityLevel): MathRiddle {
     if (this.practiceStoryMode && hasWordProblem(spell.id)) {
+      const wp = generateWordProblem(spell.id, intensity);
+      if (wp) return wp;
+    }
+    return spell.generate(intensity);
+  }
+
+  private generateChallengeRiddle(spell: SpellDef, intensity: IntensityLevel): MathRiddle {
+    if (this.challengeStoryMode && hasWordProblem(spell.id)) {
       const wp = generateWordProblem(spell.id, intensity);
       if (wp) return wp;
     }
@@ -810,7 +824,9 @@ export class CurriculumPreviewUI {
       retryBtn.type = 'button';
       retryBtn.className = 'primary-btn';
       retryBtn.textContent = lang === 'de' ? '↻ Nochmal versuchen' : '↻ Retry Challenge';
-      retryBtn.addEventListener('click', () => this.startChallenge(this.activeSpellIndex, this.challengeMode));
+      retryBtn.addEventListener('click', () =>
+        this.startChallenge(this.activeSpellIndex, this.challengeMode, this.challengeStoryMode),
+      );
       const treeBtn = document.createElement('button');
       treeBtn.type = 'button';
       treeBtn.className = 'icon-btn';
@@ -827,8 +843,28 @@ export class CurriculumPreviewUI {
       return;
     }
 
+    if (hasWordProblem(spell.id)) {
+      const modeRow = document.createElement('div');
+      modeRow.className = 'spell-toolbar-row';
+      modeRow.appendChild(
+        renderPracticeModeToggle(
+          this.challengeStoryMode,
+          (nextStory) => {
+            this.callbacks.onSoundClick?.();
+            this.challengeStoryMode = nextStory;
+            this.currentRiddle = this.generateChallengeRiddle(spell, this.currentIntensity);
+            this.riddleStartMs = performance.now();
+            this.lastFeedback = null;
+            this.render();
+          },
+          false,
+        ),
+      );
+      spellCard.appendChild(modeRow);
+    }
+
     if (!this.currentRiddle) {
-      this.currentRiddle = spell.generate(0);
+      this.currentRiddle = this.generateChallengeRiddle(spell, this.currentIntensity);
       this.riddleStartMs = performance.now();
     }
     const riddle = this.currentRiddle;
@@ -841,7 +877,8 @@ export class CurriculumPreviewUI {
     }
 
     const prompt = document.createElement('div');
-    prompt.className = 'riddle-prompt';
+    prompt.className =
+      riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
     prompt.innerHTML = formatMathHtml(pick(riddle.prompt, lang), false);
     spellCard.appendChild(prompt);
 
@@ -867,12 +904,15 @@ export class CurriculumPreviewUI {
       (ans: StructuredUserAnswer) => {
         const res = validateAnswer(riddle.expected, ans);
         const solveSec = Math.max(0.2, (performance.now() - this.riddleStartMs) / 1000);
-        const maxFastSec = Math.max(10, riddle.expectedSeconds * 1.35);
+        const isStoryRiddle = riddle.riddleStyle === 'word-problem';
+        const maxFastSec = isStoryRiddle
+          ? Math.max(16, riddle.expectedSeconds * 1.65)
+          : Math.max(10, riddle.expectedSeconds * 1.35);
         recordPlayEvent({
           type: 'riddle_attempt',
           spellId: spell.id,
-          intensity: 0,
-          storyMode: false,
+          intensity: this.currentIntensity,
+          storyMode: isStoryRiddle,
           context: 'dummy',
           correct: res.correct,
           attemptNum: 1,
@@ -928,7 +968,7 @@ export class CurriculumPreviewUI {
             this.render();
           } else {
             this.currentIntensity = this.pacing.getMasteryIntensity(spell.id);
-            this.currentRiddle = spell.generate(this.currentIntensity);
+            this.currentRiddle = this.generateChallengeRiddle(spell, this.currentIntensity);
             this.riddleStartMs = performance.now();
             this.lastFeedback = {
               kind: 'success',
@@ -945,7 +985,7 @@ export class CurriculumPreviewUI {
           this.challengeStatus = 'won';
           this.render();
         } else {
-          this.currentRiddle = spell.generate(0);
+          this.currentRiddle = this.generateChallengeRiddle(spell, 0);
           this.riddleStartMs = performance.now();
           this.lastFeedback = {
             kind: 'success',

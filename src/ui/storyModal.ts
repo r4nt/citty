@@ -1703,7 +1703,8 @@ export class StoryModalUI {
             );
             m.challengeStatus = 'playing';
             m.challengeFailReason = '';
-            m.riddle = chosenSpell.generate(m.intensity);
+            m.storyMode = false;
+            m.riddle = this.generateSpellOrStoryRiddle(chosenSpell, m.intensity, m.storyMode);
             m.startMs = performance.now();
             m.retries = 0;
             m.stage = 'challenge';
@@ -1722,7 +1723,8 @@ export class StoryModalUI {
             m.challengeStreak = 0;
             m.challengeStatus = 'playing';
             m.challengeFailReason = '';
-            m.riddle = chosenSpell.generate(0);
+            m.storyMode = false;
+            m.riddle = this.generateSpellOrStoryRiddle(chosenSpell, 0, m.storyMode);
             m.startMs = performance.now();
             m.retries = 0;
             m.stage = 'challenge';
@@ -1864,7 +1866,7 @@ export class StoryModalUI {
           m.challengeStatus = 'playing';
           m.challengeFailReason = '';
           m.intensity = m.challengeMode === 'mastery' ? this.pacing.getMasteryIntensity(spell.id) : 0;
-          m.riddle = spell.generate(m.intensity);
+          m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
           m.startMs = performance.now();
           m.feedback = null;
           this.render();
@@ -1885,8 +1887,28 @@ export class StoryModalUI {
         return;
       }
 
+      if (hasWordProblem(spell.id)) {
+        const modeRow = document.createElement('div');
+        modeRow.className = 'spell-toolbar-row';
+        modeRow.appendChild(
+          renderPracticeModeToggle(
+            Boolean(m.storyMode),
+            (nextStory) => {
+              this.callbacks.onSoundClick();
+              m.storyMode = nextStory;
+              m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
+              m.startMs = performance.now();
+              m.feedback = null;
+              this.render();
+            },
+            false,
+          ),
+        );
+        challengeCard.appendChild(modeRow);
+      }
+
       if (!m.riddle) {
-        m.riddle = spell.generate(0);
+        m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
         m.startMs = performance.now();
       }
       const riddle = m.riddle;
@@ -1897,7 +1919,8 @@ export class StoryModalUI {
         challengeCard.appendChild(dBox);
       }
       const pr = document.createElement('div');
-      pr.className = 'riddle-prompt';
+      pr.className =
+        riddle.riddleStyle === 'word-problem' ? 'riddle-prompt riddle-prompt-story' : 'riddle-prompt';
       pr.innerHTML = formatMathHtml(pick(riddle.prompt, lang), false);
       challengeCard.appendChild(pr);
       const exprText = resolveExpr(riddle.expression, lang);
@@ -1921,7 +1944,10 @@ export class StoryModalUI {
         (ans: StructuredUserAnswer) => {
           const res = validateAnswer(riddle.expected, ans);
           const solveSec = Math.max(0.2, (performance.now() - m.startMs) / 1000);
-          const maxFastSec = Math.max(10, riddle.expectedSeconds * 1.35);
+          const isStoryRiddle = riddle.riddleStyle === 'word-problem';
+          const maxFastSec = isStoryRiddle
+            ? Math.max(16, riddle.expectedSeconds * 1.65)
+            : Math.max(10, riddle.expectedSeconds * 1.35);
           if (!res.correct) {
             m.challengeStatus = 'failed';
             m.challengeFailReason =
@@ -1973,7 +1999,7 @@ export class StoryModalUI {
               this.render();
             } else {
               m.intensity = this.pacing.getMasteryIntensity(spell.id);
-              m.riddle = spell.generate(m.intensity);
+              m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
               m.startMs = performance.now();
               m.feedback = {
                 kind: 'success',
@@ -1992,7 +2018,7 @@ export class StoryModalUI {
             m.challengeStatus = 'won';
             this.render();
           } else {
-            m.riddle = spell.generate(0);
+            m.riddle = this.generateSpellOrStoryRiddle(spell, 0, m.storyMode);
             m.startMs = performance.now();
             m.feedback = {
               kind: 'success',
@@ -2083,7 +2109,7 @@ export class StoryModalUI {
               );
               m.challengeStatus = 'playing';
               m.challengeFailReason = '';
-              m.riddle = spell.generate(m.intensity);
+              m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
               m.startMs = performance.now();
               m.retries = 0;
               m.feedback = null;
@@ -2320,7 +2346,7 @@ export class StoryModalUI {
             );
             m.challengeStatus = 'playing';
             m.challengeFailReason = '';
-            m.riddle = spell.generate(m.intensity);
+            m.riddle = this.generateSpellOrStoryRiddle(spell, m.intensity, m.storyMode);
             m.startMs = performance.now();
             m.retries = 0;
             m.feedback = null;

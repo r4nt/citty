@@ -739,6 +739,7 @@ export function renderGradeRangeControl(opts: GradeRangeControlOptions): HTMLEle
 export function renderPracticeModeToggle(
   storyMode: boolean,
   onChange: (nextStoryMode: boolean) => void,
+  showPowerBoost = true,
 ): HTMLElement {
   const lang = getLang();
   const wrap = document.createElement('div');
@@ -756,7 +757,13 @@ export function renderPracticeModeToggle(
   const storyBtn = document.createElement('button');
   storyBtn.type = 'button';
   storyBtn.className = `practice-mode-pill ${storyMode ? 'active active-story' : ''}`;
-  storyBtn.textContent = lang === 'de' ? '📖 Textaufgabe (+30% ⚡)' : '📖 Story Puzzle (+30% ⚡)';
+  storyBtn.textContent = showPowerBoost
+    ? lang === 'de'
+      ? '📖 Textaufgabe (+30% ⚡)'
+      : '📖 Story Puzzle (+30% ⚡)'
+    : lang === 'de'
+      ? '📖 Textaufgabe'
+      : '📖 Story Puzzle';
   storyBtn.addEventListener('click', () => {
     if (!storyMode) onChange(true);
   });
