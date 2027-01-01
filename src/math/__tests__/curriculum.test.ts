@@ -69,14 +69,14 @@ function toWrongUserAnswer(expected: ExpectedAnswer): StructuredUserAnswer {
 }
 
 describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
-  it('contains 59 unique spells organized cleanly across Grades 1–7 and all 5 branches', () => {
-    expect(CURRICULUM_SPELLS.length).toBe(59);
-    expect(GRADE1_SPELLS.length).toBe(6);
-    expect(GRADE2_SPELLS.length).toBe(7);
+  it('contains 66 unique spells organized cleanly across Grades 1–7 and all 5 branches', () => {
+    expect(CURRICULUM_SPELLS.length).toBe(66);
+    expect(GRADE1_SPELLS.length).toBe(7);
+    expect(GRADE2_SPELLS.length).toBe(8);
     expect(GRADE3_SPELLS.length).toBe(8);
-    expect(GRADE4_SPELLS.length).toBe(7);
-    expect(GRADE5_SPELLS.length).toBe(10);
-    expect(GRADE6_SPELLS.length).toBe(11);
+    expect(GRADE4_SPELLS.length).toBe(8);
+    expect(GRADE5_SPELLS.length).toBe(13);
+    expect(GRADE6_SPELLS.length).toBe(12);
     expect(GRADE7_SPELLS.length).toBe(10);
 
     const ids = new Set(CURRICULUM_SPELLS.map((s) => s.id));
@@ -167,7 +167,7 @@ describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
     }
   });
 
-  it('guards all 7 curriculum audit bug fixes and prevents German leaks in English expressions across all 59 spells', () => {
+  it('guards all 7 curriculum audit bug fixes and prevents German leaks in English expressions across all 66 spells', () => {
     const byId = new Map(CURRICULUM_SPELLS.map((s) => [s.id, s]));
 
     // 1. g4-divisibility (+1 and +2) & its word problems: EVERY valid digit in 0..9 is accepted (including 0 AND 9 for 36_ ÷ 9!)
@@ -264,13 +264,16 @@ describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
       }
     }
 
-    // 5. g5-coords-geom (-1 & +2): strictly positive distance & pure German DE hint
+    // 5. g5-coords-geom & g5-surface-area: strictly positive distance & pure German DE hint
     const g5Geo = byId.get('g5-coords-geom')!;
+    const g5Surf = byId.get('g5-surface-area')!;
     for (let i = 0; i < 20; i++) {
       const r1 = g5Geo.generate(-1);
       expect(r1.expected.numberValue).toBeGreaterThanOrEqual(2);
       const r2 = g5Geo.generate(2);
-      expect(r2.hint.de).not.toContain('Add the');
+      expect(r2.expected.numberValue).toBeGreaterThanOrEqual(2);
+      const r3 = g5Surf.generate(2);
+      expect(r3.hint.de).not.toContain('Add the');
     }
 
     // 6. g5-area-units lumiaMistake: DE & EN both discuss 4 m²
@@ -305,7 +308,7 @@ describe('Bavarian LehrplanPLUS Full Curriculum (Grades 1–7)', () => {
       expect(sawNeg, `g5-int-mult-div intensity ${lvl} should produce negative results`).toBe(true);
     }
 
-    // 8. Zero German words leaked into ANY English riddle expression across all 59 spells × 4 intensities!
+    // 8. Zero German words leaked into ANY English riddle expression across all 66 spells × 4 intensities!
     const germanLeakRe =
       /\b(von|Fliesen|Quersumme|Spiegel|Würfel|Quader|Dreieck|Scheitelwinkel|Z-Winkel|Daten|Spannweite|Modalwert|Sortiert|Differenz|Gesamt|für|Hälfte|ist durch|teilbar)\b/;
     for (const spell of CURRICULUM_SPELLS) {

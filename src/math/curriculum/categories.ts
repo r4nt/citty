@@ -65,7 +65,9 @@ const ALGEBRA_IDS = new Set<string>([
 
 const DATA_IDS = new Set<string>([
   'g2-dice-tally',
+  'g2-marble-chance',
   'g4-charts-chance',
+  'g4-spinner-chance',
   'g6-data-relfreq',
   'g7-stats-median',
   'g7-boxplots-mode',

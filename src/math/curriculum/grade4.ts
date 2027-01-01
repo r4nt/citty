@@ -492,11 +492,10 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     grade: 4,
     branch: 'logic',
     lehrplanRef: 'M3/4 LB 4.1',
-    lehrplanSecondaryRefs: ['M3/4 LB 4.2'],
     requires: ['g3-round-place', 'g2-dice-tally'],
     trains: ['g2-dice-tally'],
-    name: { de: 'Glücksrad-Tabelle', en: 'Spinner & Table' },
-    topic: { de: 'Kl. 4 · Diagramme, Tabellen & Gewinnchancen', en: 'Gr. 4 · Reading Charts & Spinners' },
+    name: { de: 'Laternen-Tabelle', en: 'Lantern Table' },
+    topic: { de: 'Kl. 4 · Datentabellen & Balken auslesen', en: 'Gr. 4 · Reading Data Tables & Charts' },
     teacherName: TEACHERS.griselda.name,
     teacherShop: TEACHERS.griselda.shop,
     basePower: 20,
@@ -504,7 +503,7 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'In einer Datentabelle suchst du zuerst die gefragten Zeilen heraus! Für Gesamtwerte zählst du sie zusammen, für Unterschiede ziehst du den kleineren vom größeren Wert ab.',
+          de: 'In einer Datentabelle suchst du zuerst genau die gefragten Zeilen heraus! Für Gesamtwerte zählst du sie zusammen, für Unterschiede ziehst du den kleineren vom größeren Wert ab.',
           en: 'In a data table, look up the exact rows asked for first! Add them for a total, or subtract the smaller from the bigger for a difference.',
         },
         example: {
@@ -529,108 +528,133 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Bei einem Glücksrad zählst du die bunten Felder: günstige Gewinnfelder oben in den Zähler, ALLE Felder unten in den Nenner! Gewinnen zwei Farben (z.B. 3 Gold + 2 Silber), zählst du sie oben zusammen.',
-          en: 'On a spinner wheel, count the colored slices: winning slices on top, ALL slices on the bottom! If two colors win (like 3 gold + 2 silver), add them on top.',
+          de: 'Die Balken neben den Zahlen zeigen dir sofort, wo der höchste und wo der niedrigste Wert steht! So findest du die Spannweite (Höchstwert − Tiefstwert) auf einen Blick.',
+          en: 'The bars next to the numbers show the highest and lowest values right away! That makes finding the spread (highest − lowest) super fast.',
         },
         example: {
-          de: '3 Gold von 8 Feldern → 3/8 | 3 Gold + 2 Silber von 8 → 5/8',
-          en: '3 gold of 8 slices → 3/8 | 3 gold + 2 silver of 8 → 5/8',
+          de: 'Höchster Wert (24) − niedrigster Wert (15) = 9',
+          en: 'Highest value (24) − lowest value (15) = 9',
         },
-        diagram: { kind: 'spinner-wheel', total: 8, gold: 3, silver: 2 },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia dreht das Glücksrad: „Erst genau in der Tabelle nachschauen — und beim Glücksrad günstige Felder über alle Felder!“',
-      en: 'Lumia spins the wheel: “Read the exact row from the table first — and on a spinner, put winning slices over total slices!”',
+      de: 'Lumia fährt mit dem Finger die Zeile entlang: „Erst genau die richtigen Zeilen finden, dann addieren oder abziehen!“',
+      en: 'Lumia traces the row with her finger: “Spot the exact rows first, then add or subtract!”',
     },
     generate(intensity: IntensityLevel) {
-      if (intensity <= 0) {
-        const themes = [
-          {
-            title: { de: 'Ollies Laternen-Protokoll', en: 'Ollie’s Lantern Log' },
-            col0: { de: 'Tag', en: 'Day' },
-            col1: { de: 'Laternen', en: 'Lanterns' },
-            itemDe: 'Laternen',
-            itemEn: 'lanterns',
-            rowLabels: [
-              { de: 'Montag', en: 'Monday' },
-              { de: 'Dienstag', en: 'Tuesday' },
-              { de: 'Mittwoch', en: 'Wednesday' },
-              { de: 'Donnerstag', en: 'Thursday' },
-              { de: 'Freitag', en: 'Friday' },
-            ],
+      const themes = [
+        {
+          title: { de: 'Ollies Laternen-Protokoll', en: 'Ollie’s Lantern Log' },
+          col0: { de: 'Tag', en: 'Day' },
+          col1: { de: 'Laternen', en: 'Lanterns' },
+          itemDe: 'Laternen',
+          itemEn: 'lanterns',
+          rowLabels: [
+            { de: 'Montag', en: 'Monday' },
+            { de: 'Dienstag', en: 'Tuesday' },
+            { de: 'Mittwoch', en: 'Wednesday' },
+            { de: 'Donnerstag', en: 'Thursday' },
+            { de: 'Freitag', en: 'Friday' },
+          ],
+        },
+        {
+          title: { de: 'Barnabas’ Mondkeks-Verkauf', en: 'Barnabas’s Moon-Cookie Sales' },
+          col0: { de: 'Tag', en: 'Day' },
+          col1: { de: 'Kekse', en: 'Cookies' },
+          itemDe: 'Mondkekse',
+          itemEn: 'moon cookies',
+          rowLabels: [
+            { de: 'Montag', en: 'Monday' },
+            { de: 'Dienstag', en: 'Tuesday' },
+            { de: 'Mittwoch', en: 'Wednesday' },
+            { de: 'Donnerstag', en: 'Thursday' },
+            { de: 'Freitag', en: 'Friday' },
+          ],
+        },
+        {
+          title: { de: 'Citty-Läden: Zauberfunken', en: 'Citty Shops: Magic Sparks' },
+          col0: { de: 'Laden', en: 'Shop' },
+          col1: { de: 'Funken', en: 'Sparks' },
+          itemDe: 'Funken',
+          itemEn: 'sparks',
+          rowLabels: [
+            { de: 'Bäckerei', en: 'Bakery' },
+            { de: 'Schmiede', en: 'Forge' },
+            { de: 'Hexenladen', en: 'Potions' },
+            { de: 'Hut-Boutique', en: 'Hat Shop' },
+            { de: 'Laternen-Turm', en: 'Tower' },
+          ],
+        },
+      ];
+      const theme = pickOne(themes);
+      const rowCount = intensity === -1 ? 4 : 5;
+      const rows = theme.rowLabels.slice(0, rowCount).map((label) => ({
+        label,
+        value: randInt(11, intensity === 2 ? 48 : 38),
+      }));
+
+      if (intensity === -1) {
+        const pickIndices = pickOne([[0, 2], [1, 3], [0, 3]]);
+        const chosen = pickIndices.map((idx) => rows[idx]);
+        const sum = chosen[0].value + chosen[1].value;
+        return {
+          prompt: {
+            de: `Lies aus der Tabelle ab: Wie viele ${theme.itemDe} sind es zusammen bei ${chosen[0].label.de} und ${chosen[1].label.de}?`,
+            en: `Read the table: how many ${theme.itemEn} altogether for ${chosen[0].label.en} and ${chosen[1].label.en}?`,
           },
-          {
-            title: { de: 'Barnabas’ Mondkeks-Verkauf', en: 'Barnabas’s Moon-Cookie Sales' },
-            col0: { de: 'Tag', en: 'Day' },
-            col1: { de: 'Kekse', en: 'Cookies' },
-            itemDe: 'Mondkekse',
-            itemEn: 'moon cookies',
-            rowLabels: [
-              { de: 'Montag', en: 'Monday' },
-              { de: 'Dienstag', en: 'Tuesday' },
-              { de: 'Mittwoch', en: 'Wednesday' },
-              { de: 'Donnerstag', en: 'Thursday' },
-              { de: 'Freitag', en: 'Friday' },
-            ],
+          expression: {
+            de: `${chosen[0].label.de} + ${chosen[1].label.de} = ?`,
+            en: `${chosen[0].label.en} + ${chosen[1].label.en} = ?`,
           },
-          {
-            title: { de: 'Citty-Läden: Zauberfunken', en: 'Citty Shops: Magic Sparks' },
-            col0: { de: 'Laden', en: 'Shop' },
-            col1: { de: 'Funken', en: 'Sparks' },
-            itemDe: 'Funken',
-            itemEn: 'sparks',
-            rowLabels: [
-              { de: 'Bäckerei', en: 'Bakery' },
-              { de: 'Schmiede', en: 'Forge' },
-              { de: 'Hexenladen', en: 'Potions' },
-              { de: 'Hut-Boutique', en: 'Hat Shop' },
-              { de: 'Laternen-Turm', en: 'Tower' },
-            ],
+          expected: { kind: 'integer', numberValue: sum },
+          hint: {
+            de: `Lies beide Werte ab und addiere: ${chosen[0].value} + ${chosen[1].value}!`,
+            en: `Read both rows from the table and add: ${chosen[0].value} + ${chosen[1].value}!`,
           },
-        ];
-        const theme = pickOne(themes);
-        const rowCount = intensity === -1 ? 4 : 5;
-        const rows = theme.rowLabels.slice(0, rowCount).map((label) => ({
-          label,
-          value: randInt(11, 38),
-        }));
-        const askDiff = intensity === 0 && Math.random() < 0.55;
-        if (askDiff) {
-          const iA = randInt(0, rowCount - 1);
-          let iB = randInt(0, rowCount - 2);
-          if (iB >= iA) iB += 1;
-          const rowA = rows[iA];
-          const rowB = rows[iB];
-          const big = Math.max(rowA.value, rowB.value);
-          const small = Math.min(rowA.value, rowB.value);
-          return {
-            prompt: {
-              de: `Lies aus der Tabelle ab: Wie groß ist der Unterschied (${theme.itemDe}) zwischen ${rowA.label.de} und ${rowB.label.de}?`,
-              en: `Read the table: what is the difference in ${theme.itemEn} between ${rowA.label.en} and ${rowB.label.en}?`,
-            },
-            expression: {
-              de: `${rowA.label.de} vs. ${rowB.label.de} → Unterschied = ?`,
-              en: `${rowA.label.en} vs. ${rowB.label.en} → Difference = ?`,
-            },
-            expected: { kind: 'integer', numberValue: big - small },
-            hint: {
-              de: `Lies beide Werte ab (${rowA.label.de}: ${rowA.value}, ${rowB.label.de}: ${rowB.value}) und rechne ${big} − ${small}!`,
-              en: `Read both rows (${rowA.label.en}: ${rowA.value}, ${rowB.label.en}: ${rowB.value}) and subtract ${big} − ${small}!`,
-            },
-            diagram: {
-              kind: 'data-table',
-              title: theme.title,
-              colHeaders: [theme.col0, theme.col1],
-              rows,
-              showBars: true,
-            },
-            expectedSeconds: 15,
-          };
-        }
-        // Sum of 2 specific rows (at -1) or 3 specific rows (at 0) from the 4-5 row table!
-        const pickIndices =
-          intensity === -1 ? pickOne([[0, 2], [1, 3], [0, 3]]) : pickOne([[0, 2, 4], [1, 2, 3], [0, 1, 4]]);
+          diagram: {
+            kind: 'data-table',
+            title: theme.title,
+            colHeaders: [theme.col0, theme.col1],
+            rows,
+            showBars: true,
+          },
+          expectedSeconds: 14,
+        };
+      }
+      if (intensity === 0) {
+        const iA = randInt(0, rowCount - 1);
+        let iB = randInt(0, rowCount - 2);
+        if (iB >= iA) iB += 1;
+        const rowA = rows[iA];
+        const rowB = rows[iB];
+        const big = Math.max(rowA.value, rowB.value);
+        const small = Math.min(rowA.value, rowB.value);
+        return {
+          prompt: {
+            de: `Lies aus der Tabelle ab: Wie groß ist der Unterschied (${theme.itemDe}) zwischen ${rowA.label.de} und ${rowB.label.de}?`,
+            en: `Read the table: what is the difference in ${theme.itemEn} between ${rowA.label.en} and ${rowB.label.en}?`,
+          },
+          expression: {
+            de: `${rowA.label.de} vs. ${rowB.label.de} → Unterschied = ?`,
+            en: `${rowA.label.en} vs. ${rowB.label.en} → Difference = ?`,
+          },
+          expected: { kind: 'integer', numberValue: big - small },
+          hint: {
+            de: `Lies beide Werte ab (${rowA.label.de}: ${rowA.value}, ${rowB.label.de}: ${rowB.value}) und rechne ${big} − ${small}!`,
+            en: `Read both rows (${rowA.label.en}: ${rowA.value}, ${rowB.label.en}: ${rowB.value}) and subtract ${big} − ${small}!`,
+          },
+          diagram: {
+            kind: 'data-table',
+            title: theme.title,
+            colHeaders: [theme.col0, theme.col1],
+            rows,
+            showBars: true,
+          },
+          expectedSeconds: 15,
+        };
+      }
+      if (intensity === 1) {
+        const pickIndices = pickOne([[0, 2, 4], [1, 2, 3], [0, 1, 4]]);
         const chosen = pickIndices.map((idx) => rows[idx]);
         const sum = chosen.reduce((acc, r) => acc + r.value, 0);
         const namesDe = chosen.map((r) => r.label.de).join(' + ');
@@ -657,39 +681,124 @@ export const GRADE4_SPELLS: readonly SpellDef[] = [
             rows,
             showBars: true,
           },
-          expectedSeconds: 16,
+          expectedSeconds: 17,
         };
       }
-      if (intensity === 1) {
-        const total = pickOne([6, 8, 10]);
+      // +2: Scan entire 5-row table for highest vs. lowest value!
+      const vals = rows.map((r) => r.value);
+      const hi = Math.max(...vals);
+      const lo = Math.min(...vals);
+      return {
+        prompt: {
+          de: `Untersuche die ganze Tabelle: Wie groß ist der Unterschied zwischen dem höchsten und dem niedrigsten Wert?`,
+          en: `Scan the whole table: what is the difference between the highest and lowest value?`,
+        },
+        expression: {
+          de: 'Höchster − Niedrigster = ?',
+          en: 'Highest − Lowest = ?',
+        },
+        expected: { kind: 'integer', numberValue: hi - lo },
+        hint: {
+          de: `Höchster Balken = ${hi}, niedrigster Balken = ${lo} → rechne ${hi} − ${lo}!`,
+          en: `Tallest bar = ${hi}, shortest bar = ${lo} → subtract ${hi} − ${lo}!`,
+        },
+        diagram: {
+          kind: 'data-table',
+          title: theme.title,
+          colHeaders: [theme.col0, theme.col1],
+          rows,
+          showBars: true,
+        },
+        expectedSeconds: 17,
+      };
+    },
+  },
+  {
+    id: 'g4-spinner-chance',
+    grade: 4,
+    branch: 'logic',
+    lehrplanRef: 'M3/4 LB 4.2',
+    requires: ['g4-charts-chance', 'g2-marble-chance'],
+    trains: ['g2-marble-chance'],
+    name: { de: 'Glücksrad-Zauber', en: 'Wheel of Chance' },
+    topic: { de: 'Kl. 4 · Gewinnchancen am Glücksrad als Bruch', en: 'Gr. 4 · Spinner Probabilities as Fractions' },
+    teacherName: TEACHERS.griselda.name,
+    teacherShop: TEACHERS.griselda.shop,
+    basePower: 22,
+    accentColor: '#c578ff',
+    explanationCards: [
+      {
+        text: {
+          de: 'Bei einem Glücksrad mit gleich großen Feldern schreibst du die Gewinnchance als Bruch: günstige Gewinnfelder oben (Zähler), ALLE Felder unten (Nenner)!',
+          en: 'On a spinner wheel with equal slices, write the winning chance as a fraction: winning slices on top (numerator), ALL slices on the bottom (denominator)!',
+        },
+        example: {
+          de: '3 goldene von 8 Feldern → 3/8',
+          en: '3 gold out of 8 slices → 3/8',
+        },
+        diagram: { kind: 'spinner-wheel', total: 8, gold: 3 },
+      },
+      {
+        text: {
+          de: 'Gewinnen ZWEI Farben gleichzeitig (z.B. Gold UND Silber), zählst du einfach alle Gewinnfelder oben zusammen — der Nenner unten bleibt die Gesamtzahl aller Felder!',
+          en: 'If TWO colors win (like Gold AND Silver), simply add both winning slice counts on top — the bottom stays the total number of slices!',
+        },
+        example: {
+          de: '3 Gold + 2 Silber von 8 Feldern → (3 + 2)/8 = 5/8',
+          en: '3 gold + 2 silver out of 8 slices → (3 + 2)/8 = 5/8',
+        },
+        diagram: { kind: 'spinner-wheel', total: 8, gold: 3, silver: 2 },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia dreht das Glücksrad: „Gewinnfelder oben, alle Felder unten — schon steht dein Wahrscheinlichkeits-Bruch!“',
+      en: 'Lumia spins the wheel: “Winning slices on top, total slices on the bottom — instant probability fraction!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity === -1) {
+        const total = pickOne([4, 6]);
         const good = randInt(1, total - 1);
         return {
           prompt: {
             de: 'Schau auf das Glücksrad: Wie groß ist die Gewinnchance auf Gold als Bruch?',
             en: 'Look at the spinner wheel: what is the winning chance for Gold as a fraction?',
           },
-          expression: {
-            de: 'Chance(Gold) = ? / ?',
-            en: 'Chance(Gold) = ? / ?',
-          },
+          expression: { de: 'Chance(Gold) = ? / ?', en: 'Chance(Gold) = ? / ?' },
           expected: { kind: 'fraction', num: good, den: total },
           hint: {
             de: `Zähler = goldene Felder (${good}), Nenner = alle Felder (${total}).`,
             en: `Numerator = gold slices (${good}), denominator = all slices (${total}).`,
           },
           diagram: { kind: 'spinner-wheel', total, gold: good },
+          expectedSeconds: 12,
+        };
+      }
+      if (intensity === 0) {
+        const total = pickOne([6, 8, 10]);
+        const good = randInt(1, total - 1);
+        return {
+          prompt: {
+            de: 'Wie groß ist die Gewinnchance auf Gold als Bruch?',
+            en: 'What is the winning chance for Gold as a fraction?',
+          },
+          expression: { de: 'Chance(Gold) = ? / ?', en: 'Chance(Gold) = ? / ?' },
+          expected: { kind: 'fraction', num: good, den: total },
+          hint: {
+            de: `Zähle ${good} goldene Felder von insgesamt ${total} Feldern → ${good}/${total}.`,
+            en: `Count ${good} gold slices out of ${total} total slices → ${good}/${total}.`,
+          },
+          diagram: { kind: 'spinner-wheel', total, gold: good },
           expectedSeconds: 13,
         };
       }
-      // +2: Combined winning chance across two colors (Gold OR Silver)!
-      const total = pickOne([8, 10, 12]);
+      const total = intensity === 1 ? pickOne([8, 10]) : pickOne([10, 12]);
       const gold = randInt(1, Math.floor(total / 2) - 1);
       const silver = randInt(1, Math.floor(total / 2) - 1);
       const good = gold + silver;
       return {
         prompt: {
-          de: 'Schau auf das Glücksrad: Gold UND Silber gewinnen! Wie groß ist die Gewinnchance als Bruch?',
-          en: 'Look at the spinner wheel: both Gold AND Silver win! What is the winning chance as a fraction?',
+          de: 'Gold UND Silber gewinnen! Wie groß ist die Gewinnchance als Bruch?',
+          en: 'Both Gold AND Silver win! What is the winning chance as a fraction?',
         },
         expression: {
           de: 'Chance(Gold oder Silber) = ? / ?',

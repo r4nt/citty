@@ -10,7 +10,7 @@ import {
 } from '../../ui/lessonFormatter';
 
 describe('Conversational Character Lesson Formatter', () => {
-  it('maps every teacher in the 60-spell curriculum to a distinct character avatar & opener', () => {
+  it('maps every teacher in the 66-spell curriculum to a distinct character avatar & opener', () => {
     const avatars = new Set<string>();
     for (const spell of CURRICULUM_SPELLS) {
       const p = getTeacherProfile(spell.teacherName);
@@ -50,7 +50,7 @@ describe('Conversational Character Lesson Formatter', () => {
     expect(de.lines[1]).toContain('3.5');
   });
 
-  it('extracts Lumia direct speech cleanly from fairyCheckNote across all 60 spells', () => {
+  it('extracts Lumia direct speech cleanly from fairyCheckNote across all 66 spells', () => {
     for (const spell of CURRICULUM_SPELLS) {
       const de = extractLumiaSpeech(spell.fairyCheckNote, 'de');
       const en = extractLumiaSpeech(spell.fairyCheckNote, 'en');
@@ -61,7 +61,7 @@ describe('Conversational Character Lesson Formatter', () => {
     }
   });
 
-  it('never breaks parentheses, times (15:00), ratios (1 : 200), German division (:), or ordinals (5. Klasse) across ALL 59 spells (DE & EN)', () => {
+  it('never breaks parentheses, times (15:00), ratios (1 : 200), German division (:), or ordinals (5. Klasse) across ALL 66 spells (DE & EN)', () => {
     const hasBalancedMathParens = (s: string): boolean => {
       let depth = 0;
       for (let i = 0; i < s.length; i++) {

@@ -183,7 +183,7 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
     expect(initialReady).toContain('g1-add-10');
     expect(initialReady).not.toContain('g6-equiv-frac');
 
-    // Master g4-big-div & g5-primes-counting (3x fast hint-free each) -> g6-equiv-frac (Fraction Mirror / Fraction Prism) unlocks!
+    // Master g4-big-div & g5-prime-factors (3x fast hint-free each) -> g6-equiv-frac (Fraction Mirror / Fraction Prism) unlocks!
     for (let i = 0; i < 3; i++) {
       engine.recordExerciseSolve(
         'g4-big-div',
@@ -192,18 +192,18 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
       );
     }
     let lastOutcome = engine.recordExerciseSolve(
-      'g5-primes-counting',
+      'g5-prime-factors',
       { solveSeconds: 5, expectedSeconds: 10, retries: 0, usedHint: false },
       CURRICULUM_SPELLS,
     );
     expect(lastOutcome.justMastered).toBe(false);
     engine.recordExerciseSolve(
-      'g5-primes-counting',
+      'g5-prime-factors',
       { solveSeconds: 5, expectedSeconds: 10, retries: 0, usedHint: false },
       CURRICULUM_SPELLS,
     );
     lastOutcome = engine.recordExerciseSolve(
-      'g5-primes-counting',
+      'g5-prime-factors',
       { solveSeconds: 5, expectedSeconds: 10, retries: 0, usedHint: false },
       CURRICULUM_SPELLS,
     );
@@ -296,7 +296,7 @@ describe('Curriculum Skill Graph (DAG) & Implicit Training', () => {
 });
 
 describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () => {
-  it('covers 100% of all 60 spells across all 4 intensity tiers (240 combinations), spoiler-free & validated', () => {
+  it('covers 100% of all 66 spells across all 4 intensity tiers (264 combinations), spoiler-free & validated', () => {
     const ids = getWordProblemSpellIds();
     expect(ids.length).toBe(CURRICULUM_SPELLS.length);
     const intensities: IntensityLevel[] = [-1, 0, 1, 2];
@@ -343,11 +343,11 @@ describe('Exam-Style Bilingual Text Puzzles (Sachaufgaben, Grades 1–7)', () =>
     }
   });
 
-  it('keeps ALL 59 drills 100% pure math on -/+ and cleanly separates Story Puzzles (Sachaufgaben)', () => {
+  it('keeps ALL 66 drills 100% pure math on -/+ and cleanly separates Story Puzzles (Sachaufgaben)', () => {
     const intensities: IntensityLevel[] = [-1, 0, 1, 2];
 
-    // Full 59/59 story puzzles registered across Grades 1–7!
-    expect(getWordProblemSpellIds().length).toBe(59);
+    // Full 66/66 story puzzles registered across Grades 1–7!
+    expect(getWordProblemSpellIds().length).toBe(66);
 
     for (const spell of CURRICULUM_SPELLS) {
       for (const intensity of intensities) {

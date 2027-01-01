@@ -515,10 +515,9 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
     grade: 2,
     branch: 'logic',
     lehrplanRef: 'M1/2 LB 4.1',
-    lehrplanSecondaryRefs: ['M1/2 LB 4.2'],
     requires: ['g1-compare'],
-    name: { de: 'Würfel-Orakel', en: 'Dice Oracle' },
-    topic: { de: 'Kl. 2 · Strichlisten & Würfel-Zufall', en: 'Gr. 2 · Tally Lists & Dice Chances' },
+    name: { de: 'Strichlisten-Rolle', en: 'Tally Scroll' },
+    topic: { de: 'Kl. 2 · Strichlisten & Fünfer-Bündel', en: 'Gr. 2 · Tally Marks & Bundles of 5' },
     teacherName: TEACHERS.vander.name,
     teacherShop: TEACHERS.vander.shop,
     basePower: 7,
@@ -526,8 +525,8 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'In einer Strichliste bündeln wir immer 5 Striche zu einem Päckchen: 卌 = 5! Zähle in 5er-Sprüngen: 卌 卌 卌 || sind 5, 10, 15 und 2 einzelne Striche → 15 + 2 = 17!',
-          en: 'In a tally list, every 5 marks form one bundle: 卌 = 5! Skip-count by 5s: 卌 卌 卌 || is 5, 10, 15 plus 2 single marks → 15 + 2 = 17!',
+          de: 'In einer Strichliste bündeln wir immer 5 Striche zu einem Päckchen: 4 Striche nebeneinander und der 5. Strich quer durch! So kannst du in blitzschnellen 5er-Sprüngen zählen.',
+          en: 'In a tally list, every 5 marks form one neat bundle: 4 straight lines and the 5th line crossing through! That lets you skip-count by 5s super fast.',
         },
         example: {
           de: '3 Fünfer-Bündel + 2 Striche = 5, 10, 15 + 2 = 17',
@@ -537,8 +536,116 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Beim Zufall (z.B. Murmeln im Beutel) gilt: Von welcher Farbe MEHR Murmeln drin sind, die zieht man WAHRSCHEINLICHER! Vergleiche einfach die Anzahlen mit <, = oder >.',
-          en: 'For chance (like marbles in a bag): whichever color has MORE marbles is MORE LIKELY to be picked! Just compare the counts using <, =, or >.',
+          de: 'Wenn zu einer Strichliste noch neue Stimmen dazukommen, liest du erst die Bündel ab und addierst danach die neuen Stimmen einfach oben drauf!',
+          en: 'When extra votes arrive on top of a tally chart, read the bundles first and then simply add the new votes!',
+        },
+        example: {
+          de: '23 Stimmen + 6 neue Stimmen = 29',
+          en: '23 votes + 6 new votes = 29',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia zählt 5er-Päckchen: „5, 10, 15, 20 ... Strichlisten sind blitzschnell zu lesen!“',
+      en: 'Lumia counts bundles of 5: “5, 10, 15, 20 ... tally bundles are super fast to read!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity === -1) {
+        const bundles = randInt(1, 3);
+        const singles = randInt(1, 4);
+        const total = bundles * 5 + singles;
+        return {
+          prompt: {
+            de: 'Wie viele Stimmen zeigt die Strichliste?',
+            en: 'How many votes are shown in this tally chart?',
+          },
+          expression: { de: 'Stimmen = ?', en: 'Votes = ?' },
+          expected: { kind: 'integer', numberValue: total },
+          hint: {
+            de: `Jedes durchgestrichene Bündel zählt 5: Rechne ${bundles} · 5 + ${singles}.`,
+            en: `Each crossed bundle equals 5: calculate ${bundles} × 5 + ${singles}.`,
+          },
+          diagram: { kind: 'tally-marks', count: total },
+          expectedSeconds: 10,
+        };
+      }
+      if (intensity === 0) {
+        const bundles = randInt(3, 6);
+        const singles = randInt(0, 4);
+        const total = bundles * 5 + singles;
+        return {
+          prompt: {
+            de: 'Zähle in 5er-Sprüngen: Wie viele Stimmen sind es?',
+            en: 'Skip-count by 5s: how many votes are shown?',
+          },
+          expression: { de: 'Stimmen = ?', en: 'Votes = ?' },
+          expected: { kind: 'integer', numberValue: total },
+          hint: {
+            de: `${bundles} Fünfer-Bündel = ${bundles * 5}${singles > 0 ? `, plus ${singles} einzelne Striche!` : '!'}`,
+            en: `${bundles} bundles of 5 = ${bundles * 5}${singles > 0 ? `, plus ${singles} single marks!` : '!'}`,
+          },
+          diagram: { kind: 'tally-marks', count: total },
+          expectedSeconds: 11,
+        };
+      }
+      if (intensity === 1) {
+        const bundles = randInt(5, 8);
+        const singles = randInt(1, 4);
+        const total = bundles * 5 + singles;
+        return {
+          prompt: {
+            de: 'Große Strichliste! Wie viele Stimmen wurden gezählt?',
+            en: 'Big tally chart! How many votes were counted?',
+          },
+          expression: { de: 'Stimmen = ?', en: 'Votes = ?' },
+          expected: { kind: 'integer', numberValue: total },
+          hint: {
+            de: `${bundles} Fünfer-Bündel sind ${bundles * 5}, dann noch + ${singles}!`,
+            en: `${bundles} bundles of 5 make ${bundles * 5}, then + ${singles}!`,
+          },
+          diagram: { kind: 'tally-marks', count: total },
+          expectedSeconds: 12,
+        };
+      }
+      // +2: Read tally chart + add newly arriving votes!
+      const bundles = randInt(3, 6);
+      const singles = randInt(1, 4);
+      const base = bundles * 5 + singles;
+      const extra = randInt(3, 9);
+      return {
+        prompt: {
+          de: `Die Strichliste zeigt die bisherigen Stimmen — jetzt kommen noch ${extra} dazu! Wie viele sind es insgesamt?`,
+          en: `The tally chart shows the current votes — now ${extra} more arrive! How many votes altogether?`,
+        },
+        expression: { de: `Strichliste + ${extra} = ?`, en: `Tally + ${extra} = ?` },
+        expected: { kind: 'integer', numberValue: base + extra },
+        hint: {
+          de: `Erst die Strichliste lesen (${bundles} · 5 + ${singles} = ${base}), dann + ${extra}!`,
+          en: `Read the tally first (${bundles} × 5 + ${singles} = ${base}), then add ${extra}!`,
+        },
+        diagram: { kind: 'tally-marks', count: base },
+        expectedSeconds: 14,
+      };
+    },
+  },
+  {
+    id: 'g2-marble-chance',
+    grade: 2,
+    branch: 'logic',
+    lehrplanRef: 'M1/2 LB 4.2',
+    requires: ['g2-dice-tally'],
+    trains: ['g1-compare'],
+    name: { de: 'Murmel-Orakel', en: 'Marble Oracle' },
+    topic: { de: 'Kl. 2 · Zufall & Gewinnchancen vergleichen', en: 'Gr. 2 · Comparing Chances (<, =, >)' },
+    teacherName: TEACHERS.vander.name,
+    teacherShop: TEACHERS.vander.shop,
+    basePower: 8,
+    accentColor: '#c578ff',
+    explanationCards: [
+      {
+        text: {
+          de: 'Beim Zufall (wie Murmeln im Beutel) gilt: Von welcher Farbe MEHR Murmeln drin sind, die zieht man WAHRSCHEINLICHER! Vergleiche einfach die beiden Anzahlen mit <, = oder >.',
+          en: 'For chance (like marbles in a bag): whichever color has MORE marbles is MORE LIKELY to be picked! Simply compare the two counts using <, =, or >.',
         },
         example: {
           de: 'Rot 7 > Blau 4   |   Rot 3 < Blau 6   |   Rot 5 = Blau 5',
@@ -558,38 +665,25 @@ export const GRADE2_SPELLS: readonly SpellDef[] = [
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia zählt 5er-Päckchen: „5, 10, 15 ... Strichlisten sind blitzschnell zu lesen!“',
-      en: 'Lumia counts bundles of 5: “5, 10, 15 ... tally bundles are super fast to read!”',
+      de: 'Lumia schüttelt den Beutel: „Mehr Murmeln einer Farbe heißt: höhere Gewinnchance!“',
+      en: 'Lumia shakes the pouch: “More marbles of a color means a higher chance of picking it!”',
     },
     generate(intensity: IntensityLevel) {
-      if (intensity <= 0) {
-        const bundles = randInt(1, intensity === -1 ? 3 : 6);
-        const singles = randInt(0, 4);
-        const total = bundles * 5 + singles;
-        return {
-          prompt: {
-            de: 'Wie viele Stimmen zeigt die Strichliste?',
-            en: 'How many votes are shown in this tally chart?',
-          },
-          expression: { de: 'Stimmen = ?', en: 'Votes = ?' },
-          expected: { kind: 'integer', numberValue: total },
-          hint: {
-            de: `Jedes durchgestrichene Bündel zählt 5: Rechne ${bundles} · 5 + ${singles}.`,
-            en: `Each crossed bundle equals 5: calculate ${bundles} × 5 + ${singles}.`,
-          },
-          diagram: { kind: 'tally-marks', count: total },
-          expectedSeconds: 10,
-        };
+      let red: number;
+      let blue: number;
+      if (intensity === -1) {
+        red = randInt(2, 6);
+        blue = Math.random() < 0.25 ? red : Math.max(1, red + pickOne([-3, -2, 2, 3]));
+      } else if (intensity === 0) {
+        red = randInt(2, 9);
+        blue = Math.random() < 0.25 ? red : randInt(2, 9);
+      } else if (intensity === 1) {
+        red = randInt(9, 18);
+        blue = Math.random() < 0.25 ? red : Math.max(6, red + pickOne([-4, -3, -2, -1, 1, 2, 3, 4]));
+      } else {
+        red = randInt(14, 28);
+        blue = Math.random() < 0.25 ? red : Math.max(10, red + pickOne([-3, -2, -1, 1, 2, 3]));
       }
-      const red = intensity === 2 ? randInt(10, 24) : randInt(2, 9);
-      const blue =
-        intensity === 2
-          ? Math.random() < 0.25
-            ? red
-            : Math.max(6, red + pickOne([-4, -3, -2, -1, 1, 2, 3, 4]))
-          : Math.random() < 0.25
-            ? red
-            : randInt(2, 9);
       const op = red < blue ? '<' : red > blue ? '>' : '=';
       return {
         prompt: {

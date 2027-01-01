@@ -560,23 +560,13 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     branch: 'logic',
     lehrplanRef: 'M5 LB 3.1',
     requires: ['g5-written-div-multi', 'g4-divisibility'],
-    name: { de: 'Primzahl-Schloss', en: 'Prime & Combo Lock' },
-    topic: { de: 'Kl. 5 · Primzahlen & Zählprinzip', en: 'Gr. 5 · Prime Factors & Counting Principle' },
+    name: { de: 'Kombi-Schloss', en: 'Combo Lock' },
+    topic: { de: 'Kl. 5 · Zählprinzip & Kombinationen', en: 'Gr. 5 · Counting Principle & Combos' },
     teacherName: TEACHERS.bramble.name,
     teacherShop: TEACHERS.bramble.shop,
-    basePower: 36,
+    basePower: 35,
     accentColor: '#62ffd0',
     explanationCards: [
-      {
-        text: {
-          de: 'Primzahlen haben genau zwei Teiler (1 und sich selbst): 2, 3, 5, 7, 11, 13, 17, 19, 23 — Achtung: 1 ist KEINE Primzahl! Jede größere Zahl zerlegst du Schritt für Schritt in Primfaktoren, und ein fehlender Faktor ergibt sich durch Teilen.',
-          en: 'Prime numbers have exactly two divisors (1 and themselves): 2, 3, 5, 7, 11, 13, 17, 19, 23 — note that 1 is NOT prime! Split any bigger number step by step into prime factors, and find a missing factor by dividing.',
-        },
-        example: {
-          de: '12 = 2 · 6 = 2 · 2 · 3 | 70 = 2 · 5 · ? → 2 · 5 = 10 → 70 : 10 = 7',
-          en: '12 = 2 × 6 = 2 × 2 × 3 | 70 = 2 × 5 × ? → 2 × 5 = 10 → 70 ÷ 10 = 7',
-        },
-      },
       {
         text: {
           de: 'Das Zählprinzip bei 2 Stufen: Hast du 3 Hüte und 4 Schals, passt zu jedem der 3 Hüte jeder der 4 Schals — das sind 4 + 4 + 4 = 3 · 4 = 12 Outfits!',
@@ -604,17 +594,14 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     },
     generate(intensity: IntensityLevel) {
       if (intensity <= 0) {
-        const a = randInt(2, intensity === -1 ? 4 : 6);
-        const b = randInt(2, intensity === -1 ? 5 : 7);
+        const a = randInt(intensity === -1 ? 2 : 4, intensity === -1 ? 4 : 7);
+        const b = randInt(intensity === -1 ? 2 : 3, intensity === -1 ? 5 : 8);
         return {
           prompt: {
             de: `Zählprinzip: Pip hat ${a} Zauberhüte und ${b} Halsbänder. Wie viele verschiedene Kombinationen gibt es?`,
             en: `Counting Principle: Pip has ${a} magic hats and ${b} collars. How many different outfits are possible?`,
           },
-          expression: {
-            de: `${a} · ${b} = ?`,
-            en: `${a} × ${b} = ?`,
-          },
+          expression: { de: `${a} · ${b} = ?`, en: `${a} × ${b} = ?` },
           expected: { kind: 'integer', numberValue: a * b },
           hint: {
             de: `Zu jedem der ${a} Hüte passen alle ${b} Halsbänder → ${a} · ${b}!`,
@@ -623,51 +610,145 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           expectedSeconds: 12,
         };
       }
-      if (intensity === 1) {
-        const a = randInt(2, 4);
-        const b = randInt(2, 5);
-        const c = randInt(2, 4);
-        return {
-          prompt: {
-            de: `Ein Zauberschloss hat 3 Räder mit ${a}, ${b} und ${c} Symbolen. Wie viele Codes gibt es insgesamt?`,
-            en: `A magic lock has 3 dials with ${a}, ${b}, and ${c} symbols. How many total codes exist?`,
-          },
-          expression: {
-            de: `${a} · ${b} · ${c} = ?`,
-            en: `${a} × ${b} × ${c} = ?`,
-          },
-          expected: { kind: 'integer', numberValue: a * b * c },
-          hint: {
-            de: `Multipliziere alle Stufen: (${a} · ${b}) · ${c}!`,
-            en: `Multiply every stage: (${a} × ${b}) × ${c}!`,
-          },
-          expectedSeconds: 15,
-        };
-      }
-      // Missing prime factor in prime factorization (clean mental division!)
-      const [p1, p2] = pickOne<[number, number]>([
-        [2, 2],
-        [2, 3],
-        [2, 5],
-        [3, 3],
-      ]);
-      const p3 = p1 * p2 === 10 ? pickOne([3, 5, 7, 11]) : pickOne([3, 5, 7]);
-      const total = p1 * p2 * p3;
+      const a = intensity === 1 ? randInt(2, 4) : randInt(3, 6);
+      const b = intensity === 1 ? randInt(2, 5) : randInt(3, 5);
+      const c = intensity === 1 ? randInt(2, 4) : randInt(2, 5);
       return {
         prompt: {
-          de: 'Finde den fehlenden Primfaktor!',
-          en: 'Find the missing prime factor!',
+          de: `Ein Zauberschloss hat 3 Räder mit ${a}, ${b} und ${c} Symbolen. Wie viele Codes gibt es insgesamt?`,
+          en: `A magic lock has 3 dials with ${a}, ${b}, and ${c} symbols. How many total codes exist?`,
         },
-        expression: {
-          de: `${total} = ${p1} · ${p2} · ?`,
-          en: `${total} = ${p1} × ${p2} × ?`,
-        },
-        expected: { kind: 'integer', numberValue: p3 },
+        expression: { de: `${a} · ${b} · ${c} = ?`, en: `${a} × ${b} × ${c} = ?` },
+        expected: { kind: 'integer', numberValue: a * b * c },
         hint: {
-          de: `Erst ${p1} · ${p2} = ${p1 * p2}, dann teile ${total} : ${p1 * p2}!`,
-          en: `First ${p1} × ${p2} = ${p1 * p2}, then divide ${total} ÷ ${p1 * p2}!`,
+          de: `Multipliziere alle Stufen: (${a} · ${b}) · ${c}!`,
+          en: `Multiply every stage: (${a} × ${b}) × ${c}!`,
         },
-        expectedSeconds: 16,
+        expectedSeconds: 15,
+      };
+    },
+  },
+  {
+    id: 'g5-prime-factors',
+    grade: 5,
+    branch: 'logic',
+    lehrplanRef: 'M5 LB 3.1',
+    requires: ['g5-primes-counting'],
+    trains: ['g4-divisibility'],
+    name: { de: 'Primzahl-Schmiede', en: 'Prime Forge' },
+    topic: { de: 'Kl. 5 · Primzahlen & Primfaktorzerlegung', en: 'Gr. 5 · Prime Numbers & Factorization' },
+    teacherName: TEACHERS.bramble.name,
+    teacherShop: TEACHERS.bramble.shop,
+    basePower: 37,
+    accentColor: '#62ffd0',
+    explanationCards: [
+      {
+        text: {
+          de: 'Primzahlen sind die unteilbaren Bausteine der Zahlenwelt! Sie haben genau zwei Teiler (1 und sich selbst): 2, 3, 5, 7, 11, 13, 17, 19, 23 — Achtung: 1 ist KEINE Primzahl!',
+          en: 'Prime numbers are the indivisible building blocks of math! They have exactly two divisors (1 and themselves): 2, 3, 5, 7, 11, 13, 17, 19, 23 — note that 1 is NOT prime!',
+        },
+        example: {
+          de: 'Primzahlen: 2, 3, 5, 7, 11, 13, 17, 19, 23',
+          en: 'Primes: 2, 3, 5, 7, 11, 13, 17, 19, 23',
+        },
+      },
+      {
+        text: {
+          de: 'Jede größere Zahl lässt sich eindeutig als Produkt aus Primfaktoren schreiben! Fehlt dir ein Primfaktor, multipliziere erst die bekannten Faktoren und teile dann die Gesamtzahl dadurch.',
+          en: 'Every larger number splits uniquely into a product of prime factors! To find a missing prime factor, multiply the known factors first, then divide the total by that product.',
+        },
+        example: {
+          de: '70 = 2 · 5 · ?   →   2 · 5 = 10   →   70 : 10 = 7',
+          en: '70 = 2 × 5 × ?   →   2 × 5 = 10   →   70 ÷ 10 = 7',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia sortiert Prim-Kristalle: „Erst die bekannten Primfaktoren malnehmen, dann teilen — schon ploppt der letzte heraus!“',
+      en: 'Lumia sorts prime crystals: “Multiply the known primes first, then divide — the missing prime pops right out!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity === -1) {
+        const p1 = pickOne([2, 3, 5]);
+        const p2 = pickOne(p1 === 2 ? [3, 5, 7, 11] : p1 === 3 ? [3, 5, 7, 11] : [5, 7, 11]);
+        const total = p1 * p2;
+        return {
+          prompt: { de: 'Finde den fehlenden Primfaktor!', en: 'Find the missing prime factor!' },
+          expression: { de: `${total} = ${p1} · ?`, en: `${total} = ${p1} × ?` },
+          expected: { kind: 'integer', numberValue: p2 },
+          hint: {
+            de: `Teile ${total} durch ${p1}!`,
+            en: `Divide ${total} by ${p1}!`,
+          },
+          expectedSeconds: 11,
+        };
+      }
+      if (intensity === 0) {
+        const [p1, p2] = pickOne<[number, number]>([
+          [2, 2],
+          [2, 3],
+          [2, 5],
+          [3, 3],
+        ]);
+        const p3 = p1 * p2 === 10 ? pickOne([3, 5, 7]) : pickOne([3, 5, 7]);
+        const total = p1 * p2 * p3;
+        return {
+          prompt: { de: 'Finde den dritten Primfaktor!', en: 'Find the third prime factor!' },
+          expression: { de: `${total} = ${p1} · ${p2} · ?`, en: `${total} = ${p1} × ${p2} × ?` },
+          expected: { kind: 'integer', numberValue: p3 },
+          hint: {
+            de: `Erst ${p1} · ${p2} = ${p1 * p2}, dann teile ${total} : ${p1 * p2}!`,
+            en: `First ${p1} × ${p2} = ${p1 * p2}, then divide ${total} ÷ ${p1 * p2}!`,
+          },
+          expectedSeconds: 14,
+        };
+      }
+      if (intensity === 1) {
+        const [p1, p2] = pickOne<[number, number]>([
+          [2, 3],
+          [2, 5],
+          [3, 3],
+          [3, 5],
+        ]);
+        const p3 = pickOne([5, 7, 11, 13]);
+        const total = p1 * p2 * p3;
+        return {
+          prompt: { de: 'Knacke den fehlenden Primfaktor!', en: 'Crack the missing prime factor!' },
+          expression: { de: `${total} = ${p1} · ${p2} · ?`, en: `${total} = ${p1} × ${p2} × ?` },
+          expected: { kind: 'integer', numberValue: p3 },
+          hint: {
+            de: `Erst ${p1} · ${p2} = ${p1 * p2}, dann rechne ${total} : ${p1 * p2}!`,
+            en: `First ${p1} × ${p2} = ${p1 * p2}, then compute ${total} ÷ ${p1 * p2}!`,
+          },
+          expectedSeconds: 16,
+        };
+      }
+      // +2: 4-factor prime decomposition!
+      const [p1, p2, p3, p4] = pickOne<[number, number, number, number]>([
+        [2, 2, 2, 5],
+        [2, 2, 2, 7],
+        [2, 2, 2, 11],
+        [2, 2, 3, 5],
+        [2, 2, 3, 7],
+        [2, 2, 3, 11],
+        [2, 3, 3, 5],
+        [2, 3, 3, 7],
+        [2, 2, 5, 7],
+      ]);
+      const prefix = p1 * p2 * p3;
+      const total = prefix * p4;
+      return {
+        prompt: { de: 'Meister-Zerlegung: Finde den 4. Primfaktor!', en: 'Master Factorization: find the 4th prime factor!' },
+        expression: {
+          de: `${total} = ${p1} · ${p2} · ${p3} · ?`,
+          en: `${total} = ${p1} × ${p2} × ${p3} × ?`,
+        },
+        expected: { kind: 'integer', numberValue: p4 },
+        hint: {
+          de: `Erst ${p1} · ${p2} · ${p3} = ${prefix}, dann teile ${total} : ${prefix}!`,
+          en: `First ${p1} × ${p2} × ${p3} = ${prefix}, then divide ${total} ÷ ${prefix}!`,
+        },
+        expectedSeconds: 18,
       };
     },
   },
@@ -728,19 +809,18 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     grade: 5,
     branch: 'geometry',
     lehrplanRef: 'M5 LB 2',
-    lehrplanSecondaryRefs: ['M5 LB 4'],
     requires: ['g5-integers', 'g4-area-perim'],
     name: { de: 'Sternen-Koordinaten', en: 'Star Coordinates' },
-    topic: { de: 'Kl. 5 · Koordinatensystem & Quader-Oberfläche', en: 'Gr. 5 · 4-Quadrant Coords & Surface Area' },
+    topic: { de: 'Kl. 5 · Koordinatensystem (4 Quadranten)', en: 'Gr. 5 · 4-Quadrant Coordinate Distances' },
     teacherName: TEACHERS.silas.name,
     teacherShop: TEACHERS.silas.shop,
-    basePower: 38,
+    basePower: 37,
     accentColor: '#56f5a8',
     explanationCards: [
       {
         text: {
-          de: 'Im Koordinatensystem heißt ein Punkt P(x | y): erst x nach links oder rechts, dann y nach oben oder unten! Das Zeichen |AB| bedeutet den Abstand zwischen A und B — auf einer waagrechten Linie rechnest du einfach größeres x minus kleineres x.',
-          en: 'In a coordinate grid, P(x | y) moves x left or right first, then y up or down! The notation |AB| means the distance between A and B — on a horizontal line, subtract the smaller x from the larger x.',
+          de: 'Im Koordinatensystem heißt ein Punkt P(x | y): erst x nach links oder rechts, dann y nach oben oder unten! Das Zeichen |AB| bedeutet den Abstand zwischen A und B.',
+          en: 'In a coordinate grid, P(x | y) moves x left or right first, then y up or down! The notation |AB| means the distance between A and B.',
         },
         example: {
           de: 'A(−3 | 2) bis B(5 | 2) → |AB| = 5 − (−3) = 8',
@@ -750,8 +830,136 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Oberflächeninhalt eines Würfels: Ein Würfel hat 6 genau gleich große Quadrat-Flächen! Berechne erst eine Seite (a · a) und nimm sie dann mal 6.',
-          en: 'Surface area of a cube: a cube has 6 identical square faces! First find one face (a × a), then multiply by 6.',
+          de: 'Auf einer waagrechten Linie haben beide Punkte dasselbe y — rechne größeres x minus kleineres x! Auf einer senkrechten Linie haben beide dasselbe x — rechne größeres y minus kleineres y!',
+          en: 'On a horizontal line both points share the same y — subtract smaller x from larger x! On a vertical line both share the same x — subtract smaller y from larger y!',
+        },
+        example: {
+          de: 'Senkrecht: A(2 | −4) bis B(2 | 3) → |AB| = 3 − (−4) = 7',
+          en: 'Vertical: A(2 | −4) to B(2 | 3) → |AB| = 3 − (−4) = 7',
+        },
+        diagram: { kind: 'coord-plane', x1: 2, y1: -4, x2: 2, y2: 3 },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia merkt sich: „Bei P(x | y) erst waagrecht (x), dann senkrecht (y) — und Abstände sind immer positiv!“',
+      en: 'Lumia notes: “For P(x | y), walk across (x) first, then up or down (y) — and distance is always positive!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity === -1) {
+        const x1 = randInt(1, 4);
+        const x2 = x1 + randInt(2, 6);
+        const y = randInt(1, 5);
+        return {
+          prompt: {
+            de: `Wie lang ist die waagrechte Strecke von A(${x1} | ${y}) bis B(${x2} | ${y})?`,
+            en: `What is the horizontal distance from A(${x1} | ${y}) to B(${x2} | ${y})?`,
+          },
+          expression: '|AB| = ?',
+          expected: { kind: 'integer', numberValue: x2 - x1 },
+          hint: {
+            de: `Beide haben dasselbe y — rechne x₂ − x₁ = ${x2} − ${x1}!`,
+            en: `Both share the same y — calculate x₂ − x₁ = ${x2} − ${x1}!`,
+          },
+          diagram: { kind: 'coord-plane', x1, y1: y, x2, y2: y },
+          expectedSeconds: 12,
+        };
+      }
+      if (intensity === 0) {
+        const x1 = -randInt(2, 6);
+        const x2 = randInt(2, 7);
+        const y = randInt(-3, 5);
+        return {
+          prompt: {
+            de: `Wie lang ist die waagrechte Strecke von A(${x1} | ${y}) bis B(${x2} | ${y})?`,
+            en: `What is the horizontal distance from A(${x1} | ${y}) to B(${x2} | ${y})?`,
+          },
+          expression: '|AB| = ?',
+          expected: { kind: 'integer', numberValue: x2 - x1 },
+          hint: {
+            de: `Von ${x1} bis 0 sind es ${Math.abs(x1)}, dann noch +${x2} bis B!`,
+            en: `From ${x1} to 0 is ${Math.abs(x1)}, then +${x2} more to B!`,
+          },
+          diagram: { kind: 'coord-plane', x1, y1: y, x2, y2: y },
+          expectedSeconds: 14,
+        };
+      }
+      if (intensity === 1) {
+        const x = randInt(-4, 5);
+        const y1 = -randInt(2, 5);
+        const y2 = randInt(2, 6);
+        return {
+          prompt: {
+            de: `Wie lang ist die senkrechte Strecke von A(${x} | ${y1}) bis B(${x} | ${y2})?`,
+            en: `What is the vertical distance from A(${x} | ${y1}) to B(${x} | ${y2})?`,
+          },
+          expression: '|AB| = ?',
+          expected: { kind: 'integer', numberValue: y2 - y1 },
+          hint: {
+            de: `Beide haben dasselbe x — rechne y₂ − y₁ = ${y2} − (${y1}) = ${y2} + ${Math.abs(y1)}!`,
+            en: `Both share the same x — calculate y₂ − y₁ = ${y2} − (${y1}) = ${y2} + ${Math.abs(y1)}!`,
+          },
+          diagram: { kind: 'coord-plane', x1: x, y1, x2: x, y2 },
+          expectedSeconds: 15,
+        };
+      }
+      // +2: Both coordinates negative OR wide span (horizontal or vertical)
+      if (Math.random() < 0.5) {
+        const x1 = -randInt(7, 10);
+        const x2 = x1 + randInt(3, 6); // still negative or near 0
+        const y = -randInt(1, 5);
+        return {
+          prompt: {
+            de: `Beide Punkte im Minus-Bereich! Wie groß ist der Abstand von A(${x1} | ${y}) bis B(${x2} | ${y})?`,
+            en: `Both points in negative territory! What is the distance from A(${x1} | ${y}) to B(${x2} | ${y})?`,
+          },
+          expression: '|AB| = ?',
+          expected: { kind: 'integer', numberValue: x2 - x1 },
+          hint: {
+            de: `Zähle die Schritte von ${x1} bis ${x2}: ${x2} − (${x1}) = ${x2 - x1}!`,
+            en: `Count the steps from ${x1} to ${x2}: ${x2} − (${x1}) = ${x2 - x1}!`,
+          },
+          diagram: { kind: 'coord-plane', x1, y1: y, x2, y2: y },
+          expectedSeconds: 16,
+        };
+      }
+      const x = -randInt(2, 6);
+      const y1 = -randInt(5, 8);
+      const y2 = randInt(3, 7);
+      return {
+        prompt: {
+          de: `Wie lang ist die senkrechte Strecke von A(${x} | ${y1}) bis B(${x} | ${y2})?`,
+          en: `What is the vertical distance from A(${x} | ${y1}) to B(${x} | ${y2})?`,
+        },
+        expression: '|AB| = ?',
+        expected: { kind: 'integer', numberValue: y2 - y1 },
+        hint: {
+          de: `Rechne y₂ − y₁ = ${y2} − (${y1}) = ${y2} + ${Math.abs(y1)}!`,
+          en: `Calculate y₂ − y₁ = ${y2} − (${y1}) = ${y2} + ${Math.abs(y1)}!`,
+        },
+        diagram: { kind: 'coord-plane', x1: x, y1, x2: x, y2 },
+        expectedSeconds: 16,
+      };
+    },
+  },
+  {
+    id: 'g5-surface-area',
+    grade: 5,
+    branch: 'geometry',
+    lehrplanRef: 'M5 LB 4',
+    lehrplanSecondaryRefs: ['M5 LB 2'],
+    requires: ['g5-area-units', 'g3-solids-3d'],
+    trains: ['g4-area-perim', 'g3-solids-3d'],
+    name: { de: 'Quader-Hülle', en: 'Box Wrapper' },
+    topic: { de: 'Kl. 5 · Oberflächeninhalt von Würfel & Quader', en: 'Gr. 5 · Surface Area of Cubes & Cuboids' },
+    teacherName: TEACHERS.silas.name,
+    teacherShop: TEACHERS.silas.shop,
+    basePower: 39,
+    accentColor: '#56f5a8',
+    explanationCards: [
+      {
+        text: {
+          de: 'Der Oberflächeninhalt O ist die gesamte Außenhaut eines Körpers (wie Geschenkpapier)! Ein Würfel hat 6 genau gleich große Quadrat-Flächen: erst eine Seite (a · a), dann mal 6!',
+          en: 'Surface area S is the entire outer skin of a 3D box (like wrapping paper)! A cube has 6 identical square faces: find one face (a × a), then multiply by 6!',
         },
         example: {
           de: 'Würfel a = 3 cm → 1 Seite = 3 · 3 = 9 cm² → O = 6 · 9 = 54 cm²',
@@ -761,8 +969,8 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Oberflächeninhalt eines Quaders: Er hat 3 Paare aus gegenüberliegenden Rechtecken (vorne/hinten a · b, links/rechts a · c, oben/unten b · c)! Zähle alle 3 Flächen zusammen und nimm das Ergebnis mal 2.',
-          en: 'Surface area of a cuboid: it has 3 pairs of opposite rectangles (front/back a × b, left/right a × c, top/bottom b × c)! Add those 3 face areas and multiply by 2.',
+          de: 'Ein Quader hat 3 Paare aus gegenüberliegenden Rechtecken (vorne/hinten a · b, links/rechts a · c, oben/unten b · c)! Zähle alle 3 Flächen zusammen und nimm das Ergebnis mal 2.',
+          en: 'A cuboid has 3 pairs of opposite rectangles (front/back a × b, left/right a × c, top/bottom b × c)! Add those 3 face areas and multiply by 2.',
         },
         example: {
           de: 'Quader 2 × 3 × 4 cm → O = 2 · (6 + 8 + 12) = 2 · 26 = 52 cm²',
@@ -772,58 +980,30 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia merkt sich: „Bei P(x | y) erst ins Erdgeschoss (x), dann mit dem Lift hoch oder runter (y)!“',
-      en: 'Lumia notes: “For P(x | y), walk along the hall (x) first, then ride the elevator (y)!”',
+      de: 'Lumia wickelt eine Geschenkbox ein: „Beim Würfel 6 mal eine Seite — beim Quader die 3 verschiedenen Seiten addieren und verdoppeln!“',
+      en: 'Lumia wraps a gift box: “For a cube, 6 times one face — for a cuboid, add the 3 unique faces and double it!”',
     },
     generate(intensity: IntensityLevel) {
       if (intensity <= 0) {
-        const x1 = intensity === -1 ? randInt(1, 4) : -randInt(2, 6);
-        const x2 = intensity === -1 ? x1 + randInt(2, 6) : randInt(2, 8);
-        const y = randInt(-3, 5);
-        return {
-          prompt: {
-            de: `Wie lang ist die waagrechte Strecke von A(${x1} | ${y}) bis B(${x2} | ${y})?`,
-            en: `What is the horizontal distance from A(${x1} | ${y}) to B(${x2} | ${y})?`,
-          },
-          expression: `|AB| = ?`,
-          expected: { kind: 'integer', numberValue: x2 - x1 },
-          hint: x1 < 0
-            ? {
-                de: `Rechne x₂ − x₁ = ${x2} − (${x1}) = ${x2} + ${Math.abs(x1)}!`,
-                en: `Calculate x₂ − x₁ = ${x2} − (${x1}) = ${x2} + ${Math.abs(x1)}!`,
-              }
-            : {
-                de: `Rechne x₂ − x₁ = ${x2} − ${x1}!`,
-                en: `Calculate x₂ − x₁ = ${x2} − ${x1}!`,
-              },
-          diagram: { kind: 'coord-plane', x1, y1: y, x2, y2: y },
-          expectedSeconds: 14,
-        };
-      }
-      if (intensity === 1) {
-        const a = randInt(2, 6);
+        const a = intensity === -1 ? randInt(1, 4) : randInt(4, 7);
         return {
           prompt: {
             de: `Berechne den Oberflächeninhalt eines Würfels mit Kante a = ${a} cm!`,
             en: `Find the total surface area of a cube with edge a = ${a} cm!`,
           },
-          expression: {
-            de: `a = ${a} cm  →  O = ? cm²`,
-            en: `a = ${a} cm  →  S = ? cm²`,
-          },
+          expression: { de: `a = ${a} cm  →  O = ? cm²`, en: `a = ${a} cm  →  S = ? cm²` },
           expected: { kind: 'integer', numberValue: 6 * a * a, unit: 'cm²' },
           hint: {
             de: `Eine Seite ist ${a} · ${a} = ${a * a} cm². Mal 6 Seiten!`,
             en: `One face is ${a} × ${a} = ${a * a} cm². Multiply by 6 faces!`,
           },
           diagram: { kind: 'solid-3d', solid: 'cube', dimA: `${a} cm` },
-          expectedSeconds: 15,
+          expectedSeconds: intensity === -1 ? 13 : 15,
         };
       }
-      // Cuboid surface area: O = 2(ab + ac + bc)
-      const a = randInt(2, 5);
-      const b = randInt(2, 5);
-      const c = randInt(2, 4);
+      const a = intensity === 1 ? randInt(2, 4) : randInt(3, 6);
+      const b = intensity === 1 ? randInt(2, 4) : randInt(2, 5);
+      const c = intensity === 1 ? randInt(2, 3) : randInt(2, 5);
       const surf = 2 * (a * b + a * c + b * c);
       return {
         prompt: {
@@ -840,7 +1020,7 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           en: `Add the 3 face pairs: ${a * b} + ${a * c} + ${b * c} = ${a * b + a * c + b * c}, then times 2!`,
         },
         diagram: { kind: 'solid-3d', solid: 'cuboid', dimA: `${a} cm`, dimB: `${b} cm`, dimC: `${c} cm` },
-        expectedSeconds: 20,
+        expectedSeconds: intensity === 1 ? 18 : 21,
       };
     },
   },
@@ -995,8 +1175,8 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     branch: 'geometry',
     lehrplanRef: 'M5 LB 2',
     requires: ['g4-area-perim'],
-    name: { de: 'Zirkel & Winkel', en: 'Compass & Angles' },
-    topic: { de: 'Kl. 5 · Winkelarten & Kreis (Radius / Durchmesser)', en: 'Gr. 5 · Angle Types & Circles (r & d)' },
+    name: { de: 'Kreis-Zirkel', en: 'Circle Compass' },
+    topic: { de: 'Kl. 5 · Kreis: Radius (r) & Durchmesser (d)', en: 'Gr. 5 · Circles: Radius (r) & Diameter (d)' },
     teacherName: TEACHERS.silas.name,
     teacherShop: TEACHERS.silas.shop,
     basePower: 34,
@@ -1004,40 +1184,34 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Wichtige Winkel-Marken: Rechter Winkel = 90°, gestreckter Winkel (Gerade) = 180°, Vollwinkel (ganze Drehung) = 360°! Ein spitzer Winkel ist kleiner als 90°, ein stumpfer zwischen 90° und 180°.',
-          en: 'Key angle landmarks: Right angle = 90°, Straight angle = 180°, Full turn = 360°! Acute angles are < 90°, obtuse angles are between 90° and 180°.',
-        },
-      },
-      {
-        text: {
-          de: 'Beim Kreis geht der Durchmesser d einmal komplett durch den Mittelpunkt: d = 2 · r! Umgekehrt ist der Radius immer die Hälfte vom Durchmesser: r = d : 2.',
-          en: 'In a circle, diameter d goes all the way across the center: d = 2 × r! Going in reverse, the radius is always half the diameter: r = d ÷ 2.',
+          de: 'Der Radius r geht vom Mittelpunkt M bis zum Rand des Kreises! Der Durchmesser d geht einmal komplett quer durch M bis zur anderen Seite — darum gilt immer: d = 2 · r!',
+          en: 'The radius r goes from the center M to the edge of the circle! The diameter d stretches all the way across through M to the opposite edge — so always: d = 2 × r!',
         },
         example: {
-          de: 'r = 7 cm → d = 2 · 7 = 14 cm | d = 18 cm → r = 18 : 2 = 9 cm',
-          en: 'r = 7 cm → d = 2 × 7 = 14 cm | d = 18 cm → r = 18 ÷ 2 = 9 cm',
+          de: 'r = 7 cm   →   d = 2 · 7 = 14 cm',
+          en: 'r = 7 cm   →   d = 2 × 7 = 14 cm',
         },
         diagram: { kind: 'circle-measure', show: 'radius', knownLabel: 'r = 7 cm', askLabel: 'd = 14 cm' },
       },
       {
         text: {
-          de: 'Winkel ergänzen geht durch Abziehen: Zwei Winkel, die zusammen einen gestreckten Winkel (180°) bilden, rechnest du mit 180° − a° aus! Für den Vollwinkel (ganzer Kreis) rechnest du 360° − a°.',
-          en: 'Find missing angles by subtracting: two angles that add up to 180° are called supplementary angles — compute 180° − a°! For the rest of a full 360° circle, compute 360° − a°.',
+          de: 'Andersherum ist der Radius immer genau die Hälfte vom Durchmesser: r = d : 2! Bei großen Zahlen zerlegst du einfach in Zehner und Einer (wie 86 : 2 = 40 + 3 = 43).',
+          en: 'Going in reverse, the radius is always exactly half the diameter: r = d ÷ 2! For bigger numbers, split into tens and ones (like 86 ÷ 2 = 40 + 3 = 43).',
         },
         example: {
-          de: 'Gestreckter Winkel: 180° − 65° = 115° | Vollwinkel: 360° − 140° = 220°',
-          en: 'Supplementary (180°): 180° − 65° = 115° | Full circle (360°): 360° − 140° = 220°',
+          de: 'd = 18 cm → r = 9 cm   |   d = 86 cm → r = 43 cm',
+          en: 'd = 18 cm → r = 9 cm   |   d = 86 cm → r = 43 cm',
         },
-        diagram: { kind: 'angle-arc', total: 180, knownDeg: 65 },
+        diagram: { kind: 'circle-measure', show: 'diameter', knownLabel: 'd = 18 cm', askLabel: 'r = 9 cm' },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia dreht sich einmal im Kreis: „Halbe Drehung 180°, ganze Drehung 360°, und Durchmesser = 2 · Radius!“',
-      en: 'Lumia spins around: “Half turn 180°, full turn 360°, and diameter = 2 × radius!”',
+      de: 'Lumia zieht einen Kreis mit dem Zirkel: „Durchmesser = 2 · Radius, und Radius = Durchmesser : 2!“',
+      en: 'Lumia draws a circle with her compass: “Diameter = 2 × radius, and radius = diameter ÷ 2!”',
     },
     generate(intensity: IntensityLevel) {
       if (intensity === -1) {
-        const r = randInt(3, 14);
+        const r = randInt(3, 12);
         return {
           prompt: {
             de: `Ein Zauberkreis hat den Radius r = ${r} cm. Wie groß ist der Durchmesser d?`,
@@ -1065,8 +1239,92 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           expectedSeconds: 11,
         };
       }
-      if (intensity === 1) {
-        const a = randInt(25, 145);
+      const askDiameter = Math.random() < 0.5;
+      const r = intensity === 1 ? randInt(14, 34) : randInt(28, 68);
+      const d = r * 2;
+      if (askDiameter) {
+        return {
+          prompt: {
+            de: `Großer Sternenkreis mit Radius r = ${r} cm. Wie breit ist der Durchmesser d?`,
+            en: `Grand star-circle with radius r = ${r} cm. What is its diameter d?`,
+          },
+          expression: `r = ${r} cm → d = ? cm`,
+          expected: { kind: 'integer', numberValue: d, unit: 'cm' },
+          hint: { de: `Verdopple den Radius: 2 · ${r}!`, en: `Double the radius: 2 × ${r}!` },
+          diagram: { kind: 'circle-measure', show: 'radius', knownLabel: `r = ${r} cm`, askLabel: 'd = ? cm' },
+          expectedSeconds: 12,
+        };
+      }
+      return {
+        prompt: {
+          de: `Großes Rundfenster mit Durchmesser d = ${d} cm. Wie lang ist der Radius r?`,
+          en: `Large round window with diameter d = ${d} cm. How long is its radius r?`,
+        },
+        expression: `d = ${d} cm → r = ? cm`,
+        expected: { kind: 'integer', numberValue: r, unit: 'cm' },
+        hint: { de: `Halbiere den Durchmesser: ${d} : 2!`, en: `Halve the diameter: ${d} ÷ 2!` },
+        diagram: { kind: 'circle-measure', show: 'diameter', knownLabel: `d = ${d} cm`, askLabel: 'r = ? cm' },
+        expectedSeconds: 13,
+      };
+    },
+  },
+  {
+    id: 'g5-angle-arc',
+    grade: 5,
+    branch: 'geometry',
+    lehrplanRef: 'M5 LB 2',
+    requires: ['g5-angles-circles'],
+    name: { de: 'Winkel-Bogen', en: 'Angle Compass' },
+    topic: { de: 'Kl. 5 · Winkel ergänzen (90°, 180°, 360°)', en: 'Gr. 5 · Complementary, Straight & Full Angles' },
+    teacherName: TEACHERS.silas.name,
+    teacherShop: TEACHERS.silas.shop,
+    basePower: 36,
+    accentColor: '#62ffd0',
+    explanationCards: [
+      {
+        text: {
+          de: 'Die drei wichtigsten Winkel-Marken im Kopf: Rechter Winkel = 90° (Vierteldrehung), gestreckter Winkel = 180° (halbe Drehung auf einer Geraden), Vollwinkel = 360° (ganzer Kreis)!',
+          en: 'Three key angle landmarks to know by heart: Right angle = 90° (quarter turn), Straight angle = 180° (half turn along a line), Full turn = 360° (whole circle)!',
+        },
+        example: {
+          de: 'Recht = 90°   |   Gestreckt = 180°   |   Vollkreis = 360°',
+          en: 'Right = 90°   |   Straight = 180°   |   Full circle = 360°',
+        },
+        diagram: { kind: 'angle-arc', total: 90, knownDeg: 35 },
+      },
+      {
+        text: {
+          de: 'Fehlende Winkel findest du durch Abziehen (oder Hochzählen bis zur Zielmarke): beim rechten Winkel 90° − α, auf einer Geraden 180° − α, und im Vollkreis 360° − α!',
+          en: 'Find missing angles by subtracting (or counting up to the target): for a right angle 90° − α, on a straight line 180° − α, and in a full circle 360° − α!',
+        },
+        example: {
+          de: '90° − 35° = 55°   |   180° − 65° = 115°   |   360° − 140° = 220°',
+          en: '90° − 35° = 55°   |   180° − 65° = 115°   |   360° − 140° = 220°',
+        },
+        diagram: { kind: 'angle-arc', total: 180, knownDeg: 65 },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia dreht sich im Kreis: „Viertel 90°, halbe Drehung 180°, ganze Drehung 360° — einfach ergänzen!“',
+      en: 'Lumia spins around: “Quarter turn 90°, half turn 180°, full turn 360° — just count up to the mark!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity === -1) {
+        const a = randInt(3, 15) * 5; // 15°..75°
+        return {
+          prompt: {
+            de: 'Ergänze zum rechten Winkel (90°)!',
+            en: 'Find the complementary angle to 90°!',
+          },
+          expression: `${a}° + ?° = 90°`,
+          expected: { kind: 'integer', numberValue: 90 - a, unit: '°' },
+          hint: { de: `Rechne 90° − ${a}°!`, en: `Compute 90° − ${a}°!` },
+          diagram: { kind: 'angle-arc', total: 90, knownDeg: a },
+          expectedSeconds: 11,
+        };
+      }
+      if (intensity === 0) {
+        const a = randInt(5, 31) * 5; // 25°..155°
         return {
           prompt: {
             de: 'Ergänze zum gestreckten Winkel (180°)!',
@@ -1076,20 +1334,35 @@ export const GRADE5_SPELLS: readonly SpellDef[] = [
           expected: { kind: 'integer', numberValue: 180 - a, unit: '°' },
           hint: { de: `Rechne 180° − ${a}°!`, en: `Compute 180° − ${a}°!` },
           diagram: { kind: 'angle-arc', total: 180, knownDeg: a },
+          expectedSeconds: 12,
+        };
+      }
+      if (intensity === 1) {
+        const a = randInt(5, 26) * 10; // 50°..260°
+        return {
+          prompt: {
+            de: 'Ergänze zum Vollwinkel (360°)!',
+            en: 'Find the remaining angle to a full 360° circle!',
+          },
+          expression: `${a}° + ?° = 360°`,
+          expected: { kind: 'integer', numberValue: 360 - a, unit: '°' },
+          hint: { de: `Ergänze von ${a}° bis 360°!`, en: `Count up from ${a}° to 360°!` },
+          diagram: { kind: 'angle-arc', total: 360, knownDeg: a },
           expectedSeconds: 13,
         };
       }
-      const a = randInt(45, 220);
+      // +2: Non-round angles in a full 360° circle!
+      const a = randInt(47, 283);
       return {
         prompt: {
-          de: 'Ergänze zum Vollwinkel (360°)!',
-          en: 'Find the remaining angle to a full 360° circle!',
+          de: 'Exakter Vollwinkel: Wie viel Grad fehlen bis 360°?',
+          en: 'Exact full circle: how many degrees complete 360°?',
         },
         expression: `${a}° + ?° = 360°`,
         expected: { kind: 'integer', numberValue: 360 - a, unit: '°' },
-        hint: { de: `Ergänze von ${a}° bis 360°!`, en: `Count up from ${a}° to 360°!` },
+        hint: { de: `Ergänze von ${a}° erst zum nächsten Zehner, dann bis 360°!`, en: `Count up from ${a}° to the next ten, then up to 360°!` },
         diagram: { kind: 'angle-arc', total: 360, knownDeg: a },
-        expectedSeconds: 14,
+        expectedSeconds: 15,
       };
     },
   },

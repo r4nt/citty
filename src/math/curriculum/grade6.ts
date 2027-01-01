@@ -17,7 +17,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     grade: 6,
     branch: 'fractions',
     lehrplanRef: 'M6 LB 1.1',
-    requires: ['g5-primes-counting', 'g4-big-div'],
+    requires: ['g5-prime-factors', 'g4-big-div'],
     name: { de: 'Bruch-Spiegel', en: 'Fraction Mirror' },
     topic: { de: 'Kl. 6 · Brüche erweitern & kürzen', en: 'Gr. 6 · Equivalent & Simplified Fractions' },
     teacherName: TEACHERS.morganna.name,
@@ -441,7 +441,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     grade: 6,
     branch: 'geometry',
     lehrplanRef: 'M6 LB 2.1',
-    requires: ['g5-area-units', 'g5-angles-circles'],
+    requires: ['g5-area-units', 'g5-angle-arc'],
     name: { de: 'Dreiecks-Klinge', en: 'Triangle Blade' },
     topic: { de: 'Kl. 6 · Fläche von Dreieck & Parallelogramm', en: 'Gr. 6 · Triangle & Parallelogram Area' },
     teacherName: TEACHERS.silas.name,
@@ -516,7 +516,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     grade: 6,
     branch: 'geometry',
     lehrplanRef: 'M6 LB 2.2',
-    requires: ['g5-area-units', 'g3-solids-3d'],
+    requires: ['g5-surface-area'],
     name: { de: 'Quader-Tresor', en: 'Cuboid Vault' },
     topic: { de: 'Kl. 6 · Volumen von Würfel & Quader', en: 'Gr. 6 · Volume of Cubes & Cuboids' },
     teacherName: TEACHERS.silas.name,
@@ -703,8 +703,8 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     grade: 6,
     branch: 'logic',
     lehrplanRef: 'M6 LB 3',
-    requires: ['g6-equiv-frac', 'g4-charts-chance'],
-    trains: ['g4-charts-chance'],
+    requires: ['g6-equiv-frac', 'g4-spinner-chance'],
+    trains: ['g4-spinner-chance'],
     name: { de: 'Häufigkeits-Kompass', en: 'Frequency Compass' },
     topic: { de: 'Kl. 6 · Relative Häufigkeit & Daten', en: 'Gr. 6 · Relative Frequency & Data' },
     teacherName: TEACHERS.vander.name,
@@ -780,11 +780,11 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     grade: 6,
     branch: 'fractions',
     lehrplanRef: 'M6 LB 1.2',
-    lehrplanSecondaryRefs: ['M6 LB 1.1', 'M6 LB 1.3'],
-    requires: ['g6-equiv-frac', 'g6-decimals', 'g5-integers'],
+    lehrplanSecondaryRefs: ['M6 LB 1.1'],
+    requires: ['g6-equiv-frac', 'g6-decimals'],
     trains: ['g6-decimals'],
     name: { de: 'Bruch-Komma-Brücke', en: 'Fraction-Decimal Bridge' },
-    topic: { de: 'Kl. 6 · Brüche ↔ Dezimalzahlen & negative Rationale', en: 'Gr. 6 · Fractions ↔ Decimals & Negative Rationals' },
+    topic: { de: 'Kl. 6 · Brüche in Dezimalzahlen umwandeln', en: 'Gr. 6 · Converting Fractions to Decimals' },
     teacherName: TEACHERS.morganna.name,
     teacherShop: TEACHERS.morganna.shop,
     basePower: 49,
@@ -792,17 +792,108 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Brüche und Dezimalzahlen sind zwei Sprachen für dieselbe Zahl! Erweitere einfach auf 10, 100 oder 1000 — dann liest du die Dezimalzahl direkt ab.',
+          de: 'Brüche und Dezimalzahlen sind zwei Sprachen für dieselbe Zahl! Erweitere einfach auf den Nenner 10, 100 oder 1000 — dann liest du die Dezimalzahl direkt ab.',
           en: 'Fractions and decimals are two languages for the same number! Scale the denominator to 10, 100, or 1000 — then read the decimal straight off.',
         },
         example: {
-          de: '3/20 = 15/100 = 0,15   |   3/8 = 375/1000 = 0,375',
-          en: '3/20 = 15/100 = 0.15   |   3/8 = 375/1000 = 0.375',
+          de: '1/4 = 25/100 = 0,25   |   3/20 = 15/100 = 0,15',
+          en: '1/4 = 25/100 = 0.25   |   3/20 = 15/100 = 0.15',
         },
       },
       {
         text: {
-          de: 'Auch Dezimalzahlen liegen auf der Zahlengeraden — links von 0 negativ! Springst du mit Plus über die 0 hinweg, machst du erst den Schritt bis zur 0 und gehst dann den Rest ins Plus weiter.',
+          de: 'Merke dir die schnellen Achtel-Brücken (1/8 = 0,125 → 3/8 = 0,375 → 5/8 = 0,625)! Und bei unechten Brüchen (Zähler > Nenner) ziehst du erst die Ganzen heraus: 5/4 = 1 + 1/4 = 1,25.',
+          en: 'Keep the handy eighth-bridges in mind (1/8 = 0.125 → 3/8 = 0.375 → 5/8 = 0.625)! And for improper fractions (top > bottom), pull out the whole first: 5/4 = 1 + 1/4 = 1.25.',
+        },
+        example: {
+          de: '3/8 = 0,375   |   5/4 = 1 + 1/4 = 1,25',
+          en: '3/8 = 0.375   |   5/4 = 1 + 1/4 = 1.25',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia baut Zahlenbrücken: „Auf 10, 100 oder 1000 erweitern — schon verwandelt sich jeder Bruch in eine Kommazahl!“',
+      en: 'Lumia builds number bridges: “Scale the bottom to 10, 100, or 1000 — every fraction turns cleanly into a decimal!”',
+    },
+    generate(intensity: IntensityLevel) {
+      const table: [string, number][] =
+        intensity === -1
+          ? [
+              ['1/2', 0.5],
+              ['1/4', 0.25],
+              ['3/4', 0.75],
+              ['1/5', 0.2],
+              ['3/5', 0.6],
+            ]
+          : intensity === 0
+            ? [
+                ['2/5', 0.4],
+                ['4/5', 0.8],
+                ['3/10', 0.3],
+                ['7/10', 0.7],
+                ['3/20', 0.15],
+                ['7/20', 0.35],
+                ['9/20', 0.45],
+              ]
+            : intensity === 1
+              ? [
+                  ['1/8', 0.125],
+                  ['3/8', 0.375],
+                  ['5/8', 0.625],
+                  ['7/8', 0.875],
+                  ['3/25', 0.12],
+                  ['7/25', 0.28],
+                ]
+              : [
+                  ['3/2', 1.5],
+                  ['5/4', 1.25],
+                  ['7/4', 1.75],
+                  ['6/5', 1.2],
+                  ['7/5', 1.4],
+                  ['9/8', 1.125],
+                  ['11/8', 1.375],
+                  ['23/20', 1.15],
+                ];
+      const [frac, dec] = pickOne(table);
+      return {
+        prompt: {
+          de: intensity === 2 ? 'Schreibe den unechten Bruch als Dezimalzahl!' : 'Schreibe den Bruch als Dezimalzahl!',
+          en: intensity === 2 ? 'Write the improper fraction as a decimal!' : 'Write the fraction as a decimal!',
+        },
+        expression: `${frac} = ?`,
+        expected: { kind: 'decimal', numberValue: dec },
+        hint: {
+          de:
+            intensity === 2
+              ? 'Spalte erst das Ganze ab (z.B. 5/4 = 1 + 1/4) und wandle den Restbruch um!'
+              : 'Erweitere auf Zehntel (10), Hundertstel (100) oder Tausendstel (1000)!',
+          en:
+            intensity === 2
+              ? 'Pull out the whole first (e.g. 5/4 = 1 + 1/4), then convert the remaining fraction!'
+              : 'Scale the denominator up to 10, 100, or 1000!',
+        },
+        expectedSeconds: intensity <= 0 ? 13 : 16,
+      };
+    },
+  },
+  {
+    id: 'g6-signed-decimals',
+    grade: 6,
+    branch: 'fractions',
+    lehrplanRef: 'M6 LB 1.3',
+    lehrplanSecondaryRefs: ['M6 LB 1.2'],
+    requires: ['g6-decimals', 'g5-integers'],
+    trains: ['g5-integers', 'g6-decimals'],
+    name: { de: 'Frost-Dezimalen', en: 'Frost Decimals' },
+    topic: { de: 'Kl. 6 · Negative Dezimalzahlen (+ & −)', en: 'Gr. 6 · Negative Decimals (+ & −)' },
+    teacherName: TEACHERS.morganna.name,
+    teacherShop: TEACHERS.morganna.shop,
+    basePower: 51,
+    accentColor: '#7eb6ff',
+    explanationCards: [
+      {
+        text: {
+          de: 'Auch Dezimalzahlen liegen auf der Zahlengeraden — links von 0 im Minus! Springst du mit Plus über die 0 hinweg, machst du erst den Schritt bis zur 0 und gehst dann den Rest ins Plus weiter.',
           en: 'Decimals sit on the number line too — negative to the left of 0! When adding crosses zero, hop up to 0 first, then keep going the remaining distance into positive territory.',
         },
         example: {
@@ -812,7 +903,7 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'Reicht dein Plus-Sprung nicht bis zur 0, bleibst du negativ — zieh die kleinere Zahl von der größeren ab und behalte das Minus! Und bei Minus gehst du noch weiter nach links.',
+          de: 'Reicht dein Plus-Sprung nicht bis zur 0, bleibst du negativ — zieh die kleinere Zahl von der größeren ab und behalte das Minus! Und bei Minus gehst du auf der Zahlengeraden noch weiter nach links.',
           en: 'If your plus hop doesn’t reach 0, you stay negative — subtract the smaller distance from the larger and keep the minus! And subtracting moves even farther left.',
         },
         example: {
@@ -822,91 +913,65 @@ export const GRADE6_SPELLS: readonly SpellDef[] = [
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia lernt die Brücken: „Auf 10, 100 oder 1000 erweitern — und bei negativen Dezimalzahlen Schritt für Schritt auf der Zahlengeraden springen!“',
-      en: 'Lumia memorizes the bridges: “Scale to 10, 100, or 1000 — and hop step by step on the number line for negative decimals!”',
+      de: 'Lumia hüpft über Eis-Zahlen: „Bei negativen Kommazahlen immer erst bis zur 0 denken — Plus geht rechts, Minus geht links!“',
+      en: 'Lumia hops across ice decimals: “Use 0 as your stepping stone — plus moves right, minus moves left!”',
     },
     generate(intensity: IntensityLevel) {
-      if (intensity <= 0) {
-        const table: [string, number][] =
-          intensity === -1
-            ? [
-                ['1/2', 0.5],
-                ['1/4', 0.25],
-                ['3/4', 0.75],
-                ['1/5', 0.2],
-                ['3/5', 0.6],
-              ]
-            : [
-                ['2/5', 0.4],
-                ['4/5', 0.8],
-                ['1/8', 0.125],
-                ['3/8', 0.375],
-                ['7/20', 0.35],
-              ];
-        const [frac, dec] = pickOne(table);
-        return {
-          prompt: { de: 'Schreibe den Bruch als Dezimalzahl!', en: 'Write the fraction as a decimal!' },
-          expression: `${frac} = ?`,
-          expected: { kind: 'decimal', numberValue: dec },
-          hint: {
-            de: 'Erweitere auf Zehntel (10), Hundertstel (100) oder Tausendstel (1000)!',
-            en: 'Scale the denominator up to 10, 100, or 1000!',
-          },
-          expectedSeconds: 14,
-        };
-      }
-      if (intensity === 1) {
-        // Crossing zero to positive!
-        const a = -pickOne([0.5, 0.75, 1.25, 1.5]);
-        const b = pickOne([1.75, 2.0, 2.25, 2.5, 3.25]);
+      if (intensity === -1) {
+        const a = -pickOne([0.5, 1.0, 1.5]);
+        const b = pickOne([1.5, 2.0, 2.5, 3.0]);
         const ans = Math.round((a + b) * 100) / 100;
         return {
-          prompt: { de: 'Rechne mit negativen Dezimalzahlen (über die 0)!', en: 'Add across zero with negative decimals!' },
-          expression: {
-            de: `${deDec(a)} + ${deDec(b)} = ?`,
-            en: `${enDec(a)} + ${enDec(b)} = ?`,
-          },
+          prompt: { de: 'Springe mit Plus über die 0!', en: 'Hop across zero with decimals!' },
+          expression: { de: `${deDec(a)} + ${deDec(b)} = ?`, en: `${enDec(a)} + ${enDec(b)} = ?` },
           expected: { kind: 'decimal', numberValue: ans, allowNegative: true },
           hint: {
             de: `Starte bei ${deDec(a)}: Erst ${deDec(-a)} bis zur 0, dann den Rest nach rechts!`,
             en: `Start at ${enDec(a)}: hop ${enDec(-a)} to 0, then continue right!`,
           },
+          expectedSeconds: 13,
+        };
+      }
+      if (intensity === 0) {
+        const a = -pickOne([0.5, 0.75, 1.25, 1.5]);
+        const b = pickOne([1.75, 2.0, 2.25, 2.5, 3.25]);
+        const ans = Math.round((a + b) * 100) / 100;
+        return {
+          prompt: { de: 'Rechne mit negativen Dezimalzahlen (über die 0)!', en: 'Add across zero with negative decimals!' },
+          expression: { de: `${deDec(a)} + ${deDec(b)} = ?`, en: `${enDec(a)} + ${enDec(b)} = ?` },
+          expected: { kind: 'decimal', numberValue: ans, allowNegative: true },
+          hint: {
+            de: `Starte bei ${deDec(a)}: Erst ${deDec(-a)} bis zur 0, dann den Rest nach rechts!`,
+            en: `Start at ${enDec(a)}: hop ${enDec(-a)} to 0, then continue right!`,
+          },
+          expectedSeconds: 15,
+        };
+      }
+      if (intensity === 1) {
+        const a = -pickOne([2.25, 2.5, 3.25, 3.5]);
+        const b = pickOne([0.5, 0.75, 1.25, 1.5]);
+        const ans = Math.round((a + b) * 100) / 100;
+        return {
+          prompt: { de: 'Addiere — das Ergebnis bleibt im Minus!', en: 'Add — the result stays negative!' },
+          expression: { de: `${deDec(a)} + ${deDec(b)} = ?`, en: `${enDec(a)} + ${enDec(b)} = ?` },
+          expected: { kind: 'decimal', numberValue: ans, allowNegative: true },
+          hint: {
+            de: `Starte bei ${deDec(a)} und geh ${deDec(b)} nach rechts — du bleibst links von 0!`,
+            en: `Start at ${enDec(a)} and move ${enDec(b)} right — you still stay left of 0!`,
+          },
           expectedSeconds: 16,
         };
       }
-      // +2: Stays negative (addition or subtraction)
-      const isSub = Math.random() < 0.5;
-      if (isSub) {
-        const a = pickOne([-0.5, -1.25, -1.5, 0.5, 0.75]);
-        const b = pickOne([1.25, 1.5, 2.25]);
-        const ans = Math.round((a - b) * 100) / 100;
-        return {
-          prompt: { de: 'Subtrahiere die rationalen Dezimalzahlen!', en: 'Subtract the signed decimals!' },
-          expression: {
-            de: `${deDec(a)} − ${deDec(b)} = ?`,
-            en: `${enDec(a)} − ${enDec(b)} = ?`,
-          },
-          expected: { kind: 'decimal', numberValue: ans, allowNegative: true },
-          hint: {
-            de: `Starte bei ${deDec(a)} auf der Zahlengeraden und geh ${deDec(b)} nach links!`,
-            en: `Start at ${enDec(a)} on the number line and move ${enDec(b)} to the left!`,
-          },
-          expectedSeconds: 18,
-        };
-      }
-      const a = -pickOne([2.25, 2.5, 3.25, 3.5]);
-      const b = pickOne([0.5, 0.75, 1.25, 1.5]);
-      const ans = Math.round((a + b) * 100) / 100;
+      const a = pickOne([-0.5, -1.25, -1.5, 0.5, 0.75]);
+      const b = pickOne([1.25, 1.5, 2.25]);
+      const ans = Math.round((a - b) * 100) / 100;
       return {
-        prompt: { de: 'Addiere — das Ergebnis bleibt im Minus!', en: 'Add — the result stays negative!' },
-        expression: {
-          de: `${deDec(a)} + ${deDec(b)} = ?`,
-          en: `${enDec(a)} + ${enDec(b)} = ?`,
-        },
+        prompt: { de: 'Subtrahiere die rationalen Dezimalzahlen!', en: 'Subtract the signed decimals!' },
+        expression: { de: `${deDec(a)} − ${deDec(b)} = ?`, en: `${enDec(a)} − ${enDec(b)} = ?` },
         expected: { kind: 'decimal', numberValue: ans, allowNegative: true },
         hint: {
-          de: `Starte bei ${deDec(a)} und geh ${deDec(b)} nach rechts — du bleibst links von 0!`,
-          en: `Start at ${enDec(a)} and move ${enDec(b)} right — you still stay left of 0!`,
+          de: `Starte bei ${deDec(a)} auf der Zahlengeraden und geh ${deDec(b)} nach links!`,
+          en: `Start at ${enDec(a)} on the number line and move ${enDec(b)} to the left!`,
         },
         expectedSeconds: 18,
       };

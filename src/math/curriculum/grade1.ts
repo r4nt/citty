@@ -426,9 +426,8 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
     grade: 1,
     branch: 'geometry',
     lehrplanRef: 'M1/2 LB 2.2',
-    lehrplanSecondaryRefs: ['M1/2 LB 2.4'],
-    name: { de: 'Runen-Muster', en: 'Rune Patterns' },
-    topic: { de: 'Kl. 1 · Formen, Ecken & Zahlenmuster', en: 'Gr. 1 · Shapes, Corners & Patterns' },
+    name: { de: 'Runen-Formen', en: 'Rune Shapes' },
+    topic: { de: 'Kl. 1 · Formen, Ecken & Seiten', en: 'Gr. 1 · 2D Shapes, Corners & Sides' },
     teacherName: TEACHERS.ollie.name,
     teacherShop: TEACHERS.ollie.shop,
     basePower: 4,
@@ -436,8 +435,8 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
     explanationCards: [
       {
         text: {
-          de: 'Geometrische Figuren erkennt man an ihren Ecken und Seiten: Ein Dreieck hat 3 Ecken, ein Quadrat und ein Rechteck haben 4, ein Fünfeck 5, ein Sechseck 6!',
-          en: 'You recognize shapes by their corners and sides: a triangle has 3, a square and a rectangle each have 4, a pentagon 5, a hexagon 6!',
+          de: 'Geometrische Figuren erkennt man an ihren spitzen Ecken! Ein Dreieck hat 3 Ecken, ein Quadrat und ein Rechteck haben 4, ein Fünfeck 5 und ein Sechseck 6.',
+          en: 'You recognize 2D shapes by their sharp corners! A triangle has 3 corners, a square and a rectangle each have 4, a pentagon 5, and a hexagon 6.',
         },
         example: {
           de: 'Dreieck = 3   |   Quadrat & Rechteck = 4   |   Fünfeck = 5   |   Sechseck = 6',
@@ -447,39 +446,47 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
       },
       {
         text: {
-          de: 'In einem Muster wiederholt sich eine feste Regel! Zum Beispiel: 2, 4, 6, 8, … — immer +2, also kommt 10!',
-          en: 'In a pattern, a steady rule repeats! For example: 2, 4, 6, 8, … — always +2, so next is 10!',
+          de: 'Spannender Trick: Jede eckige Figur hat genau so viele SEITEN wie Ecken! Und bei mehreren gleichen Figuren zählst du einfach alle Ecken zusammen — z.B. 2 Dreiecke = 3 + 3 = 6 Ecken!',
+          en: 'Cool trick: every polygon has the exact same number of SIDES as corners! And for several identical shapes, simply add their corners together — e.g. 2 triangles = 3 + 3 = 6 corners!',
         },
         example: {
-          de: '2, 4, 6, 8, ?  →  immer +2  →  10',
-          en: '2, 4, 6, 8, ?  →  always +2  →  10',
+          de: 'Fünfeck: 5 Ecken & 5 Seiten   |   2 Dreiecke = 3 + 3 = 6 Ecken',
+          en: 'Pentagon: 5 corners & 5 sides   |   2 triangles = 3 + 3 = 6 corners',
         },
-      },
-      {
-        text: {
-          de: 'Wie entdeckst du die Sprung-Größe? Ziehe zwei Nachbarzahlen voneinander ab! Bei 12, 19, 26 rechnest du 19 − 12 = 7 → immer +7, also 26 + 7 = 33!',
-          en: 'How do you find the step size? Subtract two neighboring numbers! For 12, 19, 26 compute 19 − 12 = 7 → always +7, so 26 + 7 = 33!',
-        },
-        example: {
-          de: '12, 19, 26, ?  →  19 − 12 = +7  →  26 + 7 = 33',
-          en: '12, 19, 26, ?  →  19 − 12 = +7  →  26 + 7 = 33',
-        },
+        diagram: { kind: 'shape-2d', shape: 'triangle', highlightCorners: true, sideLabel: '× 2' },
       },
     ],
     fairyCheckNote: {
-      de: 'Lumia tippt auf die Ecken: „Erst die Sprung-Regel entdecken, dann weiterhüpfen!“',
-      en: 'Lumia taps the corners: “Spot the step rule first, then hop to the next number!”',
+      de: 'Lumia tippt auf die Ecken: „Dreieck 3, Viereck 4, Fünfeck 5, Sechseck 6 — und genauso viele Seiten!“',
+      en: 'Lumia taps the corners: “Triangle 3, square 4, pentagon 5, hexagon 6 — and just as many sides!”',
     },
     generate(intensity: IntensityLevel) {
+      const allShapes = [
+        { de: 'Dreieck', dePl: 'Dreiecke', en: 'triangle', enPl: 'triangles', corners: 3, shape: 'triangle' as const },
+        { de: 'Quadrat', dePl: 'Quadrate', en: 'square', enPl: 'squares', corners: 4, shape: 'square' as const },
+        { de: 'Rechteck', dePl: 'Rechtecke', en: 'rectangle', enPl: 'rectangles', corners: 4, shape: 'rectangle' as const },
+        { de: 'Fünfeck', dePl: 'Fünfecke', en: 'pentagon', enPl: 'pentagons', corners: 5, shape: 'pentagon' as const },
+        { de: 'Sechseck', dePl: 'Sechsecke', en: 'hexagon', enPl: 'hexagons', corners: 6, shape: 'hexagon' as const },
+      ];
       if (intensity === -1) {
-        const shapes = [
-          { de: 'Dreieck', en: 'triangle', corners: 3, shape: 'triangle' as const },
-          { de: 'Quadrat', en: 'square', corners: 4, shape: 'square' as const },
-          { de: 'Rechteck', en: 'rectangle', corners: 4, shape: 'rectangle' as const },
-          { de: 'Fünfeck', en: 'pentagon', corners: 5, shape: 'pentagon' as const },
-          { de: 'Sechseck', en: 'hexagon', corners: 6, shape: 'hexagon' as const },
-        ];
-        const s = pickOne(shapes);
+        const s = pickOne(allShapes.slice(0, 3));
+        return {
+          prompt: {
+            de: `Wie viele Ecken hat ein ${s.de}?`,
+            en: `How many corners does a ${s.en} have?`,
+          },
+          expression: { de: `${s.de} → ?`, en: `${s.en} → ?` },
+          expected: { kind: 'integer', numberValue: s.corners },
+          hint: {
+            de: 'Zähle die leuchtenden Ecken der Figur!',
+            en: 'Count the glowing corners of the shape!',
+          },
+          diagram: { kind: 'shape-2d', shape: s.shape, highlightCorners: true },
+          expectedSeconds: 8,
+        };
+      }
+      if (intensity === 0) {
+        const s = pickOne(allShapes);
         return {
           prompt: {
             de: `Wie viele Ecken hat ein ${s.de}?`,
@@ -492,22 +499,159 @@ export const GRADE1_SPELLS: readonly SpellDef[] = [
             en: 'Count the corners of the shape (triangle = 3, square & rectangle = 4, pentagon = 5, hexagon = 6).',
           },
           diagram: { kind: 'shape-2d', shape: s.shape, highlightCorners: true },
-          expectedSeconds: 8,
+          expectedSeconds: 9,
         };
       }
-      const step = intensity === 0 ? pickOne([2, 3]) : intensity === 1 ? pickOne([3, 4, 5]) : pickOne([4, 6, 7]);
-      const start = randInt(1, intensity === 2 ? 12 : 6);
-      const seq = [start, start + step, start + 2 * step, start + 3 * step];
-      const ans = start + 4 * step;
+      if (intensity === 1) {
+        const s = pickOne(allShapes);
+        return {
+          prompt: {
+            de: `Wie viele gerade Seiten hat ein ${s.de}?`,
+            en: `How many straight sides does a ${s.en} have?`,
+          },
+          expression: { de: `${s.de} → ?`, en: `${s.en} → ?` },
+          expected: { kind: 'integer', numberValue: s.corners },
+          hint: {
+            de: 'Jede eckige Form hat genauso viele Seiten wie Ecken!',
+            en: 'Every polygon has the exact same number of sides as corners!',
+          },
+          diagram: { kind: 'shape-2d', shape: s.shape, highlightCorners: false },
+          expectedSeconds: 9,
+        };
+      }
+      // +2: Multiple identical shapes -> total corners!
+      const s = pickOne(allShapes);
+      const count = s.corners <= 4 ? pickOne([2, 3]) : 2;
       return {
-        prompt: { de: 'Setze das Muster fort! Welche Zahl fehlt?', en: 'Continue the pattern! What comes next?' },
-        expression: `${seq.join(', ')}, ?`,
-        expected: { kind: 'integer', numberValue: ans },
-        hint: {
-          de: `Wie viel kommt bei jedem Schritt dazu? Immer +${step}!`,
-          en: `How much is added each step? Always +${step}!`,
+        prompt: {
+          de: `Wie viele Ecken haben ${count} ${s.dePl} zusammen?`,
+          en: `How many corners do ${count} ${s.enPl} have altogether?`,
         },
-        expectedSeconds: 10,
+        expression: { de: `${count} × ${s.de} → ?`, en: `${count} × ${s.en} → ?` },
+        expected: { kind: 'integer', numberValue: count * s.corners },
+        hint: {
+          de: `Ein ${s.de} hat ${s.corners} Ecken → rechne ${Array(count).fill(s.corners).join(' + ')}!`,
+          en: `One ${s.en} has ${s.corners} corners → add ${Array(count).fill(s.corners).join(' + ')}!`,
+        },
+        diagram: { kind: 'shape-2d', shape: s.shape, highlightCorners: true, sideLabel: `× ${count}` },
+        expectedSeconds: 12,
+      };
+    },
+  },
+  {
+    id: 'g1-number-patterns',
+    grade: 1,
+    branch: 'arithmetic',
+    lehrplanRef: 'M1/2 LB 2.4',
+    requires: ['g1-add-10'],
+    trains: ['g1-add-10'],
+    name: { de: 'Zahlen-Spur', en: 'Number Trail' },
+    topic: { de: 'Kl. 1 · Zahlenmuster & Folgen fortsetzen', en: 'Gr. 1 · Number Patterns & Sequences' },
+    teacherName: TEACHERS.ollie.name,
+    teacherShop: TEACHERS.ollie.shop,
+    basePower: 5,
+    accentColor: '#56f5a8',
+    explanationCards: [
+      {
+        text: {
+          de: 'In einer Zahlenfolge wiederholt sich bei jedem Schritt dieselbe Sprung-Regel! Zum Beispiel: 2, 4, 6, 8, … — immer +2, also kommt 10!',
+          en: 'In a number trail, the exact same step rule repeats every hop! For example: 2, 4, 6, 8, … — always +2, so next is 10!',
+        },
+        example: {
+          de: '2, 4, 6, 8, ?   →   immer +2   →   10',
+          en: '2, 4, 6, 8, ?   →   always +2   →   10',
+        },
+      },
+      {
+        text: {
+          de: 'Wie entdeckst du die Sprung-Größe? Ziehe zwei Nachbarzahlen voneinander ab! Bei 12, 19, 26 rechnest du 19 − 12 = 7 → immer +7, also 26 + 7 = 33. Und werden die Zahlen kleiner, hüpfst du einfach rückwärts (z.B. immer −2)!',
+          en: 'How do you spot the step size? Subtract two neighboring numbers! For 12, 19, 26 compute 19 − 12 = 7 → always +7, so 26 + 7 = 33. If numbers shrink, simply hop backward (e.g. always −2)!',
+        },
+        example: {
+          de: '12, 19, 26, ?  →  +7  →  33   |   18, 16, 14, 12, ?  →  −2  →  10',
+          en: '12, 19, 26, ?  →  +7  →  33   |   18, 16, 14, 12, ?  →  −2  →  10',
+        },
+      },
+    ],
+    fairyCheckNote: {
+      de: 'Lumia hüpft von Stein zu Stein: „Erst die Sprung-Regel entdecken, dann einfach weiterhüpfen!“',
+      en: 'Lumia hops from stone to stone: “Spot the step rule first, then hop to the next number!”',
+    },
+    generate(intensity: IntensityLevel) {
+      if (intensity === -1) {
+        const step = pickOne([1, 2]);
+        const start = randInt(1, 6);
+        const seq = [start, start + step, start + 2 * step, start + 3 * step];
+        return {
+          prompt: { de: 'Setze die Zahlen-Spur fort! Welche Zahl fehlt?', en: 'Continue the number trail! What comes next?' },
+          expression: `${seq.join(', ')}, ?`,
+          expected: { kind: 'integer', numberValue: start + 4 * step },
+          hint: {
+            de: `Wie viel kommt bei jedem Schritt dazu? Immer +${step}!`,
+            en: `How much is added each step? Always +${step}!`,
+          },
+          expectedSeconds: 9,
+        };
+      }
+      if (intensity === 0) {
+        const step = pickOne([2, 3, 5]);
+        const start = randInt(1, 6);
+        const seq = [start, start + step, start + 2 * step, start + 3 * step];
+        return {
+          prompt: { de: 'Entdecke den Sprung und setze fort!', en: 'Spot the step and continue the pattern!' },
+          expression: `${seq.join(', ')}, ?`,
+          expected: { kind: 'integer', numberValue: start + 4 * step },
+          hint: {
+            de: `Immer +${step} weiterzählen!`,
+            en: `Keep adding +${step}!`,
+          },
+          expectedSeconds: 10,
+        };
+      }
+      if (intensity === 1) {
+        const step = pickOne([3, 4, 5, 6]);
+        const start = randInt(2, 10);
+        const seq = [start, start + step, start + 2 * step, start + 3 * step];
+        return {
+          prompt: { de: 'Welche Zahl gehört als Nächstes in die Reihe?', en: 'Which number comes next in the sequence?' },
+          expression: `${seq.join(', ')}, ?`,
+          expected: { kind: 'integer', numberValue: start + 4 * step },
+          hint: {
+            de: `Vergleiche zwei Nachbarn: Es wird immer +${step} größer!`,
+            en: `Compare two neighbors: each step adds +${step}!`,
+          },
+          expectedSeconds: 11,
+        };
+      }
+      // +2: Larger upward steps OR backward countdown patterns!
+      if (Math.random() < 0.5) {
+        const step = pickOne([2, 3, 4]);
+        const end = randInt(2, 8);
+        const start = end + 4 * step;
+        const seq = [start, start - step, start - 2 * step, start - 3 * step];
+        return {
+          prompt: { de: 'Rückwärts-Spur! Welche Zahl kommt als Nächstes?', en: 'Countdown trail! What number comes next?' },
+          expression: `${seq.join(', ')}, ?`,
+          expected: { kind: 'integer', numberValue: end },
+          hint: {
+            de: `Die Zahlen werden kleiner — ziehe immer ${step} ab!`,
+            en: `The numbers go down — keep subtracting ${step}!`,
+          },
+          expectedSeconds: 12,
+        };
+      }
+      const step = pickOne([4, 6, 7]);
+      const start = randInt(3, 12);
+      const seq = [start, start + step, start + 2 * step, start + 3 * step];
+      return {
+        prompt: { de: 'Knacke das Zahlenmuster! Welche Zahl fehlt?', en: 'Crack the number pattern! What comes next?' },
+        expression: `${seq.join(', ')}, ?`,
+        expected: { kind: 'integer', numberValue: start + 4 * step },
+        hint: {
+          de: `Bei jedem Schritt kommt +${step} dazu!`,
+          en: `Each step adds +${step}!`,
+        },
+        expectedSeconds: 12,
       };
     },
   },

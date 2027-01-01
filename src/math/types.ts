@@ -109,7 +109,7 @@ export type VisualDiagram =
       knownLabel: string;
       askLabel: string;
     }
-  | { kind: 'angle-arc'; total: 180 | 360; knownDeg: number }
+  | { kind: 'angle-arc'; total: 90 | 180 | 360; knownDeg: number }
   | {
       kind: 'polygon-area';
       shape: 'parallelogram' | 'triangle' | 'trapezoid';

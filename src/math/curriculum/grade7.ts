@@ -298,7 +298,7 @@ export const GRADE7_SPELLS: readonly SpellDef[] = [
     grade: 7,
     branch: 'geometry',
     lehrplanRef: 'M7 LB 2',
-    requires: ['g6-area-tri-para', 'g5-angles-circles'],
+    requires: ['g6-area-tri-para', 'g5-angle-arc'],
     name: { de: 'Winkel-Prisma', en: 'Angle Prism' },
     topic: { de: 'Kl. 7 · Winkelsumme im Dreieck & Gleichschenklige', en: 'Gr. 7 · Triangle Angle Sum (180°)' },
     teacherName: TEACHERS.silas.name,

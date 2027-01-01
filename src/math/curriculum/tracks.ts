@@ -25,7 +25,7 @@ export interface SkillTrackDef {
 }
 
 /**
- * 11 coherent, 1-dimensional Skill-Ladder Tracks covering 100% of all 59 LehrplanPLUS spells.
+ * 11 coherent, 1-dimensional Skill-Ladder Tracks covering 100% of all 66 LehrplanPLUS spells.
  * Each track has its own independent adaptive skill estimate, Mastery Rank, and seamless
  * `− / +` power stepping across rungs — with zero jarring topic jumps!
  */
@@ -53,6 +53,7 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
       'g1-add-10',
       'g1-sub-10',
       'g1-compare',
+      'g1-number-patterns',
       'g1-bridge-10',
       'g1-double-half',
       'g2-add-100',
@@ -99,6 +100,7 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
       'g5-int-mult-div',
       'g5-powers',
       'g5-primes-counting',
+      'g5-prime-factors',
     ],
   },
   {
@@ -115,7 +117,7 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
     name: { de: 'Komma & Prozent', en: 'Decimals & Percent' },
     spellName: { de: 'Prozent-Strahl', en: 'Percent Pulse' },
     color: '#34d399',
-    spellIds: ['g6-decimals', 'g6-frac-decimal', 'g6-percent', 'g7-percent-applied'],
+    spellIds: ['g6-decimals', 'g6-frac-decimal', 'g6-signed-decimals', 'g6-percent', 'g7-percent-applied'],
   },
   {
     id: 'area-vol',
@@ -128,6 +130,7 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
       'g2-tiling-area',
       'g3-solids-3d',
       'g4-area-perim',
+      'g5-surface-area',
       'g6-area-tri-para',
       'g6-trapezoid-comp',
       'g6-volume',
@@ -142,6 +145,7 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
     spellIds: [
       'g3-symmetry-grid',
       'g5-angles-circles',
+      'g5-angle-arc',
       'g5-coords-geom',
       'g7-angles',
       'g7-parallel-angles',
@@ -173,7 +177,9 @@ export const SKILL_TRACKS: readonly SkillTrackDef[] = [
     color: '#a78bfa',
     spellIds: [
       'g2-dice-tally',
+      'g2-marble-chance',
       'g4-charts-chance',
+      'g4-spinner-chance',
       'g6-data-relfreq',
       'g7-stats-median',
       'g7-boxplots-mode',

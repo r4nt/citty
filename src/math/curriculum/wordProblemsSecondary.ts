@@ -222,9 +222,9 @@ export const SECONDARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
   },
 
   'g5-primes-counting': (intensity) => {
-    if (intensity === -1) {
-      const hats = randInt(2, 4);
-      const scarves = randInt(2, 5);
+    if (intensity <= 0) {
+      const hats = intensity === -1 ? randInt(2, 4) : randInt(4, 7);
+      const scarves = intensity === -1 ? randInt(2, 5) : randInt(3, 8);
       return {
         riddleStyle: 'word-problem',
         prompt: {
@@ -237,36 +237,75 @@ export const SECONDARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
         expectedSeconds: 13,
       };
     }
-    if (intensity === 0) {
-      const hats = randInt(2, 4);
-      const coats = randInt(2, 3);
-      const boots = randInt(2, 3);
-      return {
-        riddleStyle: 'word-problem',
-        prompt: {
-          de: `Für das Mondfest wählt dein Kätzchen bei Pip aus ${hats} Hüten, ${coats} Umhängen und ${boots} Paar Stiefeln ein komplettes Outfit aus. Wie viele verschiedene Outfits sind möglich?`,
-          en: `For the Moon Festival, your kitten picks a complete outfit at Pip’s Boutique from ${hats} hats, ${coats} cloaks, and ${boots} pairs of boots. How many different outfits are possible?`,
-        },
-        expression: '',
-        expected: { kind: 'integer', numberValue: hats * coats * boots },
-        hint: { de: `Multipliziere alle Möglichkeiten: ${hats} · ${coats} · ${boots}!`, en: `Multiply all choices: ${hats} × ${coats} × ${boots}!` },
-        expectedSeconds: 15,
-      };
-    }
-    const p1 = pickOne([2, 3]);
-    const p2 = pickOne([3, 5]);
-    const p3 = pickOne(intensity === 1 ? [5, 7] : [7, 11]);
-    const total = p1 * p2 * p3;
+    const hats = intensity === 1 ? randInt(2, 4) : randInt(3, 6);
+    const coats = intensity === 1 ? randInt(2, 4) : randInt(3, 5);
+    const boots = intensity === 1 ? randInt(2, 3) : randInt(2, 4);
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Mortimers Runenschloss öffnet sich durch die Primfaktor-Zerlegung von ${total}! Zwei der drei Primfaktoren kennt Lumia schon: ${p1} und ${p2}. Wie lautet der dritte geheime Primfaktor?`,
-        en: `Mortimer’s rune lock opens with the prime factorization of ${total}! Lumia already found two of the three prime factors: ${p1} and ${p2}. What is the third secret prime factor?`,
+        de: `Für das Mondfest wählt dein Kätzchen bei Pip aus ${hats} Hüten, ${coats} Umhängen und ${boots} Paar Stiefeln ein komplettes Outfit aus. Wie viele verschiedene Outfits sind möglich?`,
+        en: `For the Moon Festival, your kitten picks a complete outfit at Pip’s Boutique from ${hats} hats, ${coats} cloaks, and ${boots} pairs of boots. How many different outfits are possible?`,
       },
       expression: '',
-      expected: { kind: 'integer', numberValue: p3 },
-      hint: { de: `${p1} · ${p2} = ${p1 * p2}. Teile ${total} durch ${p1 * p2}!`, en: `${p1} × ${p2} = ${p1 * p2}. Divide ${total} by ${p1 * p2}!` },
-      expectedSeconds: 17,
+      expected: { kind: 'integer', numberValue: hats * coats * boots },
+      hint: { de: `Multipliziere alle Möglichkeiten: ${hats} · ${coats} · ${boots}!`, en: `Multiply all choices: ${hats} × ${coats} × ${boots}!` },
+      expectedSeconds: 16,
+    };
+  },
+
+  'g5-prime-factors': (intensity) => {
+    if (intensity === -1) {
+      const p1 = pickOne([2, 3, 5]);
+      const p2 = pickOne(p1 === 5 ? [5, 7, 11] : [3, 5, 7, 11]);
+      const total = p1 * p2;
+      return {
+        riddleStyle: 'word-problem',
+        prompt: {
+          de: `Mortimers kleines Runenschloss öffnet sich mit den zwei Primfaktoren von ${total}! Den ersten Primfaktor kennt Lumia schon: ${p1}. Wie lautet der zweite Primfaktor?`,
+          en: `Mortimer’s small rune lock opens with the two prime factors of ${total}! Lumia already knows the first prime factor: ${p1}. What is the second prime factor?`,
+        },
+        expression: '',
+        expected: { kind: 'integer', numberValue: p2 },
+        hint: { de: `Teile ${total} durch ${p1}!`, en: `Divide ${total} by ${p1}!` },
+        expectedSeconds: 13,
+      };
+    }
+    if (intensity <= 1) {
+      const p1 = pickOne([2, 3]);
+      const p2 = pickOne([3, 5]);
+      const p3 = pickOne(intensity === 0 ? [3, 5, 7] : [7, 11, 13]);
+      const total = p1 * p2 * p3;
+      return {
+        riddleStyle: 'word-problem',
+        prompt: {
+          de: `Mortimers Runenschloss öffnet sich durch die Primfaktor-Zerlegung von ${total}! Zwei der drei Primfaktoren kennt Lumia schon: ${p1} und ${p2}. Wie lautet der dritte geheime Primfaktor?`,
+          en: `Mortimer’s rune lock opens with the prime factorization of ${total}! Lumia already found two of the three prime factors: ${p1} and ${p2}. What is the third secret prime factor?`,
+        },
+        expression: '',
+        expected: { kind: 'integer', numberValue: p3 },
+        hint: { de: `${p1} · ${p2} = ${p1 * p2}. Teile ${total} durch ${p1 * p2}!`, en: `${p1} × ${p2} = ${p1 * p2}. Divide ${total} by ${p1 * p2}!` },
+        expectedSeconds: 17,
+      };
+    }
+    const [p1, p2, p3, p4] = pickOne<[number, number, number, number]>([
+      [2, 2, 3, 5],
+      [2, 2, 3, 7],
+      [2, 2, 3, 11],
+      [2, 3, 3, 5],
+      [2, 3, 3, 7],
+    ]);
+    const prefix = p1 * p2 * p3;
+    const total = prefix * p4;
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Das Schatzgewölbe verlangt alle vier Primfaktoren von ${total}! Drei davon hat Lumia schon geknackt: ${p1}, ${p2} und ${p3}. Wie lautet der vierte geheime Primfaktor?`,
+        en: `The treasure vault requires all four prime factors of ${total}! Lumia already cracked three of them: ${p1}, ${p2}, and ${p3}. What is the fourth secret prime factor?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: p4 },
+      hint: { de: `${p1} · ${p2} · ${p3} = ${prefix}. Teile ${total} durch ${prefix}!`, en: `${p1} × ${p2} × ${p3} = ${prefix}. Divide ${total} by ${prefix}!` },
+      expectedSeconds: 19,
     };
   },
 
@@ -307,11 +346,30 @@ export const SECONDARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
         expression: '',
         expected: { kind: 'integer', numberValue: dist },
         hint: { de: `Beide haben dasselbe y — rechne den Abstand zwischen ${x1} und ${x2}!`, en: `Both share the same y — find the distance from ${x1} to ${x2}!` },
+        diagram: { kind: 'coord-plane', x1, y1: y, x2, y2: y },
         expectedSeconds: 15,
       };
     }
-    if (intensity === 1) {
-      const a = randInt(2, 6);
+    const x = intensity === 1 ? randInt(-3, 4) : -randInt(2, 5);
+    const y1 = intensity === 1 ? -randInt(2, 5) : -randInt(6, 9);
+    const y2 = intensity === 1 ? randInt(2, 6) : randInt(2, 5);
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Auf der Sternenkarte des Hafens ankert Kapitän Vander bei A(${x} | ${y1}), und der Leuchtturm steht genau senkrecht darüber bei B(${x} | ${y2}). Wie viele Einheiten liegt der Leuchtturm entfernt?`,
+        en: `On the harbor star-map, Captain Vander anchors at A(${x} | ${y1}) and the lighthouse rises straight north at B(${x} | ${y2}). How many units away is the lighthouse?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: y2 - y1 },
+      hint: { de: `Beide haben dasselbe x — rechne ${y2} − (${y1}) = ${y2} + ${Math.abs(y1)}!`, en: `Both share the same x — compute ${y2} − (${y1}) = ${y2} + ${Math.abs(y1)}!` },
+      diagram: { kind: 'coord-plane', x1: x, y1, x2: x, y2 },
+      expectedSeconds: 16,
+    };
+  },
+
+  'g5-surface-area': (intensity) => {
+    if (intensity <= 0) {
+      const a = intensity === -1 ? randInt(2, 4) : randInt(4, 7);
       return {
         riddleStyle: 'word-problem',
         prompt: {
@@ -321,12 +379,13 @@ export const SECONDARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
         expression: '',
         expected: { kind: 'integer', numberValue: 6 * a * a, unit: 'cm²' },
         hint: { de: `Eine Seite hat ${a} · ${a} = ${a * a} cm². Ein Würfel hat 6 gleiche Seiten!`, en: `One face is ${a} × ${a} = ${a * a} cm². A cube has 6 equal faces!` },
-        expectedSeconds: 17,
+        diagram: { kind: 'solid-3d', solid: 'cube', dimA: `${a} cm` },
+        expectedSeconds: 16,
       };
     }
-    const a = randInt(2, 5);
-    const b = randInt(2, 5);
-    const c = randInt(2, 4);
+    const a = intensity === 1 ? randInt(2, 4) : randInt(3, 6);
+    const b = intensity === 1 ? randInt(2, 4) : randInt(2, 5);
+    const c = intensity === 1 ? randInt(2, 3) : randInt(2, 5);
     const surf = 2 * (a * b + a * c + b * c);
     return {
       riddleStyle: 'word-problem',
@@ -337,7 +396,8 @@ export const SECONDARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
       expression: '',
       expected: { kind: 'integer', numberValue: surf, unit: 'cm²' },
       hint: { de: `Addiere die 3 Seitenpaare (${a * b} + ${a * c} + ${b * c}) und nimm das Ergebnis mal 2!`, en: `Add the 3 face pairs (${a * b} + ${a * c} + ${b * c}), then double it!` },
-      expectedSeconds: 22,
+      diagram: { kind: 'solid-3d', solid: 'cuboid', dimA: `${a} cm`, dimB: `${b} cm`, dimC: `${c} cm` },
+      expectedSeconds: 21,
     };
   },
 
@@ -383,8 +443,8 @@ export const SECONDARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
   },
 
   'g5-angles-circles': (intensity) => {
-    if (intensity === -1) {
-      const r = randInt(4, 15);
+    if (intensity === -1 || intensity === 1) {
+      const r = intensity === -1 ? randInt(4, 14) : randInt(16, 38);
       return {
         riddleStyle: 'word-problem',
         prompt: {
@@ -394,39 +454,58 @@ export const SECONDARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
         expression: '',
         expected: { kind: 'integer', numberValue: r * 2, unit: 'm' },
         hint: { de: `Durchmesser = zweimal Radius (${r} · 2)!`, en: `Diameter = twice the radius (${r} × 2)!` },
+        diagram: { kind: 'circle-measure', show: 'radius', knownLabel: `r = ${r} m`, askLabel: 'd = ? m' },
         expectedSeconds: 12,
       };
     }
-    if (intensity === 0) {
-      const r = randInt(5, 18);
-      const d = r * 2;
+    const r = intensity === 0 ? randInt(5, 18) : randInt(24, 62);
+    const d = r * 2;
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Kapitän Vanders rundes Steuerrad hat einen Durchmesser von ${d} cm. Wie lang ist eine einzelne Speiche vom Mittelpunkt bis zum Rand (der Radius)?`,
+        en: `Captain Vander’s round ship wheel has a diameter of ${d} cm. How long is one spoke from the center hub to the rim (the radius)?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: r, unit: 'cm' },
+      hint: { de: `Der Radius ist genau die Hälfte des Durchmessers (${d} : 2)!`, en: `Radius is half the diameter (${d} ÷ 2)!` },
+      diagram: { kind: 'circle-measure', show: 'diameter', knownLabel: `d = ${d} cm`, askLabel: 'r = ? cm' },
+      expectedSeconds: 13,
+    };
+  },
+
+  'g5-angle-arc': (intensity) => {
+    if (intensity === -1) {
+      const a = randInt(3, 14) * 5;
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Kapitän Vanders rundes Steuerrad hat einen Durchmesser von ${d} cm. Wie lang ist eine einzelne Speiche vom Mittelpunkt bis zum Rand (der Radius)?`,
-          en: `Captain Vander’s round ship wheel has a diameter of ${d} cm. How long is one spoke from the center hub to the rim (the radius)?`,
+          de: `In Silas’ Schmiede bildet ein Dachbalken einen exakten rechten Winkel (90°). Ein schräger Lichtstrahl teilt die Ecke bei ${a}° — wie viel Grad hat der restliche Winkel?`,
+          en: `In Silas’s forge, a wooden corner beam forms an exact right angle (90°). A beam of lantern light splits it at ${a}° — how many degrees is the remaining angle?`,
         },
         expression: '',
-        expected: { kind: 'integer', numberValue: r, unit: 'cm' },
-        hint: { de: `Der Radius ist genau die Hälfte des Durchmessers (${d} : 2)!`, en: `Radius is half the diameter (${d} ÷ 2)!` },
+        expected: { kind: 'integer', numberValue: 90 - a, unit: '°' },
+        hint: { de: `Ein rechter Winkel hat 90° → 90° − ${a}°!`, en: `A right angle is 90° → 90° − ${a}°!` },
+        diagram: { kind: 'angle-arc', total: 90, knownDeg: a },
         expectedSeconds: 13,
       };
     }
-    if (intensity === 1) {
-      const hours = pickOne([2, 3, 4, 5, 6, 7]);
+    if (intensity === 0) {
+      const a = randInt(6, 29) * 5;
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Die große Mond-Uhr über dem Burgplatz teilt den Vollkreis (360°) in 12 gleich große Stunden. Welchen Winkel überstreicht der goldene Stundenzeiger während einer ${hours}-stündigen Nachtwache?`,
-          en: `The grand Moon-Clock above Citadel Square splits a full 360° circle into 12 equal hours. How many degrees does the golden hour hand sweep during a ${hours}-hour night watch?`,
+          de: `Auf der geraden Steinbrücke am Hafen (gestreckter Winkel = 180°) zweigt ein kleiner Steg im Winkel von ${a}° ab. Wie groß ist der Nachbarwinkel auf der anderen Seite des Stegs?`,
+          en: `Along the straight stone harbor bridge (straight angle = 180°), a wooden pier branches off at ${a}°. How many degrees is the neighboring angle on the other side?`,
         },
         expression: '',
-        expected: { kind: 'integer', numberValue: hours * 30, unit: '°' },
-        hint: { de: `1 Stunde = 360° : 12 = 30°. Rechne dann ${hours} · 30°!`, en: `1 hour = 360° ÷ 12 = 30°. Then multiply ${hours} × 30°!` },
-        expectedSeconds: 16,
+        expected: { kind: 'integer', numberValue: 180 - a, unit: '°' },
+        hint: { de: `Auf einer Geraden liegen 180° → 180° − ${a}°!`, en: `A straight line is 180° → 180° − ${a}°!` },
+        diagram: { kind: 'angle-arc', total: 180, knownDeg: a },
+        expectedSeconds: 14,
       };
     }
-    const lit = randInt(65, 225);
+    const lit = intensity === 1 ? randInt(7, 25) * 10 : randInt(65, 255);
     return {
       riddleStyle: 'word-problem',
       prompt: {
@@ -436,6 +515,7 @@ export const SECONDARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
       expression: '',
       expected: { kind: 'integer', numberValue: 360 - lit, unit: '°' },
       hint: { de: `Ein Vollkreis hat 360° → 360° − ${lit}°!`, en: `A full circle is 360° → 360° − ${lit}°!` },
+      diagram: { kind: 'angle-arc', total: 360, knownDeg: lit },
       expectedSeconds: 15,
     };
   },
@@ -843,51 +923,94 @@ export const SECONDARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
   },
 
   'g6-frac-decimal': (intensity) => {
-    if (intensity <= 0) {
-      const table: [string, number][] =
-        intensity === -1
+    const table: [string, number][] =
+      intensity === -1
+        ? [
+            ['1/2', 0.5],
+            ['1/4', 0.25],
+            ['3/4', 0.75],
+          ]
+        : intensity === 0
           ? [
-              ['1/2', 0.5],
-              ['1/4', 0.25],
-              ['3/4', 0.75],
-            ]
-          : [
               ['1/5', 0.2],
               ['2/5', 0.4],
               ['3/5', 0.6],
-              ['1/8', 0.125],
-            ];
-      const [frac, dec] = pickOne(table);
-      return {
-        riddleStyle: 'word-problem',
-        prompt: {
-          de: `Morgannas altes Trankbuch sagt „${frac} Liter Mondtau“, doch ihre neue digitale Waage zeigt Dezimalzahlen an! Welche Kommazahl muss Morganna abwiegen?`,
-          en: `Morganna’s old spellbook calls for “${frac} Liter of moon-dew”, but her modern crystal scale reads decimals! What decimal amount should she pour?`,
-        },
-        expression: '',
-        expected: { kind: 'decimal', numberValue: dec, unit: 'L' },
-        hint: { de: `Wandle ${frac} in Zehntel, Hundertstel oder Tausendstel um!`, en: `Convert ${frac} into tenths, hundredths, or thousandths!` },
-        expectedSeconds: 14,
-      };
-    }
-    const a = pickOne(intensity === 1 ? [0.25, 0.5, 0.75] : [0.2, 0.4, 0.75, 1.25]);
-    const fracPairs: [string, number][] = [
-      ['1/2', 0.5],
-      ['1/4', 0.25],
-      ['3/4', 0.75],
-      ['1/5', 0.2],
-    ];
-    const [fStr, fVal] = pickOne(fracPairs);
-    const total = Math.round((a + fVal) * 100) / 100;
+              ['3/20', 0.15],
+            ]
+          : intensity === 1
+            ? [
+                ['1/8', 0.125],
+                ['3/8', 0.375],
+                ['5/8', 0.625],
+                ['7/25', 0.28],
+              ]
+            : [
+                ['5/4', 1.25],
+                ['7/4', 1.75],
+                ['6/5', 1.2],
+                ['9/8', 1.125],
+              ];
+    const [frac, dec] = pickOne(table);
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `In Barnabas’ Kessel sind schon ${a} Liter Apfelsaft, und Lumia gießt noch ${fStr} Liter dazu! Wie viel Liter sind jetzt als Kommazahl im Kessel?`,
-        en: `Barnabas’s cauldron already holds ${a} Liters of apple cider, and Lumia pours in ${fStr} Liter more! How many Liters (as a decimal) are in the cauldron now?`,
+        de: `Morgannas altes Trankbuch sagt „${frac} Liter Mondtau“, doch ihre neue digitale Waage zeigt Dezimalzahlen an! Welche Kommazahl muss Morganna abwiegen?`,
+        en: `Morganna’s old spellbook calls for “${frac} Liter of moon-dew”, but her modern crystal scale reads decimals! What decimal amount should she pour?`,
       },
       expression: '',
-      expected: { kind: 'decimal', numberValue: total, unit: 'L' },
-      hint: { de: `Wandle erst ${fStr} in ${fVal} um, dann addiere ${a} + ${fVal}!`, en: `Convert ${fStr} to ${fVal} first, then add ${a} + ${fVal}!` },
+      expected: { kind: 'decimal', numberValue: dec, unit: 'L' },
+      hint: { de: `Wandle ${frac} in Zehntel, Hundertstel oder Tausendstel um!`, en: `Convert ${frac} into tenths, hundredths, or thousandths!` },
+      expectedSeconds: intensity <= 0 ? 14 : 17,
+    };
+  },
+
+  'g6-signed-decimals': (intensity) => {
+    const fmtDe = (n: number) => String(n).replace('-', '−').replace('.', ',');
+    const fmtEn = (n: number) => String(n).replace('-', '−');
+    if (intensity <= 0) {
+      const start = intensity === -1 ? -pickOne([0.5, 1.0, 1.5]) : -pickOne([0.75, 1.25, 1.5]);
+      const rise = intensity === -1 ? pickOne([2.0, 2.5, 3.0]) : pickOne([2.0, 2.25, 2.75]);
+      const end = Math.round((start + rise) * 100) / 100;
+      return {
+        riddleStyle: 'word-problem',
+        prompt: {
+          de: `In der Frostnacht zeigt Ollies Thermometer am Turm ${fmtDe(start)} °C an. Am Morgen erwärmt die Sonne die Altstadt um ${fmtDe(rise)} °C! Welche Temperatur zeigt das Thermometer jetzt?`,
+          en: `During a frosty night, Ollie’s tower thermometer reads ${fmtEn(start)} °C. In the morning, sunlight warms Old Town by ${fmtEn(rise)} °C! What temperature does it show now?`,
+        },
+        expression: '',
+        expected: { kind: 'decimal', numberValue: end, allowNegative: true, unit: '°C' },
+        hint: { de: `Springe erst von ${fmtDe(start)} °C bis 0 °C, dann den Rest ins Plus!`, en: `Hop from ${fmtEn(start)} °C up to 0 °C first, then continue into positive degrees!` },
+        expectedSeconds: 16,
+      };
+    }
+    if (intensity === 1) {
+      const start = -pickOne([2.25, 2.5, 3.25, 3.5]);
+      const rise = pickOne([0.5, 0.75, 1.25, 1.5]);
+      const end = Math.round((start + rise) * 100) / 100;
+      return {
+        riddleStyle: 'word-problem',
+        prompt: {
+          de: `Im Eiskeller unter der Hexenhütte herrschen frostige ${fmtDe(start)} °C. Griseldas Kessel erwärmt den Raum um ${fmtDe(rise)} °C — es bleibt aber unter Null! Welche Temperatur herrscht jetzt?`,
+          en: `Down in the ice cellar under the Witch’s Hut it is a chilly ${fmtEn(start)} °C. Griselda’s cauldron warms the cellar by ${fmtEn(rise)} °C — still below zero! What is the temperature now?`,
+        },
+        expression: '',
+        expected: { kind: 'decimal', numberValue: end, allowNegative: true, unit: '°C' },
+        hint: { de: `Starte bei ${fmtDe(start)} und gehe ${fmtDe(rise)} nach rechts — du bleibst im Minus!`, en: `Start at ${fmtEn(start)} and move ${fmtEn(rise)} right — you stay negative!` },
+        expectedSeconds: 17,
+      };
+    }
+    const start = pickOne([-0.5, -1.25, 0.5, 0.75]);
+    const drop = pickOne([1.25, 1.5, 2.25]);
+    const end = Math.round((start - drop) * 100) / 100;
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Bei Sonnenuntergang misst Lumia im Schattenwald ${fmtDe(start)} °C. Ein eisiger Nachtwind lässt die Temperatur um ${fmtDe(drop)} °C fallen! Wie kalt ist es danach?`,
+        en: `At sunset, Lumia measures ${fmtEn(start)} °C in Shadow Woods. An icy night wind drops the temperature by ${fmtEn(drop)} °C! How cold is it afterward?`,
+      },
+      expression: '',
+      expected: { kind: 'decimal', numberValue: end, allowNegative: true, unit: '°C' },
+      hint: { de: `Starte bei ${fmtDe(start)} und gehe ${fmtDe(drop)} nach links (Minus)!`, en: `Start at ${fmtEn(start)} and move ${fmtEn(drop)} to the left (minus)!` },
       expectedSeconds: 18,
     };
   },

@@ -692,13 +692,18 @@ export function renderDiagramSVG(diagram: VisualDiagram, lang: Lang): string {
     const ay = mapY(y1);
     const bx = mapX(x2);
     const by = mapY(y2);
+    const isVertical = x1 === x2;
+    const distLabelX = isVertical ? ax + 28 : (ax + bx) / 2;
+    const distLabelY = isVertical ? (ay + by) / 2 + 4 : ay + 15;
+    const labelAY = isVertical && y1 < y2 ? ay + 15 : ay - 9;
+    const labelBY = isVertical && y2 < y1 ? by + 15 : by - 9;
     parts.push(
       `<line x1="${ax.toFixed(1)}" y1="${ay.toFixed(1)}" x2="${bx.toFixed(1)}" y2="${by.toFixed(1)}" stroke="#62ffd0" stroke-width="3" stroke-dasharray="5 3"/>`,
       `<circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="5" fill="#ffb347"/>`,
       `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="5" fill="#c578ff"/>`,
-      `<text x="${ax.toFixed(1)}" y="${(ay - 9).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="800">${esc(labelA ?? `A(${x1}|${y1})`)}</text>`,
-      `<text x="${bx.toFixed(1)}" y="${(by - 9).toFixed(1)}" text-anchor="middle" fill="#e9d5ff" font-size="10.5" font-weight="800">${esc(labelB ?? `B(${x2}|${y2})`)}</text>`,
-      `<text x="${((ax + bx) / 2).toFixed(1)}" y="${(ay + 15).toFixed(1)}" text-anchor="middle" fill="#62ffd0" font-size="11" font-weight="900">|AB| = ?</text>`,
+      `<text x="${ax.toFixed(1)}" y="${labelAY.toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="10.5" font-weight="800">${esc(labelA ?? `A(${x1}|${y1})`)}</text>`,
+      `<text x="${bx.toFixed(1)}" y="${labelBY.toFixed(1)}" text-anchor="middle" fill="#e9d5ff" font-size="10.5" font-weight="800">${esc(labelB ?? `B(${x2}|${y2})`)}</text>`,
+      `<text x="${distLabelX.toFixed(1)}" y="${distLabelY.toFixed(1)}" text-anchor="middle" fill="#62ffd0" font-size="11" font-weight="900">|AB| = ?</text>`,
     );
     return `<svg class="math-diagram-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Coordinate plane">${parts.join('')}</svg>`;
   }
@@ -731,6 +736,29 @@ export function renderDiagramSVG(diagram: VisualDiagram, lang: Lang): string {
 
   if (diagram.kind === 'angle-arc') {
     const { total, knownDeg } = diagram;
+    if (total === 90) {
+      const cx = 96;
+      const cy = 96;
+      const r = 74;
+      const rad = (knownDeg * Math.PI) / 180;
+      const rx = cx + Math.cos(rad) * r;
+      const ry = cy - Math.sin(rad) * r;
+      const ar = 40;
+      const ax = cx + Math.cos(rad) * ar;
+      const ay = cy - Math.sin(rad) * ar;
+      return `<svg class="math-diagram-svg" viewBox="0 0 280 116" role="img" aria-label="Right angle 90 degrees">
+        <path d="M ${cx} ${cy} L ${cx + ar} ${cy} A ${ar} ${ar} 0 0 0 ${ax.toFixed(1)} ${ay.toFixed(1)} Z" fill="rgba(255,179,71,0.32)" stroke="#ffb347" stroke-width="1.8"/>
+        <path d="M ${cx} ${cy} L ${ax.toFixed(1)} ${ay.toFixed(1)} A ${ar} ${ar} 0 0 0 ${cx} ${cy - ar} Z" fill="rgba(98,255,208,0.2)" stroke="#62ffd0" stroke-width="1.8" stroke-dasharray="3 2"/>
+        <rect x="${cx}" y="${cy - 14}" width="14" height="14" fill="none" stroke="#94a3b8" stroke-width="1.4"/>
+        <line x1="${cx}" y1="${cy}" x2="${cx + r + 16}" y2="${cy}" stroke="#cbd5e1" stroke-width="2.6" stroke-linecap="round"/>
+        <line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - r - 8}" stroke="#cbd5e1" stroke-width="2.6" stroke-linecap="round"/>
+        <line x1="${cx}" y1="${cy}" x2="${rx.toFixed(1)}" y2="${ry.toFixed(1)}" stroke="#ffd25a" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="${cx}" cy="${cy}" r="3.5" fill="#f8fafc"/>
+        <text x="${(cx + Math.cos(rad / 2) * 58).toFixed(1)}" y="${(cy - Math.sin(rad / 2) * 54).toFixed(1)}" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="900">${knownDeg}°</text>
+        <text x="${(cx + Math.cos((rad + Math.PI / 2) / 2) * 58).toFixed(1)}" y="${(cy - Math.sin((rad + Math.PI / 2) / 2) * 56).toFixed(1)}" text-anchor="middle" fill="#62ffd0" font-size="12.5" font-weight="900">?°</text>
+        <text x="218" y="64" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="800">90°</text>
+      </svg>`;
+    }
     if (total === 180) {
       const cx = 140;
       const cy = 92;

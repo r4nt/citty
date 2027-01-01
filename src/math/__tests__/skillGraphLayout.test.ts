@@ -3,7 +3,7 @@ import { CURRICULUM_SPELLS } from '../curriculum';
 import { computeSkillGraphLayout } from '../../ui/skillGraphView';
 
 describe('Top-Down RPG Skill Tree Layout', () => {
-  it('places all 59 spells top-down (Grade 1 -> Grade 7) inside canvas bounds with ZERO overlaps and strictly downward edges', () => {
+  it('places all 66 spells top-down (Grade 1 -> Grade 7) inside canvas bounds with ZERO overlaps and strictly downward edges', () => {
     const layout = computeSkillGraphLayout(CURRICULUM_SPELLS);
     expect(layout.nodes.length).toBe(CURRICULUM_SPELLS.length);
     expect(layout.edges.length).toBeGreaterThan(40);

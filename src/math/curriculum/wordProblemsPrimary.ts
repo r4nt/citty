@@ -310,8 +310,8 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
   'g1-shapes-patterns': (intensity) => {
     if (intensity === -1) {
       const shapes = [
-        { de: 'dreieckiges Runenschild', en: 'triangular rune shield', corners: 3 },
-        { de: 'quadratisches Laternenfenster', en: 'square lantern window', corners: 4 },
+        { de: 'dreieckiges Runenschild', en: 'triangular rune shield', corners: 3, shape: 'triangle' as const },
+        { de: 'quadratisches Laternenfenster', en: 'square lantern window', corners: 4, shape: 'square' as const },
       ];
       const sh = pickOne(shapes);
       return {
@@ -322,40 +322,49 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
         },
         expression: '',
         expected: { kind: 'integer', numberValue: sh.corners },
-        hint: { de: `Zähle die Ecken dieser Form!`, en: `Count the corners of that shape!` },
+        hint: { de: 'Zähle die Ecken dieser Form!', en: 'Count the corners of that shape!' },
+        diagram: { kind: 'shape-2d', shape: sh.shape, highlightCorners: true },
         expectedSeconds: 10,
       };
     }
     if (intensity === 0) {
-      const start = randInt(1, 5);
-      const step = 2;
-      const seq = [start, start + step, start + 2 * step, start + 3 * step];
+      const shapes = [
+        { de: 'fünfeckiges Hexen-Amulett', en: 'pentagon witch amulet', corners: 5, shape: 'pentagon' as const },
+        { de: 'sechseckiges Kristall-Fenster', en: 'hexagon crystal window', corners: 6, shape: 'hexagon' as const },
+        { de: 'rechteckiges Buchschild', en: 'rectangular book plaque', corners: 4, shape: 'rectangle' as const },
+      ];
+      const sh = pickOne(shapes);
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Entlang des Waldwegs leuchten Trittsteine mit einem Zaubermuster: ${seq.join(', ')} … Welche Zahl steht auf dem nächsten Trittstein?`,
-          en: `Stepping stones along the forest path glow in a magic pattern: ${seq.join(', ')} … What number belongs on the next stone?`,
+          de: `Ollie bastelt ein ${sh.de} für den Laternen-Turm und klebt an jede Ecke einen kleinen Stern. Wie viele Sterne klebt Ollie?`,
+          en: `Ollie crafts a ${sh.en} for the Lantern Tower and sticks one tiny star on each corner. How many stars does Ollie stick?`,
         },
         expression: '',
-        expected: { kind: 'integer', numberValue: start + 4 * step },
-        hint: { de: `Es wird jedes Mal +${step} größer!`, en: `Each stone grows by +${step}!` },
-        expectedSeconds: 12,
+        expected: { kind: 'integer', numberValue: sh.corners },
+        hint: { de: 'Zähle die leuchtenden Ecken der Figur!', en: 'Count the glowing corners on the shape!' },
+        diagram: { kind: 'shape-2d', shape: sh.shape, highlightCorners: true },
+        expectedSeconds: 11,
       };
     }
     if (intensity === 1) {
-      const start = randInt(2, 6);
-      const step = pickOne([3, 4]);
-      const seq = [start, start + step, start + 2 * step, start + 3 * step];
+      const shapes = [
+        { de: 'Fünfeck', en: 'pentagon', sides: 5, shape: 'pentagon' as const },
+        { de: 'Sechseck', en: 'hexagon', sides: 6, shape: 'hexagon' as const },
+        { de: 'Dreieck', en: 'triangle', sides: 3, shape: 'triangle' as const },
+      ];
+      const sh = pickOne(shapes);
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Lumia entdeckt ein geheimes Zahlenmuster auf den Laternen der Altstadt: ${seq.join(', ')} … Welche Zahl leuchtet auf der nächsten Laterne?`,
-          en: `Lumia spots a secret number pattern on Old Town’s lanterns: ${seq.join(', ')} … What number glows on the next lantern?`,
+          de: `Lumia legt ein magisches ${sh.de} aus geraden Leuchtstäben auf den Burgplatz — für jede Seite genau einen Stab. Wie viele Stäbe braucht sie?`,
+          en: `Lumia builds a glowing ${sh.en} out of straight light-rods in Citadel Square — one rod for each side. How many rods does she need?`,
         },
         expression: '',
-        expected: { kind: 'integer', numberValue: start + 4 * step },
-        hint: { de: `Immer +${step} weiterzählen!`, en: `Keep adding +${step}!` },
-        expectedSeconds: 13,
+        expected: { kind: 'integer', numberValue: sh.sides },
+        hint: { de: 'Zähle alle geraden Seiten der Figur!', en: 'Count every straight side of the shape!' },
+        diagram: { kind: 'shape-2d', shape: sh.shape, highlightCorners: false },
+        expectedSeconds: 12,
       };
     }
     const triangles = randInt(2, 4);
@@ -370,6 +379,72 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
       expected: { kind: 'integer', numberValue: triangles * 3 + squares * 4 },
       hint: { de: `Jedes Dreieck hat 3 Ecken (${triangles * 3}), jedes Quadrat hat 4 Ecken (${squares * 4})!`, en: `Each triangle has 3 corners (${triangles * 3}), each square has 4 corners (${squares * 4})!` },
       expectedSeconds: 16,
+    };
+  },
+
+  'g1-number-patterns': (intensity) => {
+    if (intensity === -1) {
+      const start = randInt(1, 5);
+      const step = 2;
+      const seq = [start, start + step, start + 2 * step, start + 3 * step];
+      return {
+        riddleStyle: 'word-problem',
+        prompt: {
+          de: `Entlang des Waldwegs leuchten Trittsteine mit einem Zaubermuster: ${seq.join(', ')} … Welche Zahl steht auf dem nächsten Trittstein?`,
+          en: `Stepping stones along the forest path glow in a magic pattern: ${seq.join(', ')} … What number belongs on the next stone?`,
+        },
+        expression: '',
+        expected: { kind: 'integer', numberValue: start + 4 * step },
+        hint: { de: `Es wird jedes Mal +${step} größer!`, en: `Each stone grows by +${step}!` },
+        expectedSeconds: 11,
+      };
+    }
+    if (intensity === 0) {
+      const start = randInt(2, 6);
+      const step = pickOne([3, 5]);
+      const seq = [start, start + step, start + 2 * step, start + 3 * step];
+      return {
+        riddleStyle: 'word-problem',
+        prompt: {
+          de: `Lumia entdeckt ein geheimes Zahlenmuster auf den Laternen der Altstadt: ${seq.join(', ')} … Welche Zahl leuchtet auf der nächsten Laterne?`,
+          en: `Lumia spots a secret number pattern on Old Town’s lanterns: ${seq.join(', ')} … What number glows on the next lantern?`,
+        },
+        expression: '',
+        expected: { kind: 'integer', numberValue: start + 4 * step },
+        hint: { de: `Immer +${step} weiterzählen!`, en: `Keep adding +${step}!` },
+        expectedSeconds: 12,
+      };
+    }
+    if (intensity === 1) {
+      const start = randInt(3, 9);
+      const step = pickOne([4, 6]);
+      const seq = [start, start + step, start + 2 * step, start + 3 * step];
+      return {
+        riddleStyle: 'word-problem',
+        prompt: {
+          de: `Am Hafen tragen die Holzpfähle magische Nummern in einer festen Reihe: ${seq.join(', ')} … Welche Nummer gehört auf den nächsten Pfahl?`,
+          en: `Down at the harbor, wooden dock posts carry magic numbers in a steady sequence: ${seq.join(', ')} … What number goes on the next post?`,
+        },
+        expression: '',
+        expected: { kind: 'integer', numberValue: start + 4 * step },
+        hint: { de: `Finde den Sprung zwischen zwei Nachbarn: immer +${step}!`, en: `Find the jump between two neighbors: always +${step}!` },
+        expectedSeconds: 14,
+      };
+    }
+    const step = pickOne([2, 3]);
+    const end = randInt(3, 9);
+    const start = end + 4 * step;
+    const seq = [start, start - step, start - 2 * step, start - 3 * step];
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Auf einer geheimen Steintreppe in den Keller zählen die Stufen rückwärts: ${seq.join(', ')} … Welche Zahl steht auf der nächsten Stufe?`,
+        en: `On a secret stone staircase down into the cellar, the steps count backward: ${seq.join(', ')} … What number is carved on the next step?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: end },
+      hint: { de: `Die Zahlen werden immer um ${step} kleiner — rechne − ${step}!`, en: `Each step shrinks by ${step} — keep subtracting ${step}!` },
+      expectedSeconds: 15,
     };
   },
 
@@ -627,35 +702,21 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
   },
 
   'g2-dice-tally': (intensity) => {
-    if (intensity === -1) {
-      const bundles = randInt(2, 4);
+    if (intensity <= 0) {
+      const bundles = intensity === -1 ? randInt(2, 4) : randInt(4, 7);
       const extra = randInt(1, 4);
+      const total = bundles * 5 + extra;
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Toby führt eine Strichliste am Brunnen für alle vorbeilaufenden Katzen: Er hat schon ${bundles} volle Fünfer-Bündel und ${extra} einzelne Striche! Wie viele Katzen waren da?`,
+          de: `Toby führt am Brunnen eine Strichliste für alle vorbeilaufenden Katzen: Er hat schon ${bundles} volle Fünfer-Bündel und ${extra} einzelne Striche! Wie viele Katzen waren da?`,
           en: `Toby keeps a tally by the fountain of every cat walking past: he already has ${bundles} full bundles of 5 and ${extra} single marks! How many cats walked by?`,
         },
         expression: '',
-        expected: { kind: 'integer', numberValue: bundles * 5 + extra },
+        expected: { kind: 'integer', numberValue: total },
         hint: { de: `${bundles} Fünfer-Bündel sind ${bundles * 5}, dann + ${extra}!`, en: `${bundles} bundles of 5 make ${bundles * 5}, then + ${extra}!` },
+        diagram: { kind: 'tally-marks', count: total },
         expectedSeconds: 13,
-      };
-    }
-    if (intensity === 0) {
-      const red = randInt(3, 8);
-      const blue = randInt(2, 8);
-      const op = red > blue ? '>' : red < blue ? '<' : '=';
-      return {
-        riddleStyle: 'word-problem',
-        prompt: {
-          de: `In Griseldas Zauberbeutel liegen ${red} rote und ${blue} blaue Glasmurmeln. Vergleiche die Chance auf Rot mit der Chance auf Blau (<, = oder >)!`,
-          en: `Inside Griselda’s magic pouch are ${red} red and ${blue} blue glass marbles. Compare the chance of picking Red vs. Blue (<, =, or >)!`,
-        },
-        expression: '',
-        expected: { kind: 'compare', compareOp: op },
-        hint: { de: `Mehr Murmeln einer Farbe = größere Chance! Vergleiche ${red} mit ${blue}.`, en: `More marbles of a color = higher chance! Compare ${red} and ${blue}.` },
-        expectedSeconds: 12,
       };
     }
     const b1 = intensity === 1 ? randInt(2, 4) : randInt(4, 7);
@@ -673,6 +734,38 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
       expected: { kind: 'integer', numberValue: total },
       hint: { de: `Nordtor = ${b1 * 5 + e1}, Hafen = ${b2 * 5 + e2}. Zähle beide zusammen!`, en: `North Gate = ${b1 * 5 + e1}, Harbor = ${b2 * 5 + e2}. Add both!` },
       expectedSeconds: 18,
+    };
+  },
+
+  'g2-marble-chance': (intensity) => {
+    const red =
+      intensity === -1
+        ? randInt(2, 6)
+        : intensity === 0
+          ? randInt(3, 9)
+          : intensity === 1
+            ? randInt(10, 18)
+            : randInt(16, 28);
+    const blue =
+      Math.random() < 0.25
+        ? red
+        : intensity === -1
+          ? Math.max(1, red + pickOne([-3, -2, 2, 3]))
+          : intensity === 0
+            ? randInt(2, 9)
+            : Math.max(6, red + pickOne([-4, -3, -2, -1, 1, 2, 3, 4]));
+    const op = red > blue ? '>' : red < blue ? '<' : '=';
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `In Griseldas Zauberbeutel liegen ${red} rote und ${blue} blaue Glasmurmeln. Vergleiche die Chance auf Rot mit der Chance auf Blau (<, = oder >)!`,
+        en: `Inside Griselda’s magic pouch are ${red} red and ${blue} blue glass marbles. Compare the chance of picking Red vs. Blue (<, =, or >)!`,
+      },
+      expression: '',
+      expected: { kind: 'compare', compareOp: op },
+      hint: { de: `Mehr Murmeln einer Farbe = größere Chance! Vergleiche ${red} mit ${blue}.`, en: `More marbles of a color = higher chance! Compare ${red} and ${blue}.` },
+      diagram: { kind: 'marble-bag', red, blue },
+      expectedSeconds: 12,
     };
   },
 
@@ -1358,7 +1451,7 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
   },
 
   'g4-charts-chance': (intensity) => {
-    if (intensity === -1) {
+    if (intensity <= 0) {
       const a = randInt(12, 24);
       const b = randInt(15, 29);
       const diff = Math.abs(a - b) || 4;
@@ -1366,6 +1459,34 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
       const small = big - diff;
       const wed = randInt(14, 26);
       const thu = randInt(16, 28);
+      if (intensity === -1) {
+        return {
+          riddleStyle: 'word-problem',
+          prompt: {
+            de: `Ollies Laternen-Protokoll für die Altstadt steht in der Tabelle. Wie viele Laternen leuchteten am Montag und am Mittwoch zusammen?`,
+            en: `Ollie’s Old Town Lantern Log is in the table. How many lanterns glowed on Monday and Wednesday altogether?`,
+          },
+          expression: '',
+          expected: { kind: 'integer', numberValue: big + wed },
+          hint: { de: `Lies Montag (${big}) und Mittwoch (${wed}) aus der Tabelle ab und addiere!`, en: `Read Monday (${big}) and Wednesday (${wed}) from the table, then add!` },
+          diagram: {
+            kind: 'data-table',
+            title: { de: 'Ollies Laternen-Protokoll', en: 'Ollie’s Lantern Log' },
+            colHeaders: [
+              { de: 'Tag', en: 'Day' },
+              { de: 'Laternen', en: 'Lanterns' },
+            ],
+            rows: [
+              { label: { de: 'Montag', en: 'Monday' }, value: big },
+              { label: { de: 'Dienstag', en: 'Tuesday' }, value: small },
+              { label: { de: 'Mittwoch', en: 'Wednesday' }, value: wed },
+              { label: { de: 'Donnerstag', en: 'Thursday' }, value: thu },
+            ],
+            showBars: true,
+          },
+          expectedSeconds: 15,
+        };
+      }
       return {
         riddleStyle: 'word-problem',
         prompt: {
@@ -1393,16 +1514,17 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
         expectedSeconds: 15,
       };
     }
-    if (intensity === 0) {
-      const mon = randInt(14, 28);
-      const tue = randInt(16, 34);
-      const wed = randInt(12, 26);
-      const thu = randInt(15, 31);
+    const mon = randInt(14, 28);
+    const tue = randInt(16, 36);
+    const wed = randInt(12, 26);
+    const thu = randInt(15, 34);
+    const fri = randInt(18, 42);
+    if (intensity === 1) {
       return {
         riddleStyle: 'word-problem',
         prompt: {
-          de: `Ollies Laternen-Protokoll zeigt vier Nächte in der Altstadt. Wie viele Laternen hat Ollie von Montag bis Mittwoch (3 Nächte) zusammen angezündet?`,
-          en: `Ollie’s Old Town Lantern Log shows four nights. How many lanterns did Ollie light from Monday through Wednesday (3 nights) altogether?`,
+          de: `Ollies Laternen-Protokoll zeigt fünf Nächte in der Altstadt. Wie viele Laternen hat Ollie von Montag bis Mittwoch (3 Nächte) zusammen angezündet?`,
+          en: `Ollie’s Old Town Lantern Log shows five nights. How many lanterns did Ollie light from Monday through Wednesday (3 nights) altogether?`,
         },
         expression: '',
         expected: { kind: 'integer', numberValue: mon + tue + wed },
@@ -1419,25 +1541,77 @@ export const PRIMARY_WORD_PROBLEMS: Readonly<Record<string, WordGen>> = {
             { label: { de: 'Dienstag', en: 'Tuesday' }, value: tue },
             { label: { de: 'Mittwoch', en: 'Wednesday' }, value: wed },
             { label: { de: 'Donnerstag', en: 'Thursday' }, value: thu },
+            { label: { de: 'Freitag', en: 'Friday' }, value: fri },
           ],
           showBars: true,
         },
         expectedSeconds: 18,
       };
     }
-    const total = pickOne(intensity === 1 ? [6, 8, 10] : [8, 10, 12]);
-    const good = randInt(1, total - 1);
+    const vals = [mon, tue, wed, thu, fri];
+    const hi = Math.max(...vals);
+    const lo = Math.min(...vals);
     return {
       riddleStyle: 'word-problem',
       prompt: {
-        de: `Auf dem Laternenfest dreht Pip dieses Glücksrad mit gleich großen Feldern — alle goldenen Felder gewinnen! Wie groß ist die Gewinnchance als Bruch?`,
-        en: `At the Lantern Festival, Pip spins this wheel with equal slices — every gold slice wins a prize! What is the winning chance as a fraction?`,
+        de: `Ollie prüft sein Laternen-Protokoll der ganzen Woche: Wie groß ist der Unterschied zwischen der hellsten Nacht (höchster Wert) und der dunkelsten Nacht (niedrigster Wert)?`,
+        en: `Ollie reviews his whole week’s Lantern Log: what is the difference between the brightest night (highest value) and the dimmest night (lowest value)?`,
+      },
+      expression: '',
+      expected: { kind: 'integer', numberValue: hi - lo },
+      hint: { de: `Höchster Wert = ${hi}, niedrigster Wert = ${lo} → ${hi} − ${lo}!`, en: `Highest value = ${hi}, lowest value = ${lo} → ${hi} − ${lo}!` },
+      diagram: {
+        kind: 'data-table',
+        title: { de: 'Ollies Laternen-Protokoll', en: 'Ollie’s Lantern Log' },
+        colHeaders: [
+          { de: 'Tag', en: 'Day' },
+          { de: 'Laternen', en: 'Lanterns' },
+        ],
+        rows: [
+          { label: { de: 'Montag', en: 'Monday' }, value: mon },
+          { label: { de: 'Dienstag', en: 'Tuesday' }, value: tue },
+          { label: { de: 'Mittwoch', en: 'Wednesday' }, value: wed },
+          { label: { de: 'Donnerstag', en: 'Thursday' }, value: thu },
+          { label: { de: 'Freitag', en: 'Friday' }, value: fri },
+        ],
+        showBars: true,
+      },
+      expectedSeconds: 18,
+    };
+  },
+
+  'g4-spinner-chance': (intensity) => {
+    if (intensity <= 0) {
+      const total = pickOne(intensity === -1 ? [4, 6] : [6, 8, 10]);
+      const good = randInt(1, total - 1);
+      return {
+        riddleStyle: 'word-problem',
+        prompt: {
+          de: `Auf dem Laternenfest dreht Pip dieses Glücksrad mit gleich großen Feldern — alle goldenen Felder gewinnen einen Sternenpreis! Wie groß ist die Gewinnchance als Bruch?`,
+          en: `At the Lantern Festival, Pip spins this wheel with equal slices — every gold slice wins a starlight prize! What is the winning chance as a fraction?`,
+        },
+        expression: '',
+        expected: { kind: 'fraction', num: good, den: total },
+        hint: { de: `Zähler = goldene Felder (${good}), Nenner = alle Felder (${total})!`, en: `Numerator = gold slices (${good}), denominator = all slices (${total})!` },
+        diagram: { kind: 'spinner-wheel', total, gold: good },
+        expectedSeconds: 14,
+      };
+    }
+    const total = pickOne(intensity === 1 ? [8, 10] : [10, 12]);
+    const gold = randInt(1, Math.floor(total / 2) - 1);
+    const silver = randInt(1, Math.floor(total / 2) - 1);
+    const good = gold + silver;
+    return {
+      riddleStyle: 'word-problem',
+      prompt: {
+        de: `Auf dem Mondmarkt dreht Lumia das große Preisrad: Sowohl goldene als auch silberne Felder gewinnen einen Zauberkeks! Wie groß ist ihre Gewinnchance als Bruch?`,
+        en: `At the Moon Market, Lumia spins the grand prize wheel: both Gold and Silver slices win a magic cookie! What is her winning chance as a fraction?`,
       },
       expression: '',
       expected: { kind: 'fraction', num: good, den: total },
-      hint: { de: `Zähler = goldene Felder (${good}), Nenner = alle Felder (${total})!`, en: `Numerator = gold slices (${good}), denominator = all slices (${total})!` },
-      diagram: { kind: 'spinner-wheel', total, gold: good },
-      expectedSeconds: 15,
+      hint: { de: `Addiere Gold (${gold}) + Silber (${silver}) = ${good} von ${total} Feldern!`, en: `Add Gold (${gold}) + Silver (${silver}) = ${good} out of ${total} slices!` },
+      diagram: { kind: 'spinner-wheel', total, gold, silver },
+      expectedSeconds: 16,
     };
   },
 

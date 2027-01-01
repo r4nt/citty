@@ -19,7 +19,7 @@ import {
 import type { IntensityLevel } from '../types';
 
 describe('Hybrid 11-Track Skill Ladders, Per-Track Progress & Relative Sweet-Spot Power', () => {
-  it('partitions all 59 LehrplanPLUS spells into exactly 11 cohesive disjoint Skill-Ladder Tracks with zero gaps or duplicates', () => {
+  it('partitions all 66 LehrplanPLUS spells into exactly 11 cohesive disjoint Skill-Ladder Tracks with zero gaps or duplicates', () => {
     expect(SKILL_TRACKS.length).toBe(11);
     const seen = new Set<string>();
     const allIds = new Set(CURRICULUM_SPELLS.map((s) => s.id));
